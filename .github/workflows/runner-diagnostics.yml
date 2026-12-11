@@ -66,7 +66,11 @@ jobs:
           git config user.email "BixieHimself@users.noreply.github.com"
           git checkout -B runner-diagnostics
           cp diag/report.md runner-diagnostics.md
-          cp diag/probe.json runner-probe.json 2>/dev/null || true
-          git add runner-diagnostics.md runner-probe.json 2>/dev/null || true
+          git add -f runner-diagnostics.md
+          if [ -f diag/probe.json ]; then
+            cp diag/probe.json runner-probe.json
+            git add -f runner-probe.json
+          fi
+          git status -s
           git commit -m "diagnostics run ${GITHUB_RUN_ID}" || echo "no changes"
           git push -f origin runner-diagnostics

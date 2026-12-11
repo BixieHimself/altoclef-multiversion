@@ -67,26 +67,19 @@ preprocess {
     mc26030 = createNode("26.3", 26030, "")
 
     // ---- link：方向恒为"高版本 link 低版本"，与现仓 mc12101.link(mc12100) 同向 ----
-    if (buildTarget != "modern") {
-        // 段一内部同 Yarn、相邻，自动 remap 足够，不传文件
-        mc12101.link(mc12103)
-        mc12103.link(mc12104)
-        mc12104.link(mc12105)
-        mc12105.link(mc12108)
-        mc12108.link(mc12110)
-        // 唯一必建且全量：Yarn(1.21.10) → Mojmap(1.21.11)，由 migrateMappings 产出后裁剪
-        mc12110.link(mc12111, file("versions/mapping-1.21.11-1.21.10.txt"))
-    }
-    if (buildTarget != "legacy") {
-        // mojmap → 非混淆：名字即 official，映射恒等；稀疏文件只承载 API 迁移备注。
-        // 若 preprocessor 报 empty mapping，退路：去掉文件参数改 mc12111.link(mc26010)，
-        // 并在 versions/26.1/ 放整文件 override（H 第二章已登记该退路）。
-        if (buildTarget == "all") {
-            mc12111.link(mc26010, file("versions/mapping-26.1-1.21.11.txt"))
-        }
-        mc26010.link(mc26020)
-        mc26020.link(mc26030)
-    }
+    // Runner 实测：preprocessor 要求从 mainProject(1.21.4) 起全链连通，按 -Ptarget 裁剪 link 会报
+    // "Prepocess graph does not contain 26.1"。故 10 节点无条件建完整链；-Ptarget 只裁 settings include。
+    mc12101.link(mc12103)
+    mc12103.link(mc12104)
+    mc12104.link(mc12105)
+    mc12105.link(mc12108)
+    mc12108.link(mc12110)
+    // 唯一必建且全量：Yarn(1.21.10) → Mojmap(1.21.11)，由 migrateMappings 产出后裁剪
+    mc12110.link(mc12111, file("versions/mapping-1.21.11-1.21.10.txt"))
+    // mojmap → 非混淆：名字即 official，映射恒等；稀疏文件只承载 API 迁移备注。
+    mc12111.link(mc26010, file("versions/mapping-26.1-1.21.11.txt"))
+    mc26010.link(mc26020)
+    mc26020.link(mc26030)
 }
 
 // 配置期守护：mapping 文件缺失/为空必须当场失败，不允许静默走自动 remap 产出错名字

@@ -22,7 +22,7 @@ buildscript {
     project.ext.mcVersion = mcMajor * 10000 + mcMinor * 100 + mcPatch
     // preprocessor 节点 int（5 位，只供 //#if MC >= 使用，与 root.gradle.kts createNode 严格一致）
     project.ext.nodeVersion = mcMajor == 1
-            ? mcMajor * 100 + mcMinor * 10 + mcPatch      // 1.21.10 -> 12110
+            ? mcMajor * 10000 + mcMinor * 100 + mcPatch   // 1.21.4 -> 12104, 1.21.11 -> 12111
             : mcMajor * 1000 + mcMinor * 10               // 26.3 -> 26030
     project.ext.unobfuscated = mcMajor >= 26
     project.ext.useMojmap = (!unobfuscated && mcMajor == 1 && mcMinor == 21 && mcPatch >= 11)

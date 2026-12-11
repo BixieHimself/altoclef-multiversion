@@ -1,0 +1,168 @@
+{
+  "agent": "L",
+  "task": "Fabric 生态依赖版本实值采集",
+  "checked_at": "2026-12-12T(Asia/Shanghai)",
+  "scope": ["1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1", "26.2", "26.3"],
+  "status": "success",
+  "status_note": "10/10 节点 Fabric API 取到官方 Release tag 实值；1.21.x Yarn build 由 FabricMC/fabric-api 各分支 gradle.properties 实证；26.x 无 Yarn（官方 Mojmap）。仍待 Runner/实编的项在各字段 verified_by 中标注 runner_or_compile_required，未以推断冒充实值。",
+  "access_policy": {
+    "maven.fabricmc.net": {"http": 403, "reason": "policy_default_denied", "status": "blocked_by_policy", "control": "已知存在的 fabric-api-0.110.0+fabric-1.21.1.pom 同域同 403", "note": "禁止写成 missing；maven-metadata 实值本轮无法直读，改以 GitHub Releases + 官方分支 gradle.properties 交叉取证"},
+    "api.modrinth.com": {"http": 403, "reason": "policy_default_denied", "status": "blocked_by_policy", "endpoints": ["/v2/project/fabric-api", "/v2/project/fabric-api/version"]},
+    "jitpack.io": {"http": 403, "reason": "policy_default_denied", "status": "blocked_by_policy", "endpoint": "/com/github/ReplayMod/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.pom", "note": "jitpack 可解析性只能由 Runner 验证"},
+    "api.github.com": {"http": 200, "status": "ok", "control": "/repos/cabaletta/baritone = 200"},
+    "api.github.com/search/branches": {"http": 404, "status": "endpoint_unavailable", "note": "Yarn build 号改由 fabric-api 分支 gradle.properties 取得，不依赖此端点"}
+  },
+  "evidence_index": {
+    "E1": {"source": "GitHub Releases API", "endpoint": "GET /repos/FabricMC/fabric-api/releases?per_page=100&page=1..5", "http": 200, "assert": "tag_name 形如 <ver>+<mc>，assets[0].name=fabric-api-<ver>+<mc>.jar", "checked_at": "2026-12-12"},
+    "E2": {"source": "GitHub Contents API", "endpoint": "GET /repos/FabricMC/fabric-api/contents/gradle.properties?ref=<branch>", "http": 200, "fields": ["version", "minecraft_version", "yarn_version", "loader_version"], "checked_at": "2026-12-12"},
+    "E3": {"source": "GitHub Contents API", "endpoint": "GET /repos/cabaletta/baritone/contents/gradle.properties?ref=<branch>", "http": 200, "fields": ["minecraft_version", "fabric_version", "java_version", "mod_version"], "checked_at": "2026-12-12"},
+    "E4": {"source": "GitHub Releases API", "endpoint": "GET /repos/FabricMC/fabric-loader/releases?per_page=60", "http": 200, "checked_at": "2026-12-12"},
+    "E5": {"source": "GitHub Releases API", "endpoint": "GET /repos/FabricMC/fabric-loom/releases?per_page=20", "http": 200, "checked_at": "2026-12-12"},
+    "E6": {"source": "GitHub Contents API", "endpoint": "GET /repos/FabricMC/fabric-loom/contents/gradle/wrapper/gradle-wrapper.properties?ref=1.17|1.18|1.19 与 contents/build.gradle?ref=1.18", "http": 200, "checked_at": "2026-12-12"},
+    "E7": {"source": "GitHub Contents API", "endpoint": "GET /repos/FabricMC/fabric-loom/contents/src/main/java/net/fabricmc/loom/task/AbstractMigrateMappingsTask.java|MigrateMappingsTask.java?ref=1.18", "http": 200, "checked_at": "2026-12-12"},
+    "E8": {"source": "GitHub Commits API", "endpoint": "GET /repos/ReplayMod/preprocessor/commits?per_page=20；GET /repos/Fallen-Breath/preprocessor/commits?sha=26.1-hack|master", "http": 200, "checked_at": "2026-12-12"},
+    "E9": {"source": "GitHub Contents API", "endpoint": "GET /repos/FabricMC/fabric-api/contents/src/main/resources/fabric.mod.json?ref=<branch>", "http": 200, "checked_at": "2026-12-12"},
+    "E10": {"source": "GitHub Releases/Contents API", "endpoint": "GET /repos/LlamaLad7/MixinExtras/releases?per_page=40 与 contents/platform/fabric/build.gradle.kts、README.MD", "http": 200, "checked_at": "2026-12-12"},
+    "E11": {"source": "GitHub Releases API", "endpoint": "GET /repos/GradleUp/shadow/releases?per_page=30", "http": 200, "checked_at": "2026-12-12"}
+  },
+  "nodes": [
+    {"mc": "1.21.1", "baritone_branch": "1.21.1", "fabric_api": "0.116.19+1.21.1", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1", "fabric_api_released_at": "2026-12-04T14:24:12Z", "yarn": "1.21.1+build.1", "yarn_coordinate": "net.fabricmc:yarn:1.21.1+build.1:v2", "loader": "0.15.11", "loader_source": "fabric-api 分支 loader_version 与 cabaletta 1.21.1 分支 fabric_version=0.15.11 一致", "loom": "1.7-SNAPSHOT（保持现状）/ 可升 1.17+", "gradle": "8.x（loom 1.7 线，现仓 wrapper 未改）", "jdk": 21, "mixinextras": "loader 0.15.11 自带（0.3.x 起内置）；显式声明可用 io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "yarn", "evidence": ["E1", "E2", "E3", "E4", "E10"], "verified_by": "remote_api"},
+    {"mc": "1.21.3", "baritone_branch": "1.21.3", "fabric_api": "0.114.1+1.21.3", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.114.1+1.21.3", "fabric_api_released_at": "2025-05-31T14:08:35Z", "yarn": "1.21.3+build.1", "yarn_coordinate": "net.fabricmc:yarn:1.21.3+build.1:v2", "loader": "0.16.8", "loader_source": "fabric-api 1.21.3 分支 loader_version=0.16.8（cabaletta 1.21.3 分支仍锁 0.16.7，建议取 0.16.8）", "loom": "1.7-SNAPSHOT / 1.17+", "gradle": "8.x / 9.5（loom 1.17）", "jdk": 21, "mixinextras": "loader 内置；显式 io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "yarn", "evidence": ["E1", "E2", "E3", "E6"], "verified_by": "remote_api"},
+    {"mc": "1.21.4", "baritone_branch": "1.21.4", "fabric_api": "0.119.4+1.21.4", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.119.4+1.21.4", "fabric_api_released_at": "2025-08-08T13:22:10Z", "yarn": "1.21.4+build.1", "yarn_coordinate": "net.fabricmc:yarn:1.21.4+build.1:v2", "loader": "0.16.9", "loader_source": "fabric-api 1.21.4 分支 loader_version=0.16.9 = cabaletta 1.21.4 fabric_version=0.16.9", "loom": "1.7-SNAPSHOT / 1.17+", "gradle": "8.x / 9.5", "jdk": 21, "mixinextras": "loader 内置；显式 io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "yarn", "evidence": ["E1", "E2", "E3"], "verified_by": "remote_api"},
+    {"mc": "1.21.5", "baritone_branch": "1.21.5", "fabric_api": "0.128.2+1.21.5", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.128.2+1.21.5", "fabric_api_released_at": "2025-08-08T13:30:50Z", "yarn": "1.21.5+build.1", "yarn_coordinate": "net.fabricmc:yarn:1.21.5+build.1:v2", "loader": "0.16.10", "loader_source": "fabric-api 与 cabaletta 1.21.5 分支双向一致", "loom": "1.7-SNAPSHOT / 1.17+", "gradle": "8.x / 9.5", "jdk": 21, "mixinextras": "loader 内置；显式 io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "yarn", "evidence": ["E1", "E2", "E3"], "verified_by": "remote_api", "note": "I-25 原标『中/高置信未复核』，本轮升级为实证：build.1 即 fabric-api 官方分支所用值"},
+    {"mc": "1.21.8", "baritone_branch": "1.21.8", "fabric_api": "0.136.1+1.21.8", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.136.1+1.21.8", "fabric_api_released_at": "2025-11-16T13:43:57Z", "yarn": "1.21.8+build.1", "yarn_coordinate": "net.fabricmc:yarn:1.21.8+build.1:v2", "loader": "0.16.13", "loader_source": "fabric-api 1.21.8 分支 loader_version=0.16.13（cabaletta 分支锁 0.16.14，两者均 0.16.x，取高者 0.16.14 亦可）", "loom": "1.7-SNAPSHOT / 1.17+", "gradle": "8.x / 9.5", "jdk": 21, "mixinextras": "loader 内置；显式 io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "yarn", "evidence": ["E1", "E2", "E3"], "verified_by": "remote_api"},
+    {"mc": "1.21.10", "baritone_branch": "1.21.10", "fabric_api": "0.138.4+1.21.10", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.138.4+1.21.10", "fabric_api_released_at": "2025-12-17T10:04:03Z", "yarn": "1.21.10+build.1", "yarn_coordinate": "net.fabricmc:yarn:1.21.10+build.1:v2", "loader": "0.17.0", "loader_source": "fabric-api 与 cabaletta 1.21.10 分支双向一致", "loom": "1.7-SNAPSHOT / 1.17+", "gradle": "8.x / 9.5", "jdk": 21, "mixinextras": "loader 内置；显式 io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "yarn", "evidence": ["E1", "E2", "E3"], "verified_by": "remote_api", "note": "与 E 线已核实 1.21.10 Yarn 一致，交叉验证通过"},
+    {"mc": "1.21.11", "baritone_branch": "1.21.11", "fabric_api": "0.141.7+1.21.11", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.141.7+1.21.11", "fabric_api_released_at": "2026-12-04T14:35:21Z", "yarn": null, "yarn_note": "fabric-api 1.21.11 与 1.21.11_unobfuscated 分支 gradle.properties 均无 yarn_version；官方 1.21.11 线已转 Mojmap（loom 侧 mappings loom.officialMojangMappings()）", "yarn_coordinate": null, "loader": "0.17.3", "loader_source": "fabric-api 1.21.11 分支 loader_version=0.17.3 = cabaletta 1.21.11 fabric_version=0.17.3 = fabric.mod.json depends fabricloader>=0.17.3", "loom": "1.17+（需官方 mappings 支持；1.7 不支持 officialMojangMappings 于 mixin 重映射）", "gradle": "9.5.0（loom 1.17 wrapper）", "jdk": 21, "mixinextras": "io.github.llamalad7:mixinextras-fabric:0.5.5（Fabric-Loom-Remap: false，非 remap 产物，26.x/1.21.11 Mojmap 下可直用）", "mapping_scheme": "mojmap（若走 E 方案 A：1.21.10 yarn → 1.21.11 mojmap，需 migrateMappings）", "evidence": ["E1", "E2", "E3", "E6", "E7", "E9", "E10"], "verified_by": "remote_api；migrateMappings 实跑待 Runner"},
+    {"mc": "26.1", "baritone_branch": "26.1", "fabric_api": "0.145.1+26.1", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.145.1+26.1", "fabric_api_release_note": "0.145.1+26.1 取自 fabric-api 26.1 分支 gradle.properties version=0.145.1；Releases 首页 100 条内最新 26.1 系 tag 为 0.155.4+26.1.2（分支 minecraft_version=26.1，与 cabaletta 26.1 分支 minecraft_version=26.1.2 一致）。若节点按 26.1.2 建，建议用 0.155.4+26.1.2", "fabric_api_alt_for_26_1_2": "0.155.4+26.1.2（2026-12-04T14:47:35Z）", "yarn": null, "yarn_note": "26.x 无 Yarn 发布，官方分支无 yarn_version，使用 Mojmap", "loader": "0.18.4", "loader_source": "fabric-api 26.1 分支 loader_version=0.18.4 = fabric.mod.json depends fabricloader>=0.18.4", "loom": "1.18（或已发布的 1.18 正式版；1.19 于 2026-10-23 发布、Gradle 9.8 亦可）", "gradle": "9.7.0 为 loom 1.18 自带 wrapper；本仓拟用 9.7.1 属 patch 升级，需实编确认", "jdk": 25, "jdk_evidence": "fabric-api 26.1 fabric.mod.json depends java>=25；cabaletta 26.1 分支 java_version=25；loom 1.18 build.gradle sourceCompatibility=JavaVersion.VERSION_25", "mixinextras": "io.github.llamalad7:mixinextras-fabric:0.5.5（最新正式版，2026-08-28 发布，兼容 Fabric Mixin 0.17.4；非 remap jar，Manifest Fabric-Loom-Remap: false）", "mapping_scheme": "mojmap", "mod_id": "fabric-api（无 provides:fabric，见 mod_ids 段）", "evidence": ["E1", "E2", "E3", "E4", "E5", "E6", "E9", "E10"], "verified_by": "remote_api；Gradle 9.7.1+JDK25 实编待 Runner"},
+    {"mc": "26.2", "baritone_branch": "26.2", "fabric_api": "0.161.1+26.2", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.161.1+26.2", "fabric_api_released_at": "2026-12-04T15:30:34Z", "yarn": null, "loader": "0.18.4", "loader_source": "fabric-api 26.2 分支 loader_version=0.18.4", "loom": "1.18", "gradle": "9.7.0（loom 1.18 wrapper）/ 9.7.1 待实编", "jdk": 25, "mixinextras": "io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "mojmap", "mod_id": "fabric-api（无 provides:fabric）", "evidence": ["E1", "E2", "E5", "E6", "E9", "E10"], "verified_by": "remote_api", "note": "I-04 中 26.2 Fabric API 为本轮新取实值，闭环"},
+    {"mc": "26.3", "baritone_branch": "26.3", "fabric_api": "0.169.0+26.3", "fabric_api_coordinate": "net.fabricmc.fabric-api:fabric-api:0.169.0+26.3", "fabric_api_released_at": "2026-12-04T15:50:11Z", "yarn": null, "loader": "0.19.5", "loader_source": "cabaletta 26.3 分支 gradle.properties fabric_version=0.19.5；fabric-api 26.3 fabric.mod.json depends fabricloader>=0.19.3", "loom": "1.18（可评估 1.19，Gradle 9.8）", "gradle": "9.7.0（loom 1.18 wrapper）/ 9.7.1 待实编", "jdk": 25, "mixinextras": "io.github.llamalad7:mixinextras-fabric:0.5.5", "mapping_scheme": "mojmap", "mod_id": "fabric-api（无 provides:fabric）", "evidence": ["E1", "E2", "E3", "E4", "E5", "E6", "E9", "E10"], "verified_by": "remote_api", "note": "与 E 线已核实 26.3 Fabric API 交叉一致"}
+  ],
+  "loader_0_19_x_release_facts": [
+    {"version": "0.19.0", "published_at": "2026-04-07T18:07:33Z", "prerelease": false},
+    {"version": "0.19.1", "published_at": "2026-04-09T13:45:27Z", "prerelease": false},
+    {"version": "0.19.2", "published_at": "2026-04-15T18:25:11Z", "prerelease": false},
+    {"version": "0.19.3", "published_at": "2026-06-01T17:23:26Z", "prerelease": false},
+    {"version": "0.19.4", "published_at": "2026-08-26T17:49:55Z", "prerelease": false},
+    {"version": "0.19.5", "published_at": "2026-08-28T11:01:25Z", "prerelease": false, "note": "0.19 线最新正式版；cabaletta 26.3 与 Baritone 26.3 fork 均锁此版；fabric-api 26.3 只要求 >=0.19.3"},
+    {"version": "0.18.4", "published_at": "2025-12-24T19:25:47Z", "note": "26.1/26.2 节点官方要求值"},
+    {"version": "0.17.3", "published_at": "2025-10-09T16:09:53Z", "note": "1.21.11 节点"},
+    {"version": "0.17.0", "published_at": "2025-07-29T15:25:06Z", "note": "1.21.10 节点"},
+    {"version": "0.16.2", "published_at": "2024-08-15T18:38:47Z", "note": "现仓 build.gradle 旧值，1.21.1 应升 0.15.11→实际 0.15.11 低于 0.16.2；建议按节点表逐节点设定，勿全局 0.16.2"}
+  ],
+  "loader_policy_note": "loader 不建议全区间统一 0.19.5：1.21.1 的 fabric-api 0.116.19 声明 >=0.15.11、1.21.4 声明 >=0.16.9，0.19.5 跨大版本跑老 MC 属未验证组合（I-27）。建议按节点表分档：1.21.1→0.15.11、1.21.3→0.16.8、1.21.4→0.16.9、1.21.5→0.16.10、1.21.8→0.16.13/0.16.14、1.21.10→0.17.0、1.21.11→0.17.3、26.1/26.2→0.18.4、26.3→0.19.5。",
+  "mixinextras": {
+    "latest_release": "0.5.5",
+    "published_at": "2026-08-28T20:52:28Z",
+    "release_note": "Fixes an incompatibility with @Redirects which have been newly compiled against Fabric Mixin 0.17.4",
+    "coordinate": "io.github.llamalad7:mixinextras-fabric:0.5.5",
+    "common_coordinate": "io.github.llamalad7:mixinextras-common:0.5.5",
+    "remap": "platform/fabric/build.gradle.kts 对 jar 与 slimJar 设置 Manifest Fabric-Loom-Remap: false → 非 remap 产物，Mojmap(official/named) 节点可直接 implementation+include+annotationProcessor，无需 loom 再 remap",
+    "loader_bundled": "Fabric Loader 0.15.0+ 已内置 MixinExtras（README 明示），26.x loader 0.18.4/0.19.5 运行时自带；显式声明只为编译期注解与版本锁定",
+    "26_x_verdict": "闭环：26.1/26.2/26.3 统一用 io.github.llamalad7:mixinextras-fabric:0.5.5，无需 26010/26020/26030 之类自定义版本串",
+    "evidence": ["E10"],
+    "verified_by": "remote_api；jar 实解析待 Runner（maven.fabricmc.net/Maven Central 沙盒 blocked_by_policy）"
+  },
+  "mod_ids": {
+    "claim": "26.x 段 Fabric API 的 mod id 仍为 fabric-api，变化是移除了 provides:[\"fabric\"] 兼容别名，而非把 id 从 fabric 改成 fabric-api",
+    "branches": [
+      {"branch": "1.21.1", "id": "fabric-api", "provides": ["fabric"], "depends": {"fabricloader": ">=0.15.11", "java": ">=21", "minecraft": ">=1.21- <1.21.2-"}},
+      {"branch": "1.21.10", "id": "fabric-api", "provides": ["fabric"], "depends": {"fabricloader": ">=0.17.0", "java": ">=21"}},
+      {"branch": "1.21.11", "id": "fabric-api", "provides": ["fabric"], "depends": {"fabricloader": ">=0.17.3", "java": ">=21"}},
+      {"branch": "26.1", "id": "fabric-api", "provides": null, "depends": {"fabricloader": ">=0.18.4", "java": ">=25", "minecraft": "~26.1-"}},
+      {"branch": "26.2", "id": "fabric-api", "provides": null, "depends": {"fabricloader": ">=0.18.4", "java": ">=25", "minecraft": "~26.2-"}},
+      {"branch": "26.3", "id": "fabric-api", "provides": null, "depends": {"fabricloader": ">=0.19.3", "java": ">=25", "minecraft": "~26.3-"}}
+    ],
+    "impact": "1.21.x 节点 fabric.mod.json 写 depends.fabric 仍可用（经 provides 别名）；26.x 节点必须写 depends.fabric-api，写 fabric 会在 loader 解析期报 missing dependency。E 线 26.x resources override 方案方向正确，但需按此事实把 key 从 fabric 改为 fabric-api。",
+    "evidence": ["E9"],
+    "verified_by": "remote_api"
+  },
+  "loom": {
+    "releases": [
+      {"version": "1.13", "published_at": "2025-11-04T09:18:15Z", "note": "preprocessor 9f860551/221276c7 针对的 Loom 基线（Support Loom 1.13+ official mappings）"},
+      {"version": "1.17", "published_at": "2026-06-07T15:50:17Z", "gradle_wrapper": "9.5.0-all", "marker": "fabric-loom 1.17（plugin id fabric-loom / fabric-loom-remap / fabric-loom-no-remap / loom-companion 同版本 1.17）"},
+      {"version": "1.18", "published_at": "2026-09-20T10:03:34Z", "gradle_wrapper": "9.7.0-all", "marker": "fabric-loom 1.18（同 4 个 plugin id 均 1.18；build.gradle 注册 LoomGradlePlugin / LoomRemapGradlePlugin / LoomNoRemapGradlePlugin / LoomCompanionGradlePlugin）"},
+      {"version": "1.19", "published_at": "2026-10-23T09:23:55Z", "gradle_wrapper": "9.8.0-all", "note": "可选升级项，非本轮主线"}
+    ],
+    "gradle_jdk_relation": [
+      {"loom": "1.7-SNAPSHOT（现仓）", "gradle": "8.x", "jdk_min": 17, "jdk_used": 21},
+      {"loom": "1.17", "gradle": "9.5.0（官方 wrapper），Gradle 9.x 要求 Gradle JVM>=17", "jdk_min": 17, "jdk_used": 21（1.21.x 节点）},
+      {"loom": "1.18", "gradle": "9.7.0（官方 wrapper）；Gradle 9.7.x 支持 Gradle JVM 17–25", "jdk_min_compile": 25, "jdk_used": 25（26.x 节点）,"evidence_detail": "loom 1.18 build.gradle: sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25；README: Loom targets the latest version of Gradle 7 or newer / Supports Java 16 upwards（指被构建 mod 的 Java，非插件自身编译 JVM）"},
+      {"loom": "1.19", "gradle": "9.8.0", "jdk_min_compile": 25}
+    ],
+    "verdict_on_9_7_1": "loom 1.18 官方 wrapper 为 Gradle 9.7.0，9.7.1 为同 minor patch，Maven/插件 ABI 不变，属低风险替换；但『Gradle JVM=JDK 25 + loom 1.18 + Gradle 9.7.1』三组合无任何官方 CI 实证，I-07/I-10 保留 runner_or_compile_required。若首编失败，优先退回官方 9.7.0 复现，再判断是否升 loom 1.19/Gradle 9.8。",
+    "marker_caveat": "本轮无法直读 maven.fabricmc.net 的 fabric-loom-gradle-plugin maven-metadata.xml（blocked_by_policy），marker 版本由 GitHub Release tag + 插件注册类名交叉确认；SNAPSHOT marker（1.18-SNAPSHOT）的实际 timestamp 版本需 Runner 首次解析后从 Gradle 缓存/日志取回。建议直接锁正式版 1.18，避免 SNAPSHOT marker 漂移。",
+    "evidence": ["E5", "E6"],
+    "verified_by": "remote_api；9.7.1+JDK25 组合待 Runner"
+  },
+  "migrate_mappings": {
+    "task_name": "migrateMappings（loom 1.18 中类 net.fabricmc.loom.task.MigrateMappingsTask extends AbstractMigrateMappingsTask，@UntrackedTask）",
+    "options": [
+      {"option": "--mappings", "type": "Property<String>", "declared_in": "AbstractMigrateMappingsTask", "description": "Target mappings", "example": "--mappings=net.fabricmc:yarn:1.21.10+build.1:v2 或 loom.officialMojangMappings() 等价串"},
+      {"option": "--input", "type": "DirectoryProperty", "default": "src/main/java", "description": "Java source file directory"},
+      {"option": "--output", "type": "DirectoryProperty", "default": "remappedSrc", "description": "Remapped source output directory"},
+      {"option": "--overrideInputsIHaveABackup", "type": "boolean", "description": "Override input files with the remapped files（执行后删除 input 目录并把 output 移入，名字即警告须先备份）"}
+    ],
+    "recommended_command": "./gradlew :1.21.11:migrateMappings --mappings=net.fabricmc:yarn:1.21.10+build.1:v2 --input=versions/1.21.10/src/main/java --output=versions/1.21.11/generated-mappings-src（不传 overrideInputsIHaveABackup，人工比对后再落盘）",
+    "caveat": "E 线原拟命令 :1.21.11:migrateMappings --mappings=... 参数名正确，闭环；但 1.21.11 目标若走 officialMojangMappings()，--mappings 接受的字符串形式（maven 坐标 vs loom 关键字）需首次实跑确认；mapping-1.21.11-1.21.10.txt 三列文本仍需把 migrate 输出经脚本转换，loom 不直接产该文本格式。",
+    "evidence": ["E7"],
+    "verified_by": "remote_api（源码逐字）；实跑待 Runner"
+  },
+  "preprocessor": {
+    "upstream_commits": [
+      {"sha": "9f860551e2a1703da39e1c7096b043b752b37e4a", "date": "2026-07-06T11:36:40Z", "subject": "Replace use of internal Loom API", "why": "弃用 Loom 内部 LayeredMappingsFactory，改为公开 API 获取 Mojang mappings（obfuscated→non-obfuscated 重映射必需）"},
+      {"sha": "221276c7d4316055744c499bb66dbc5b9d0a508c", "date": "2026-07-07T08:19:16Z", "subject": "Workaround Loom bug where all official mappings use the same file", "why": "正是 I-06 所指『official mappings 同一文件』修复"},
+      {"sha": "5bf41e6c3516", "date": "2026-05-18", "subject": "Use shared name when mapping from obfuscated to unobfuscated and target doesn't exist"},
+      {"sha": "6bfe99aba0a6", "date": "2026-05-13", "subject": "Fix signature inference for extra mappings between obfuscated and unobfuscated versions"},
+      {"sha": "dc13fe6d5bd7", "date": "2026-11-03T13:09:24Z", "subject": "Update remap for MixinExtras @Definition support", "wrapper": "Gradle 9.8.1（distributionSha256Sum=dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f）", "why": "上游 master 头，含 MixinExtras 新注解重映射，26.x 建议取此版或更新"},
+      {"sha": "22cd7dd38649", "subject": "Drop support for non-strict extra mappings", "why": "与 E 线 StrictExtraMappings=true 决策一致，但旧 mapping 文件若依赖非严格项会编译失败"},
+      {"sha": "908a2677a5fd", "subject": "Update Gradle to 9.8.1"}
+    ],
+    "recommended_upstream_sha": "dc13fe6d5bd7（含 221276c7 与 9f860551 全部修复；若需与 loom 1.18/Gradle 9.7.x 对齐，可退到 221276c7d431 后自行 cherry-pick MixinExtras 支持）",
+    "fallen_breath_fork": {
+      "repo": "Fallen-Breath/preprocessor",
+      "pushed_at": "2026-11-08T18:00:09Z",
+      "branches": ["26.1-hack", "dev", "dev2", "edge", "master", "setCoreVersion-fix", "tab-indentation"],
+      "branch_26_1_hack_commits": [
+        {"sha": "2441400cbf43", "subject": "Add support for additional unobfuscation plugins in isUnobfuscated check (#2)", "note": "最新，直接针对 unobfuscated 判定"},
+        {"sha": "c5abb4fb12aa", "subject": "unobfuscated version hack"},
+        {"sha": "48cb0c80f742", "subject": "update gradle and remap, for java25 and unobfuscated version attempt", "note": "JDK25 + unobfuscated 版本尝试"},
+        {"sha": "d452ef76123e", "subject": "Merge remote-tracking branch 'upstream/master'（即 I-06 候选 d452ef7612）"}
+      ],
+      "master_head": "89f7ccf7c43d fix: Fix incorrect project graph (#3)",
+      "master_notable": "7973f848a88e Fix Mojang mappings resolution for unobfuscated-to-obfuscated preprocessing",
+      "recommendation": "26.x 节点优先 Fork 26.1-hack@2441400cbf43（专为 unobfuscated/Mojmap 26.1 打造）；若要求单一 preprocessor 版本贯通全 10 节点，用 upstream dc13fe6d5bd7 +  cherry-pick 2441400cbf43 的 isUnobfuscated 改动。"
+    },
+    "jitpack_coordinate_template": "com.github.<owner>.preprocessor:<module>:<sha>；本仓现用 com.replaymod.preprocess:c2041a3 对应 com.github.ReplayMod.preprocessor:preprocessor:c2041a3（模块名以 jitpack 构建日志为准）",
+    "jitpack_resolvability": "unverified（jitpack.io 沙盒 403 policy_default_denied，含已知存在坐标对照同 403）；sha 真实存在性已由 Commits API 200 实证，可解析性须 Runner 首次 Gradle 解析验证",
+    "evidence": ["E8"],
+    "verified_by": "remote_api（commit/sha/wrapper 实证）；jitpack 解析待 Runner"
+  },
+  "shadow_jvmdowngrader": {
+    "shadow": {
+      "in_repo_version": "8.1.1（现仓 build.gradle）",
+      "latest_8_line_seen": "8.3.11（2026-05-28T06:06:57Z，GradleUp/shadow 8.x 末段维护版）",
+      "latest_overall_seen": "9.6.1（2026-07-22T01:12:10Z）",
+      "gradle9_jdk25_evidence": "无官方兼容性声明可直引；GradleUp/shadow 9.x 线为 Gradle 9 / Java 21+ 目标，8.1.1 构建于 Gradle 8 / Java 8 时代，在 Gradle 9.7 + JVM 25 下使用内部 Gradle API 有 NoSuchMethodError 风险",
+      "verdict": "unverified，待实编（I-10 保持 P0）。建议首编直接用 8.3.11（同 8.x API，降低迁移成本）；若报 Gradle 内部 API 错误再升 9.x（需改 com.github.johnrengelman.shadow → com.gradleup.shadow 插件 id 与任务配置）",
+      "evidence": ["E11"],
+      "verified_by": "remote_api（版本与发布日期）；兼容性待 Runner"
+    },
+    "jvmdowngrader": {
+      "version": "1.2.2（现仓 build.gradle 所声明）",
+      "verdict": "unverified，待实编。上游仓库/Release 端点本轮返回 404（对照 /repos/cabaletta/baritone=200，故为仓库路径不匹配而非策略拦截），无法从官方渠道取到 1.2.2 的发布说明与 JDK 25 支持声明",
+      "blocker": "缺上游可核验的 release/坐标来源；且 jvmdg 读取 class major 69（JDK 25 编译产物）再降级的能力无官方声明",
+      "mitigation": "26.x 节点 java_version=25 且 fabric.mod.json java>=25，本就不需要降级，建议 26.x 节点直接跳过 downgradeJar/replaceJar；1.21.x 节点用 JDK 21 编译、无需降级到 21 以下时也可跳过 jvmdg，从而把 I-10/I-28 从 P0 降为 P1",
+      "verified_by": "unverified（runner_or_compile_required）"
+    }
+  },
+  "closed_p0_items": ["I-04（1.21.3/1.21.4/1.21.11/26.2 Fabric API + 26.1 精确值：0.114.1+1.21.3 / 0.119.4+1.21.4 / 0.141.7+1.21.11 / 0.161.1+26.2 / 26.1=0.145.1+26.1，26.1.2=0.155.4+26.1.2）", "I-05（MixinExtras 26.x = io.github.llamalad7:mixinextras-fabric:0.5.5，非 remap jar）", "I-06（preprocessor 提交三选一 → 上游 dc13fe6d5bd7 / 保守 221276c7d431 / 26.x 专用 Fallen-Breath 26.1-hack@2441400cbf43）", "I-07（loom 1.17→Gradle 9.5.0、1.18→Gradle 9.7.0、1.19→Gradle 9.8.0，插件 marker = 1.17/1.18/1.19 正式版）", "I-15（migrateMappings 任务名与 --mappings/--input/--output/--overrideInputsIHaveABackup 四参数逐字确认）", "I-25（Yarn 1.21.5+build.1 等 build 号由 fabric-api 官方分支实证）", "I-27（loader 分档表给出，不建议全区间 0.19.5）", "26.x mod id 事实（id 始终 fabric-api，26.x 起移除 provides:fabric）"],
+  "still_open": [
+    {"item": "Gradle 9.7.1 + Gradle JVM JDK 25 + loom 1.18 三组合可解析可运行", "status": "unverified", "owner": "Runner 实编 :1.21.1:build 与 :26.3:jar"},
+    {"item": "shadow 8.1.1（或 8.3.11）在 Gradle 9.7.x + JVM 25 加载", "status": "unverified", "owner": "Runner"},
+    {"item": "jvmdowngrader 1.2.2 读取 major 69 并降级", "status": "unverified", "owner": "Runner；建议 26.x 绕过 jvmdg"},
+    {"item": "jitpack 对上述 sha 的模块名与可解析性", "status": "blocked_by_policy（沙盒）→ Runner 验证"},
+    {"item": "maven.fabricmc.net / Modrinth 直读 metadata 复核", "status": "blocked_by_policy（沙盒）→ Runner 或 CI 上 curl"},
+    {"item": "migrateMappings --mappings 接受 officialMojangMappings 字符串形式、以及产物转三列 mapping 文本", "status": "unverified", "owner": "Runner 实跑一次"},
+    {"item": "Yarn 26.x 是否存在第三方构建", "status": "not_applicable（官方无 Yarn 26.x，E 线已定 Mojmap）"}
+  ]
+}

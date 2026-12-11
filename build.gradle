@@ -1,14 +1,34 @@
+// =====================================================================================
+// S02/S03/S10/S13 目标文件：覆盖 build.gradle（全量，非增量补丁）
+// 相对现仓的改动：删 buildscript 的 loom 1.0-SNAPSHOT classpath；mcVersion/nodeVersion 分离 +
+// 6 条配置期断言；两张表补 10 节点 L 线实值；getJavaVersion 首位加 >=260000→25；
+// options.release 动态；loom 按 unobfuscated 分插件；Baritone 坐标不变 + 26.x implementation；
+// 26.x 不注册 remapJar/downgradeJar/replaceJar 且 build 只依赖 jar；删 MiranCZ artifactUrls；
+// processResources 按节点 expand depends / compatibilityLevel。
+// 全部实值来自 J/K/L/M；未核实项 throw GradleException（不写占位串）。
+// =====================================================================================
 import com.replaymod.gradle.preprocess.PreprocessTask
 
 buildscript {
-    def (major, minor, patch) = project.name.split("-")[0].tokenize('.')
-    project.ext.mcVersion = "${major}${minor.padLeft(2, '0')}${(patch ?: '').padLeft(2, '0')}" as int
-
-    dependencies {
-        classpath 'fabric-loom:fabric-loom.gradle.plugin:1.0-SNAPSHOT'
+    // 语义版本：1.21.11 -> 12111（兼容旧 12006/11700 阈值）；26.3 -> 260300（major*10000+minor*100+patch）
+    def raw = project.name.split("-")[0]
+    def parts = raw.tokenize('.')
+    if (parts.size() < 2 || parts.size() > 3) {
+        throw new GradleException("节点名 ${project.name} 无法解析为 1.x.y 或 26.x")
     }
+    project.ext.mcMajor = parts[0] as int
+    project.ext.mcMinor = parts[1] as int
+    project.ext.mcPatch = (parts.size() == 3 ? parts[2] : '0') as int
+    project.ext.mcVersion = mcMajor * 10000 + mcMinor * 100 + mcPatch
+    // preprocessor 节点 int（5 位，只供 //#if MC >= 使用，与 root.gradle.kts createNode 严格一致）
+    project.ext.nodeVersion = mcMajor == 1
+            ? mcMajor * 100 + mcMinor * 10 + mcPatch      // 1.21.10 -> 12110
+            : mcMajor * 1000 + mcMinor * 10               // 26.3 -> 26030
+    project.ext.unobfuscated = mcMajor >= 26
+    project.ext.useMojmap = (!unobfuscated && mcMajor == 1 && mcMinor == 21 && mcPatch >= 11)
+    // buildscript classpath 里的 fabric-loom:fabric-loom.gradle.plugin:1.0-SNAPSHOT 已删除：
+    // 与 plugins/apply 的 loom 1.18 双声明会污染 classpath（C 第一章），loom 统一由插件 ID 提供。
 }
-
 
 plugins {
     id "maven-publish"
@@ -16,213 +36,274 @@ plugins {
     id 'xyz.wagyourtail.jvmdowngrader' version '1.2.2'
 }
 
-apply plugin: 'fabric-loom'
+// 顺序不可换：preprocessor 的 afterEvaluate 要读 loom 扩展，loom 必须先 apply。
+if (unobfuscated) {
+    apply plugin: 'net.fabricmc.fabric-loom'        // 26.1-26.3，非 remap，无 modImplementation/remapJar
+} else {
+    apply plugin: 'net.fabricmc.fabric-loom-remap'   // ≤1.21.11（含 1.21.11 的 officialMojangMappings）
+}
 apply plugin: 'com.replaymod.preprocess'
 
 preprocess {
     patternAnnotation.set("adris.altoclef.multiversion.Pattern")
+    // strictExtraMappings 保持 true，不为了"先编译过"放宽
 }
 
-sourceCompatibility = JavaVersion.VERSION_21
-targetCompatibility = sourceCompatibility
+// ---------------------------------------------------------------------------
+// 版本真源（L-版本实值.json，10/10 节点 remote_api 实证；不再有任何 null/占位）
+// key 一律 nodeVersion；26.x 的 Yarn 显式 null，查到即抛带节点名的错，禁止产出 yarn:null
+// ---------------------------------------------------------------------------
+def mappingsVersions = [
+        // 老节点保留（当前不 include，便于回退；不承诺可编译）
+        11605: "1.16.5+build.10", 11701: "1.17.1+build.65", 11800: "1.18+build.1",
+        11802: "1.18.2+build.4", 11904: "1.19.4+build.2", 12001: "1.20.1+build.10",
+        12002: "1.20.2+build.4", 12004: "1.20.4+build.3", 12005: "1.20.5+build.1",
+        12006: "1.20.6+build.3", 12100: "1.21+build.9",
+        // 段一 Yarn（L 实证，1.21.1~1.21.10 均 +build.1）
+        12101: "1.21.1+build.1", 12103: "1.21.3+build.1", 12104: "1.21.4+build.1",
+        12105: "1.21.5+build.1", 12108: "1.21.8+build.1", 12110: "1.21.10+build.1",
+        // 段二/段三：不走 Yarn
+        12111: null, 26010: null, 26020: null, 26030: null,
+]
 
+def fabricApiVersions = [
+        11605: "0.42.0+1.16", 11701: "0.46.1+1.17", 11800: "0.44.0+1.18",
+        11802: "0.77.0+1.18.2", 11904: "0.87.2+1.19.4", 12001: "0.92.2+1.20.1",
+        12002: "0.91.2+1.20.2", 12004: "0.96.3+1.20.4", 12005: "0.97.8+1.20.5",
+        12006: "0.100.0+1.20.6", 12100: "0.100.7+1.21", 12101: "0.116.19+1.21.1",
+        // 10 节点实值（L 线，替换 E 原文的 12101=0.110.0 与 4 个 null）
+        12103: "0.114.1+1.21.3", 12104: "0.119.4+1.21.4", 12105: "0.128.2+1.21.5",
+        12108: "0.136.1+1.21.8", 12110: "0.138.4+1.21.10", 12111: "0.141.7+1.21.11",
+        26010: "0.145.1+26.1",     // 节点名 26.1 裁决见 O-00；若改 26.1.2 节点则换 0.155.4+26.1.2
+        26020: "0.161.1+26.2", 26030: "0.169.0+26.3",
+]
 
+// Fabric Loader 分档（L loader_policy_note，与 fabric-api 分支 + cabaletta 分支双向核对）
+def loaderVersions = [
+        12101: "0.15.11", 12103: "0.16.8", 12104: "0.16.9", 12105: "0.16.10",
+        12108: "0.16.13", 12110: "0.17.0", 12111: "0.17.3",
+        26010: "0.18.4", 26020: "0.18.4", 26030: "0.19.5",
+]
+
+// MixinExtras：L 已闭环，26.x 用非 remap 产物 0.5.5（Fabric-Loom-Remap: false），
+// 1.21.x 沿用 loader 内置 + 显式 0.3.5 锁定（1.21.11 mojmap 可直用 0.5.5，见下分支）
+def mixinExtrasLegacy = "0.3.5"
+def mixinExtrasMojmap = "0.5.5"
+
+def requireValue = { Map table, String what ->
+    def v = table[nodeVersion]
+    if (!v) throw new GradleException(
+        "No ${what} for node ${project.name} (nodeVersion=${nodeVersion}, mcVersion=${mcVersion}); " +
+        "补齐表后再 include 该节点（禁止 yarn:null / TBD 坐标）")
+    return v
+}
+
+def getJavaVersion() {
+    if (mcVersion >= 260000) return JavaVersion.VERSION_25   // 26.1-26.3（旧代码会误落 21 分支）
+    if (mcVersion >= 12005) return JavaVersion.VERSION_21    // 1.20.5-1.21.11
+    if (mcVersion >= 11700) return JavaVersion.VERSION_17
+    return JavaVersion.VERSION_1_8
+}
+
+// ---------------------------------------------------------------------------
+// H 表2：六条配置期断言（失败即 fail configuration，不留到编译期）
+// ---------------------------------------------------------------------------
+def expectedNodeVersion = [
+        "1.21.1": 12101, "1.21.3": 12103, "1.21.4": 12104, "1.21.5": 12105,
+        "1.21.8": 12108, "1.21.10": 12110, "1.21.11": 12111,
+        "26.1": 26010, "26.2": 26020, "26.3": 26030,
+]
+assert nodeVersion == (expectedNodeVersion[project.name]
+        ?: throw new GradleException("未知节点 ${project.name}，请同步 root/settings/build 三处"))
+        : "断言1失败：nodeVersion(${project.name}) != root.gradle.kts createNode"
+assert mcVersion == (mcMajor * 10000 + mcMinor * 100 + mcPatch)
+        : "断言1b失败：mcVersion 语义解析错误（${project.name} -> ${mcVersion}）"
+if (project.name == "26.3") {
+    assert nodeVersion == 26030 && mcVersion == 260300 : "断言2失败：26.3 应为 26030/260300"
+}
+assert getJavaVersion(260300) == JavaVersion.VERSION_25
+assert getJavaVersion(12111) == JavaVersion.VERSION_21 : "断言3失败：getJavaVersion 分支顺序/阈值量级错"
+assert (mcVersion >= 260000) == unobfuscated
+assert unobfuscated == (mappingsVersions[nodeVersion] == null && !useMojmap)
+        : "断言4失败：mappings 归属与节点组不一致（会产出 yarn:null 或误把 1.21.11 划进 modern）"
+assert (!unobfuscated || mappingsVersions[nodeVersion] == null)
+        : "断言5失败：26.x 不得解析出任何 net.fabricmc:yarn: 依赖"
+assert (!project.hasProperty("target") ||
+        (project.property("target") == "legacy") == !unobfuscated ||
+        project.property("target") == "all")
+        : "断言6失败：-Ptarget=${project.findProperty('target')} 与节点 ${project.name} 分组冲突"
+assert fabricApiVersions.containsKey(nodeVersion) && loaderVersions.containsKey(nodeVersion)
+        : "版本表缺 key ${nodeVersion}（${project.name}）"
+
+def javaForBuild = getJavaVersion()
+sourceCompatibility = javaForBuild
+targetCompatibility = javaForBuild
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+    options.release = javaForBuild.majorVersion.toInteger()   // legacy 21 / modern 25，随 mcVersion 动态
+    options.encoding = "UTF-8"
 }
 
 archivesBaseName = project.archives_base_name
 version = "${project.name}-${project.mod_version}"
 group = project.maven_group
 
-def mappingsVersions = [
-        11605: "1.16.5+build.10",
-        11701: "1.17.1+build.65",
-        11800: "1.18+build.1",
-        11802: "1.18.2+build.4",
-        11904: "1.19.4+build.2",
-        12001: "1.20.1+build.10",
-        12002: "1.20.2+build.4",
-        12004: "1.20.4+build.3",
-        12005: "1.20.5+build.1",
-        12006: "1.20.6+build.3",
-        12100: "1.21+build.9",
-        12101: "1.21.1+build.3",
-]
-
-def fabricApiVersions = [
-        11605: "0.42.0+1.16",
-        11701: "0.46.1+1.17",
-        11800: "0.44.0+1.18",
-        11802: "0.77.0+1.18.2",
-        11904: "0.87.2+1.19.4",
-        12001: "0.92.2+1.20.1",
-        12002: "0.91.2+1.20.2",
-        12004: "0.96.3+1.20.4",
-        12005: "0.97.8+1.20.5",
-        12006: "0.100.0+1.20.6",
-        12100: "0.100.7+1.21",
-        12101: "0.110.0+1.21.1",
-]
-
-def getJavaVersion() {
-    if (mcVersion >= 12006) {
-        return JavaVersion.VERSION_21;
-    } else if (mcVersion >= 11700) {
-        return JavaVersion.VERSION_17;
-    }
-    return JavaVersion.VERSION_1_8;
-}
-
-
 repositories {
     mavenCentral()
     maven {
-        name = "MiranCZRepo"
-        url = "https://mirancz.github.io/maven/"
-        artifactUrls("https://mirancz.github.io/maven/cabaletta/baritone-unoptimized/${project.name}")
+        name = "AltoclefBaritoneRepo"
+        // F/D：自托管 Pages maven（坐标 cabaletta:baritone-unoptimized-fabric:<mc>，标准 maven 布局）
+        url = project.findProperty("baritone.repo")
+                ?: "https://${project.findProperty('baritone.repo.owner') ?: 'MiranCZ'}.github.io/maven/"
+        // K 线裁决：原 artifactUrls("https://mirancz.github.io/maven/cabaletta/baritone-unoptimized/${project.name}")
+        // 与 artifactId baritone-unoptimized-fabric 不一致、且 MiranCZ/maven 树中无该目录 → 已删除。
     }
-    maven {
-        name = 'babbaj-repo'
-        url = 'https://babbaj.github.io/maven/'
-    }
-    flatDir {
-        dirs '../baritone/dist'
-    }
+    maven { name = 'babbaj-repo'; url = 'https://babbaj.github.io/maven/' }
+    if (project.hasProperty("altoclef.development")) { flatDir { dirs '../baritone/dist' } }
 }
 
-jvmdg {
-    downgradeTo = getJavaVersion()
+if (!unobfuscated) {
+    jvmdg { downgradeTo = javaForBuild }   // 26.x 不 apply 降级链，避免 JDK25 下读 jmods 的 R4 风险
 }
+
+// 统一包装：混淆世界 modImplementation，非混淆世界 implementation
+def modDep = { String notation -> unobfuscated ? implementation(notation) : modImplementation(notation) }
 
 dependencies {
-    //to change the versions see the gradle.properties file
-    minecraft("com.mojang:minecraft:${project.name}")
-    mappings("net.fabricmc:yarn:${mappingsVersions[mcVersion]}:v2")
-    modImplementation("net.fabricmc:fabric-loader:${project.loader_version}")
-    include(implementation(annotationProcessor("io.github.llamalad7:mixinextras-fabric:0.3.5")))
+    minecraft("com.mojang:minecraft:${project.name}")   // 26.1 节点 -> MC 26.1.2（见 O-00 裁决）
+    if (unobfuscated) {
+        // 26.x：不写 mappings 依赖（J：cabaletta 26.x Unimined 仅 mojmap()，无 intermediary）
+    } else if (useMojmap) {
+        mappings loom.officialMojangMappings()          // 1.21.11 方案 A
+    } else {
+        mappings("net.fabricmc:yarn:${requireValue(mappingsVersions, 'Yarn mapping')}:v2")
+    }
+    modDep("net.fabricmc:fabric-loader:${requireValue(loaderVersions, 'Fabric Loader')}")
 
-    // Fabric API. This is technically optional, but you probably want it anyway.
-    modImplementation("net.fabricmc.fabric-api:fabric-api:${fabricApiVersions[mcVersion]}")
+    if (unobfuscated || useMojmap) {
+        // MixinExtras 0.5.5 为 Fabric-Loom-Remap:false 的非 remap 产物，official 名节点可直用
+        def mex = mixinExtrasMojmap
+        annotationProcessor("io.github.llamalad7:mixinextras-fabric:${mex}")
+        implementation("io.github.llamalad7:mixinextras-fabric:${mex}")
+        include("io.github.llamalad7:mixinextras-fabric:${mex}")
+    } else {
+        include(implementation(annotationProcessor("io.github.llamalad7:mixinextras-fabric:${mixinExtrasLegacy}")))
+    }
 
-    // Jackson JSON
+    // 26.x 的 mod id 为 fabric-api（1.21.x 靠 provides:["fabric"] 别名，L 已实证）
+    modDep("net.fabricmc.fabric-api:fabric-api:${requireValue(fabricApiVersions, 'Fabric API')}")
+
     implementation 'com.fasterxml.jackson.core:jackson-core:2.16.0'
     implementation 'com.fasterxml.jackson.core:jackson-annotations:2.16.0'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.16.0'
-
-    // Jvm downgrader
-    include('xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:0.9.0:downgraded-8')
-
-    // Nether pathfinder
+    if (!unobfuscated) {
+        include('xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:0.9.0:downgraded-8')
+    }
     implementation 'dev.babbaj:nether-pathfinder:1.5'
-
-    // PSA: Some older mods, compiled on Loom 0.2.1, might have outdated Maven POMs.
-    // You may need to force-disable transitiveness on them.
     shadow('com.fasterxml.jackson.core:jackson-core:2.16.0')
     shadow('com.fasterxml.jackson.core:jackson-annotations:2.16.0')
     shadow('com.fasterxml.jackson.core:jackson-databind:2.16.0')
 
-    // Thank you georgeagostino for fixing my garbage
-    if (getProject().hasProperty("altoclef.development")) {
-        // Must run build from baritone-plus once
-        modImplementation "baritone-api-fabric:baritone-unoptimized-fabric-${project.name}"
-        include "baritone-api-fabric:baritone-unoptimized-fabric-${project.name}"
+    // Baritone：坐标维持 cabaletta:baritone-unoptimized-fabric:<mc>（H 冲突4）；
+    // K：8 节点 must_build（官方基座无 AltoClef hooks），自建取 cabaletta 对应分支 :fabric:remapJar，
+    // JDK 21=temurin、26.x=zulu 25，产物以 +ac1 不可变版本发布到 Pages maven。
+    // 1.21.1/1.21.4 优先取 MiranCZ +ac1 补丁产物，取不到回落同坐标自建。
+    def baritoneNotation
+    if (project.hasProperty("altoclef.development")) {
+        baritoneNotation = "baritone-api-fabric:baritone-unoptimized-fabric-${project.name}"
     } else {
-        modImplementation "cabaletta:baritone-unoptimized-fabric:${project.name}"
-        include "cabaletta:baritone-unoptimized-fabric:${project.name}"
+        // -Pbaritone.version.suffix=+ac1 由 S09/S12 的发布脚本注入；不注入即取上游 MC 版本坐标
+        def suffix = project.findProperty('baritone.version.suffix') ?: ''
+        baritoneNotation = "cabaletta:baritone-unoptimized-fabric:${project.name}${suffix}"
     }
-    //modImplementation 'baritone-api-fabric:baritone-api-fabric:1.6.3'
-    //implementation files('baritone-plus/build/libs/baritone-unoptimized-fabric-1.6.3.jar')
+    modDep(baritoneNotation)     // 26.x 走 implementation（非 remap loom 无 modImplementation 配置）
+    include(baritoneNotation)    // include 全节点保留；嵌套 jar 原字节拷入，不参与 remap
 }
+
 shadowJar {
     configurations = [project.configurations.shadow]
 }
 
-remapJar {
-    dependsOn("shadowJar")
-    input.set(shadowJar.archiveFile)
-}
-
-downgradeJar {
-    dependsOn("remapJar")
-    inputFile.set(remapJar.archiveFile)
-}
-
-tasks.register('replaceJar') {
-    // do not downgrade java version if we do not need to
-    if (getJavaVersion() == targetCompatibility) {
-        return
+if (unobfuscated) {
+    // 26.1-26.3：非 remap loom 没有 remapJar/remapSourcesJar/downgradeJar，不注册这三条任务；
+    // 产物即 jar 输出（class major 69），build 只依赖 jar。
+    tasks.named('jar') { from "LICENSE" }
+    build.dependsOn tasks.named('jar')
+} else {
+    remapJar {
+        dependsOn("shadowJar")
+        input.set(shadowJar.archiveFile)
     }
-
-    dependsOn downgradeJar
-    doLast {
-        def originalJar = tasks.remapJar.archiveFile.get().asFile
-        def downgradedJar = file("${originalJar.parent}/${originalJar.name.replace('.jar', '-downgraded.jar')}")
-        if (downgradedJar.exists()) {
-            originalJar.delete()
-            downgradedJar.renameTo(originalJar)
-        } else {
-            throw new GradleException("Downgraded JAR not found: ${downgradedJar}")
+    downgradeJar {
+        dependsOn("remapJar")
+        inputFile.set(remapJar.archiveFile)
+    }
+    tasks.register('replaceJar') {
+        // 1.21.x 编译目标=21=getJavaVersion()，短路不降级；仅老节点（若恢复 include）才真降级
+        if (getJavaVersion() == targetCompatibility) return
+        dependsOn downgradeJar
+        doLast {
+            def originalJar = tasks.remapJar.archiveFile.get().asFile
+            def downgradedJar = file("${originalJar.parent}/${originalJar.name.replace('.jar', '-downgraded.jar')}")
+            if (downgradedJar.exists()) {
+                originalJar.delete()
+                downgradedJar.renameTo(originalJar)
+            } else {
+                throw new GradleException("Downgraded JAR not found: ${downgradedJar}")
+            }
         }
     }
+    build.dependsOn tasks.replaceJar
 }
 
-
-build {
-    dependsOn tasks.replaceJar
-}
+// ---------------------------------------------------------------------------
+// processResources：按节点展开 fabric.mod.json 的 depends 与 mixins.json 的 compatibilityLevel
+// 现仓 src/main/resources/fabric.mod.json 无 depends 段（G 线已确认）→ 由模板注入，不改源码资源。
+// ---------------------------------------------------------------------------
+def fabricDepends = unobfuscated
+        ? "{\"fabricloader\": \">=${requireValue(loaderVersions, 'Loader')}\", \"minecraft\": \"~${project.name}\", \"java\": \">=25\", \"fabric-api\": \"*\"}"
+        : "{\"fabricloader\": \">=${requireValue(loaderVersions, 'Loader')}\", \"minecraft\": \">=${project.name}\", \"java\": \">=21\", \"fabric\": \"*\"}"
+def mixinLevel = unobfuscated ? "JAVA_25" : "JAVA_21"
 
 processResources {
     inputs.property("version", project.version)
     inputs.property("mcVersion", project.name)
+    inputs.property("fabricDepends", fabricDepends)
+    inputs.property("mixinCompatibilityLevel", mixinLevel)
 
     filesMatching("fabric.mod.json") {
         expand "version": project.version,
-                "mcVersion": project.name
+                "mcVersion": project.name,
+                "fabricDepends": fabricDepends
     }
-
+    filesMatching("altoclef.mixins.json") {
+        expand "mixinCompatibilityLevel": mixinLevel
+    }
     from(sourceSets.main.resources.srcDirs) {
         duplicatesStrategy DuplicatesStrategy.EXCLUDE
-        exclude "fabric.mod.json"
+        exclude "fabric.mod.json", "altoclef.mixins.json"
     }
+    // S10 实测项：若 versions/<node>/src/main/resources 的 override 被 EXCLUDE 吃掉，
+    // 在 S13 改为按 unobfuscated 排除主资源目录（见 O-07 回退动作 R10）。
 }
 
-// ensure that the encoding is set to UTF-8, no matter what the system default is
-// this fixes some edge cases with special characters not displaying correctly
-// see http://yodaconditions.net/blog/fix-for-java-file-encoding-problems-with-gradle.html
-tasks.withType(JavaCompile) {
-    options.encoding = "UTF-8"
-}
-
-// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-// if it is present.
-// If you remove this task, sources will not be generated.
 task sourcesJar(type: Jar, dependsOn: classes) {
     from sourceSets.main.allSource
 }
 
-jar {
-    from "LICENSE"
-}
+jar { from "LICENSE" }
 
-// configure the maven publication
 publishing {
     publications {
         mavenJava(MavenPublication) {
-            // add all the jars that should be included when publishing to maven
-            artifact(remapJar) {
-                builtBy remapJar
-            }
-            artifact(sourcesJar) {
-                builtBy remapSourcesJar
+            if (unobfuscated) {
+                artifact(tasks.named('jar')) { builtBy tasks.named('jar') }
+                artifact(sourcesJar) { builtBy classes }     // 非 remap loom 无 remapSourcesJar
+            } else {
+                artifact(remapJar) { builtBy remapJar }
+                artifact(sourcesJar) { builtBy remapSourcesJar }
             }
         }
     }
-
-    // select the repositories you want to publish to
-    repositories {
-        // uncomment to publish to the local maven
-        // mavenLocal()
-    }
+    repositories { /* mavenLocal() 仅开发态启用 */ }
 }

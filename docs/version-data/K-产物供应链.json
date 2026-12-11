@@ -1,0 +1,220 @@
+{
+  "agent": "K",
+  "task": "Release 资产与 maven 供应链实测",
+  "checked_at": "2026-12-12T04:52:00+08:00",
+  "api_base": "https://api.github.com",
+  "auth": "Bearer token（GitHub API，已认证）",
+  "status_legend": {
+    "ok": "API 200 实值",
+    "available": "Release 元数据实证 asset 存在（name/size/digest/URL 均来自 API），字节下载在沙盒被策略拒绝时为 available(download=blocked_by_policy)",
+    "missing": "对照请求 200 的前提下目标 404，且源仓库目录树亦无该路径",
+    "blocked_by_policy": "403 且 body 含 policy_default_denied，≠不存在",
+    "unverified": "未取到实值，不猜不填"
+  },
+  "control_requests": [
+    {"endpoint": "/repos/cabaletta/baritone", "http": 200, "when": "batch before/after ×3"},
+    {"endpoint": "/repos/MiranCZ/baritone_altoclef", "http": 200, "when": "batch before/after"},
+    {"endpoint": "/repos/MiranCZ/maven", "http": 200, "when": "batch before/after"}
+  ],
+
+  "cabaletta_releases": {
+    "listing": {
+      "endpoint": "/repos/cabaletta/baritone/releases?per_page=100&page=1|2",
+      "http": 200,
+      "total_tags": 97,
+      "note": "page2 为空；目标区间内 tag 全集如下，v1.13.x 只有 v1.13.1（v1.13.0 不存在，releases/tags/v1.13.0 返回 404，对照 200）"
+    },
+    "target_tags": [
+      {"tag": "v1.11.3", "mc_declared": "1.21 and 1.21.1", "published_at": "2026-09-01T22:42:35Z", "target_commitish": "1.19.4", "asset_count": 13,
+       "assets": ["baritone-api-1.11.3.jar", "baritone-api-fabric-1.11.3.jar", "baritone-api-forge-1.11.3.jar", "baritone-api-neoforge-1.11.3.jar", "baritone-standalone-1.11.3.jar", "baritone-standalone-fabric-1.11.3.jar", "baritone-standalone-forge-1.11.3.jar", "baritone-standalone-neoforge-1.11.3.jar", "baritone-unoptimized-1.11.3.jar", "baritone-unoptimized-fabric-1.11.3.jar", "baritone-unoptimized-forge-1.11.3.jar", "baritone-unoptimized-neoforge-1.11.3.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.11.3.jar", "size": 5046582, "digest": "sha256:02239bff27955bd842c2e132c2860689bc1190f2ca37b7f379213d8874d75903", "url": "https://github.com/cabaletta/baritone/releases/download/v1.11.3/baritone-unoptimized-fabric-1.11.3.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.11.3", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.12.0", "mc_declared": "1.21.2 and 1.21.3", "published_at": "2026-09-01T22:42:40Z", "target_commitish": "1.19.4", "asset_count": 13,
+       "assets": ["baritone-api-1.12.0.jar", "baritone-api-fabric-1.12.0.jar", "baritone-api-forge-1.12.0.jar", "baritone-api-neoforge-1.12.0.jar", "baritone-standalone-1.12.0.jar", "baritone-standalone-fabric-1.12.0.jar", "baritone-standalone-forge-1.12.0.jar", "baritone-standalone-neoforge-1.12.0.jar", "baritone-unoptimized-1.12.0.jar", "baritone-unoptimized-fabric-1.12.0.jar", "baritone-unoptimized-forge-1.12.0.jar", "baritone-unoptimized-neoforge-1.12.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.12.0.jar", "size": 5046549, "digest": "sha256:a5e64ea7d196f7305666b52b2561fff5e8239c0d439ed31fc067ca29113e6911", "url": "https://github.com/cabaletta/baritone/releases/download/v1.12.0/baritone-unoptimized-fabric-1.12.0.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.12.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.13.0", "status": "missing", "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.13.0", "http": 404, "control": "/repos/cabaletta/baritone → 200", "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.13.1", "mc_declared": "1.21.4", "published_at": "2025-08-26T22:59:22Z", "target_commitish": "1.19.4", "asset_count": 13,
+       "assets": ["baritone-api-1.13.1.jar", "baritone-api-fabric-1.13.1.jar", "baritone-api-forge-1.13.1.jar", "baritone-api-neoforge-1.13.1.jar", "baritone-standalone-1.13.1.jar", "baritone-standalone-fabric-1.13.1.jar", "baritone-standalone-forge-1.13.1.jar", "baritone-standalone-neoforge-1.13.1.jar", "baritone-unoptimized-1.13.1.jar", "baritone-unoptimized-fabric-1.13.1.jar", "baritone-unoptimized-forge-1.13.1.jar", "baritone-unoptimized-neoforge-1.13.1.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.13.1.jar", "size": 1803593, "digest": "sha256:a8920ab5b51310a0497ea1ebd307d602937aae27765779823b1660239121b6fa", "url": "https://github.com/cabaletta/baritone/releases/download/v1.13.1/baritone-unoptimized-fabric-1.13.1.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.13.1", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.14.0", "mc_declared": "1.21.5", "published_at": "2025-05-13T21:23:33Z", "target_commitish": "1.21.5", "asset_count": 13,
+       "assets": ["baritone-api-1.14.0.jar", "baritone-api-fabric-1.14.0.jar", "baritone-api-forge-1.14.0.jar", "baritone-api-neoforge-1.14.0.jar", "baritone-standalone-1.14.0.jar", "baritone-standalone-fabric-1.14.0.jar", "baritone-standalone-forge-1.14.0.jar", "baritone-standalone-neoforge-1.14.0.jar", "baritone-unoptimized-1.14.0.jar", "baritone-unoptimized-fabric-1.14.0.jar", "baritone-unoptimized-forge-1.14.0.jar", "baritone-unoptimized-neoforge-1.14.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.14.0.jar", "size": 1808619, "digest": null, "url": "https://github.com/cabaletta/baritone/releases/download/v1.14.0/baritone-unoptimized-fabric-1.14.0.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.14.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.15.0", "mc_declared": "1.21.6, 1.21.7 and 1.21.8", "published_at": "2025-08-26T23:16:05Z", "target_commitish": "1.21.5", "asset_count": 13,
+       "assets": ["baritone-api-1.15.0.jar", "baritone-api-fabric-1.15.0.jar", "baritone-api-forge-1.15.0.jar", "baritone-api-neoforge-1.15.0.jar", "baritone-standalone-1.15.0.jar", "baritone-standalone-fabric-1.15.0.jar", "baritone-standalone-forge-1.15.0.jar", "baritone-standalone-neoforge-1.15.0.jar", "baritone-unoptimized-1.15.0.jar", "baritone-unoptimized-fabric-1.15.0.jar", "baritone-unoptimized-forge-1.15.0.jar", "baritone-unoptimized-neoforge-1.15.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.15.0.jar", "size": 1809474, "digest": "sha256:d82f590654a901d28a705c0a0f13d916350620301bd86dd33de8c0bcc3a8d5d1", "url": "https://github.com/cabaletta/baritone/releases/download/v1.15.0/baritone-unoptimized-fabric-1.15.0.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.15.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.16.0", "mc_declared": "1.21.9 and 1.21.10", "published_at": "2026-08-31T22:07:51Z", "target_commitish": "1.19.4", "asset_count": 13,
+       "assets": ["baritone-api-1.16.0.jar", "baritone-api-fabric-1.16.0.jar", "baritone-api-forge-1.16.0.jar", "baritone-api-neoforge-1.16.0.jar", "baritone-standalone-1.16.0.jar", "baritone-standalone-fabric-1.16.0.jar", "baritone-standalone-forge-1.16.0.jar", "baritone-standalone-neoforge-1.16.0.jar", "baritone-unoptimized-1.16.0.jar", "baritone-unoptimized-fabric-1.16.0.jar", "baritone-unoptimized-forge-1.16.0.jar", "baritone-unoptimized-neoforge-1.16.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.16.0.jar", "size": 5048787, "digest": "sha256:71a984781b03640b69948b89221aeb226346d195f219e86c2f6b24bb4f4810ab", "url": "https://github.com/cabaletta/baritone/releases/download/v1.16.0/baritone-unoptimized-fabric-1.16.0.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.16.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.17.0", "mc_declared": "1.21.11", "published_at": "2026-08-31T22:08:01Z", "target_commitish": "1.19.4", "asset_count": 13,
+       "assets": ["baritone-api-1.17.0.jar", "baritone-api-fabric-1.17.0.jar", "baritone-api-forge-1.17.0.jar", "baritone-api-neoforge-1.17.0.jar", "baritone-standalone-1.17.0.jar", "baritone-standalone-fabric-1.17.0.jar", "baritone-standalone-forge-1.17.0.jar", "baritone-standalone-neoforge-1.17.0.jar", "baritone-unoptimized-1.17.0.jar", "baritone-unoptimized-fabric-1.17.0.jar", "baritone-unoptimized-forge-1.17.0.jar", "baritone-unoptimized-neoforge-1.17.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.17.0.jar", "size": 5050765, "digest": "sha256:e6a737f4b603b43a17b00285a788d99e5ce0852897dbae7adc347ecc331efc93", "url": "https://github.com/cabaletta/baritone/releases/download/v1.17.0/baritone-unoptimized-fabric-1.17.0.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.17.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.18.0", "mc_declared": "26.1", "published_at": "2026-08-31T22:08:11Z", "target_commitish": "1.19.4", "asset_count": 13,
+       "assets": ["baritone-api-1.18.0.jar", "baritone-api-fabric-1.18.0.jar", "baritone-api-forge-1.18.0.jar", "baritone-api-neoforge-1.18.0.jar", "baritone-standalone-1.18.0.jar", "baritone-standalone-fabric-1.18.0.jar", "baritone-standalone-forge-1.18.0.jar", "baritone-standalone-neoforge-1.18.0.jar", "baritone-unoptimized-1.18.0.jar", "baritone-unoptimized-fabric-1.18.0.jar", "baritone-unoptimized-forge-1.18.0.jar", "baritone-unoptimized-neoforge-1.18.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.18.0.jar", "size": 5060951, "digest": "sha256:d442e0ab7eb2eaade54c693f63ab3d97850ce9fcb6d4a108d7d14a643fc1af16", "url": "https://github.com/cabaletta/baritone/releases/download/v1.18.0/baritone-unoptimized-fabric-1.18.0.jar"},
+       "has_gpg_asc": false, "mc_caveat": "Release 说明写 26.1，但 26.1 分支 gradle.properties minecraft_version=26.1.2（J 线实值），该 jar 实际编译目标为 26.1.2",
+       "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.18.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.19.0", "mc_declared": "26.2", "published_at": "2026-08-31T22:09:18Z", "target_commitish": "1.19.4", "asset_count": 13,
+       "assets": ["baritone-api-1.19.0.jar", "baritone-api-fabric-1.19.0.jar", "baritone-api-forge-1.19.0.jar", "baritone-api-neoforge-1.19.0.jar", "baritone-standalone-1.19.0.jar", "baritone-standalone-fabric-1.19.0.jar", "baritone-standalone-forge-1.19.0.jar", "baritone-standalone-neoforge-1.19.0.jar", "baritone-unoptimized-1.19.0.jar", "baritone-unoptimized-fabric-1.19.0.jar", "baritone-unoptimized-forge-1.19.0.jar", "baritone-unoptimized-neoforge-1.19.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.19.0.jar", "size": 5061055, "digest": "sha256:ba1a268856e0caee7f828b6663f26670138d5c348fdb81b8c7859809f73e8d2f", "url": "https://github.com/cabaletta/baritone/releases/download/v1.19.0/baritone-unoptimized-fabric-1.19.0.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.19.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}},
+      {"tag": "v1.20.0", "mc_declared": "26.3", "published_at": "2026-09-23T01:05:41Z", "target_commitish": "26.3", "asset_count": 13,
+       "assets": ["baritone-api-1.20.0.jar", "baritone-api-fabric-1.20.0.jar", "baritone-api-forge-1.20.0.jar", "baritone-api-neoforge-1.20.0.jar", "baritone-standalone-1.20.0.jar", "baritone-standalone-fabric-1.20.0.jar", "baritone-standalone-forge-1.20.0.jar", "baritone-standalone-neoforge-1.20.0.jar", "baritone-unoptimized-1.20.0.jar", "baritone-unoptimized-fabric-1.20.0.jar", "baritone-unoptimized-forge-1.20.0.jar", "baritone-unoptimized-neoforge-1.20.0.jar", "checksums.txt"],
+       "unoptimized_fabric": {"name": "baritone-unoptimized-fabric-1.20.0.jar", "size": 5061920, "digest": "sha256:7836a235f37339897425ec303b5c0d7f3cf9d99dbdaa1952240b5099aafd8776", "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-1.20.0.jar"},
+       "has_gpg_asc": false, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/cabaletta/baritone/releases/tags/v1.20.0", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}}
+    ],
+    "invariants": {
+      "asset_name_pattern": "baritone-unoptimized-fabric-<mod_version>.jar（mod_version 不带 v 前缀，≠ MC 版本号）",
+      "api_fabric_present_in_all_10": true,
+      "standalone_fabric_present_in_all_10": true,
+      "checksums_txt_in_all_10": true,
+      "checksums_signed_asc_in_target_tags": false,
+      "checksums_signed_asc_last_seen_tag": "v1.11.1（2024-11-20），v1.11.2 起停止附签名",
+      "neoforge_assets_from": "v1.11.1 起（v1.10.6 及更早无 neoforge asset）",
+      "evidence": {"source": "Releases list + 逐 tag 详情", "endpoint": "/repos/cabaletta/baritone/releases?per_page=100", "http": 200, "checked_at": "2026-12-12T04:40:00+08:00"}
+    }
+  },
+
+  "mirancz_maven": {
+    "pages_source_repo": {"full_name": "MiranCZ/maven", "default_branch": "main", "has_pages": true, "pushed_at": "2025-05-01T16:54:04Z", "description": "Maven access point for our custom baritone", "fork_of": "MarvionKirito/maven ← gaucho-matrero/maven",
+      "evidence": {"source": "GitHub Repos API", "endpoint": "/repos/MiranCZ/maven", "http": 200, "checked_at": "2026-12-12T04:45:00+08:00"}},
+    "wrong_repo_probe": {"full_name": "MiranCZ/mirancz.github.io", "status": "missing", "evidence": {"source": "GitHub Repos/Git Trees/Contents API", "endpoint": "/repos/MiranCZ/mirancz.github.io、/git/trees/main?recursive=1、/contents/", "http": 404, "control": "/repos/MiranCZ/baritone_altoclef → 200；/search/repositories?q=mirancz.github.io → 200 total_count=0", "checked_at": "2026-12-12T04:43:00+08:00"}},
+    "tree": {"endpoint": "/repos/MiranCZ/maven/git/trees/main?recursive=1", "http": 200, "truncated": false, "entries": 196, "checked_at": "2026-12-12T04:45:00+08:00"},
+    "unoptimized_fabric_versions": [
+      {"mc": "1.7", "jar": "baritone-unoptimized-fabric-1.7.jar", "pom": true, "md5_sha1": true},
+      {"mc": "1.16.1", "jar": "baritone-unoptimized-fabric-1.16.1.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.16.5", "jar": "baritone-unoptimized-fabric-1.16.5.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.17.1", "jar": "baritone-unoptimized-fabric-1.17.1.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.18", "jar": "baritone-unoptimized-fabric-1.18.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.18.2", "jar": "baritone-unoptimized-fabric-1.18.2.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.19.4", "jar": "baritone-unoptimized-fabric-1.19.4.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.20.1", "jar": "baritone-unoptimized-fabric-1.20.1.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.20.2", "jar": "baritone-unoptimized-fabric-1.20.2.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.20.4", "jar": "baritone-unoptimized-fabric-1.20.4.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.20.5", "jar": "baritone-unoptimized-fabric-1.20.5.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.20.6", "jar": "baritone-unoptimized-fabric-1.20.6.jar", "pom": true, "md5_sha1": false},
+      {"mc": "1.21", "jar": "baritone-unoptimized-fabric-1.21.jar", "size": 1800625, "pom": true, "md5_sha1": false},
+      {"mc": "1.21.1", "jar": "baritone-unoptimized-fabric-1.21.1.jar", "size": 1814466, "pom": true, "md5_sha1": false}
+    ],
+    "metadata": {"filename": "maven-metadata-local.xml（非标准 maven-metadata.xml）", "path": "cabaletta/baritone-unoptimized-fabric/maven-metadata-local.xml", "body_release": "1.20.5", "body_versions": ["1.20.5"], "lastUpdated": "20240621174525", "implication": "metadata 陈旧（停留在 1.20.5），但 1.21/1.21.1 目录与 jar/pom 实体存在；固定版本坐标可解析，动态版本/版本区间解析会取到 1.20.5",
+      "evidence": {"source": "GitHub Contents API（base64 解码）", "endpoint": "/repos/MiranCZ/maven/contents/cabaletta/baritone-unoptimized-fabric/maven-metadata-local.xml", "http": 200, "checked_at": "2026-12-12T04:46:00+08:00"}},
+    "pom_sample": {"path": "cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.pom", "groupId": "cabaletta", "artifactId": "baritone-unoptimized-fabric", "version": "1.21.1", "description": "POM was created from install:install-file", "evidence": {"source": "Contents API", "http": 200, "checked_at": "2026-12-12T04:46:00+08:00"}},
+    "target_node_coverage": {
+      "1.21.1": {"status": "available_in_repo_tree", "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar", "pages_http": "blocked_by_policy", "note": "仓库内实体存在；Pages 实际部署与字节可下载性沙盒无法证实，需 Runner 复探"},
+      "1.21.3": {"status": "missing", "note": "对照 200 + 全树 truncated=false 无该目录"},
+      "1.21.4": {"status": "missing", "note": "baritone_altoclef@1.21.4 的补丁产物未发布到该 maven（最后 push 2025-05-01 早于 1.21.4 分支）"},
+      "1.21.5": {"status": "missing"}, "1.21.8": {"status": "missing"}, "1.21.10": {"status": "missing"}, "1.21.11": {"status": "missing"},
+      "26.1": {"status": "missing"}, "26.2": {"status": "missing"}, "26.3": {"status": "missing"}
+    },
+    "pages_domain_probe": [
+      {"url": "https://mirancz.github.io/maven/", "http": 403, "reason": "policy_default_denied", "status": "blocked_by_policy"},
+      {"url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar", "http": 403, "reason": "policy_default_denied", "status": "blocked_by_policy"},
+      {"url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/maven-metadata.xml", "http": 403, "reason": "policy_default_denied", "status": "blocked_by_policy"}
+    ],
+    "historical_layout_probe": {"url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized/1.21.1/", "status": "unverified", "note": "仓库树中无 baritone-unoptimized（无 -fabric）目录，D 报告 I-53 推断的历史布局在该仓库不存在；Pages 域仍为 403，记 blocked_by_policy 不记 missing"},
+    "evidence_pages": {"source": "curl（沙盒出网代理）", "command": "curl -sS --max-time 20 -o body -w '%{http_code}' <url>", "checked_at": "2026-12-12T04:47:00+08:00", "control": "GET /repos/MiranCZ/maven → 200"}
+  },
+
+  "baritone_altoclef": {
+    "repo": {"full_name": "MiranCZ/baritone_altoclef", "default_branch": "1.19.4", "pushed_at": "2025-06-26T18:09:18Z", "archived": false,
+      "root_entries": [".gitignore", ".gitmodules", "README.md", "apply_patches.bat", "baritone (submodule)", "patches/"],
+      "gitmodules": "submodule baritone → https://github.com/cabaletta/baritone.git, branch = 1.19.4",
+      "readme": "This repository contains [AltoClef](https://github.com/MiranCZ/altoclef) patches for baritone.",
+      "evidence": {"source": "GitHub Repos/Contents/Readme API", "endpoint": "/repos/MiranCZ/baritone_altoclef、/contents/、/readme、/contents/.gitmodules", "http": 200, "checked_at": "2026-12-12T04:43:00+08:00"}},
+    "releases": {"status": "missing", "count": 0, "evidence": {"source": "GitHub Releases API", "endpoint": "/repos/MiranCZ/baritone_altoclef/releases?per_page=100", "http": 200, "body": "[]", "control": "/repos/MiranCZ/baritone_altoclef → 200", "checked_at": "2026-12-12T04:43:00+08:00"}},
+    "actions": {"artifacts_total_count": 0, "workflow_runs_total_count": 0, "workflows_dir": "missing（/contents/.github/workflows → 404，对照 200）", "evidence": {"source": "GitHub Actions API", "endpoint": "/repos/MiranCZ/baritone_altoclef/actions/artifacts?per_page=100、/actions/runs?per_page=10", "http": 200, "checked_at": "2026-12-12T04:43:00+08:00"}},
+    "verdict": "该仓库不产任何 jar：它是 4 个 git-format patch + cabaletta submodule 的补丁源，产物 jar 名由被打的 cabaletta 分支与本地构建决定（dist/baritone-unoptimized-fabric-<mod_version>.jar），官方仓库不会发布『baritone_altoclef 产物 jar』。所谓『4 个 patch 的产物 jar 名』= 在 cabaletta 对应分支 apply 这 4 个 patch 后自行 :fabric:remapJar 得到的 baritone-unoptimized-fabric-1.13.1.jar（1.21.4）/ baritone-unoptimized-fabric-1.11.3.jar（1.21.1）等，建议加 classifier 区分，如 baritone-unoptimized-fabric-1.13.1+ac1.jar。",
+    "patches_by_branch": [
+      {"branch": "1.21.1", "files": [{"name": "0001-Add-altoclef-options.patch", "size": 9419}, {"name": "0002-AltoClef-changes.patch", "size": 29022}, {"name": "0003-BuilderProcess-changes.patch", "size": 15441}, {"name": "0004-Properties-changes.patch", "size": 1476}]},
+      {"branch": "1.21.4", "files": [{"name": "0001-Add-altoclef-options.patch", "size": 9419}, {"name": "0002-AltoClef-changes.patch", "size": 29012}, {"name": "0003-BuilderProcess-changes.patch", "size": 15441}, {"name": "0004-Properties-changes.patch", "size": 1476}]},
+      {"branch": "1.20.5", "files": [{"name": "0001-Add-altoclef-options.patch", "size": 9419}, {"name": "0002-AltoClef-changes.patch", "size": 29041}, {"name": "0003-BuilderProcess-changes.patch", "size": 15441}, {"name": "0004-Properties-changes.patch", "size": 1476}]}
+    ],
+    "coverage": {"patched_branches": ["1.16.5", "1.17.1", "1.18", "1.18.2", "1.19.4", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.21.1", "1.21.4"], "in_target_10_nodes": ["1.21.1", "1.21.4"], "not_covered_in_target": ["1.21.3", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1", "26.2", "26.3"],
+      "evidence": {"source": "GitHub Branches API（基线）+ Contents API patches@1.21.1/1.21.4/1.20.5", "http": 200, "checked_at": "2026-12-12T04:43:00+08:00"}},
+    "patch_content_spotcheck": {"file": "0004-Properties-changes.patch@1.21.4", "status": "unverified", "note": "未逐行读取 patch 内 mod_version 改动；是否把 mod_version 改成 1.21.4+ac1 需 B 线/Runner 实读确认"},
+    "evidence_patches": {"source": "GitHub Contents API", "endpoint": "/repos/MiranCZ/baritone_altoclef/contents/patches?ref=<branch>", "http": 200, "checked_at": "2026-12-12T04:44:00+08:00"}
+  },
+
+  "actions_artifacts": {
+    "cabaletta": {"total_count": 204, "page1_returned": 100, "expired_in_page1": 0, "name_split": {"Artifacts": 50, "Mappings": 50}, "newest": {"name": "Artifacts", "created_at": "2026-12-06T17:56:55Z", "expires_at": "2027-03-06T17:52:02Z"}, "oldest_in_page1": {"created_at": "2026-09-28T00:20:17Z", "expires_at": "2026-12-27T00:14:18Z"}, "retention_days_observed": 89, "workflow_runs_total_count": 579,
+      "download_probe": {"endpoint": "/repos/cabaletta/baritone/actions/artifacts/1/zip", "http": 404, "note": "id=1 非本仓 artifact id（实际 id 为 8 位数），404 是 id 不存在不是策略；真实 artifact 下载端点需从 /actions/artifacts 返回的 id 拼装，沙盒对 release-assets 域 403 policy_default_denied，未做真实字节下载", "status": "unverified_for_real_id"},
+      "verdict": "90 天保留在 API 层实证：expires_at - created_at = 89 天（GitHub 按 90 天计，边界取整），expired=false 的都是 74 天内产物；2026-09-28 那批将于 2026-12-27 过期。结论：Actions artifacts 只能作同 run / 90 天内临时中转，不能作跨 run 长期依赖；长期来源必须 Release asset 或自建 Pages maven。下载需 GITHUB_TOKEN（匿名 GET /actions/artifacts 返回 200 但只含公开元数据，下载端点要求 auth）。",
+      "evidence": {"source": "GitHub Actions Artifacts/Run API", "endpoint": "/repos/cabaletta/baritone/actions/artifacts?per_page=100、/actions/runs?per_page=5", "http": 200, "command": "curl -H 'Authorization: Bearer …' -H 'Accept: application/vnd.github+json' <endpoint>", "checked_at": "2026-12-12T04:42:00+08:00"}},
+    "marvionkirito": {"total_count": 0, "note": "J 线实测，本轮未复测", "evidence": {"source": "J-分支元数据.json", "checked_at": "2026-12-12T04:39:00+08:00"}},
+    "baritone_altoclef": {"total_count": 0, "evidence": {"source": "GitHub Actions Artifacts API", "http": 200, "checked_at": "2026-12-12T04:43:00+08:00"}}
+  },
+
+  "release_asset_download_probe": [
+    {"url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-1.20.0.jar", "http": 403, "final_host": "release-assets.githubusercontent.com", "reason": "policy_default_denied", "status": "blocked_by_policy", "note": "GitHub 先 302 到带签名 URL（rscd=attachment; filename=baritone-unoptimized-fabric-1.20.0.jar），证明 asset 真实存在且文件名正确；沙盒在 CDN  hop 被拒"},
+    {"url": "https://github.com/cabaletta/baritone/releases/download/v1.11.3/checksums.txt", "http": 403, "reason": "policy_default_denied", "status": "blocked_by_policy"},
+    {"url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-26.3.jar", "http": 404, "body": "Not Found", "status": "missing", "note": "对照同 tag 的 1.20.0 版 asset 元数据 200 → 此 404 有语义：官方 asset 用 Baritone 版本命名，不存在按 MC 版本命名的 asset"},
+    {"url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-1.20.0.jar（匿名，无 token）", "http": 403, "status": "blocked_by_policy"},
+    {"url": "https://api.github.com/repos/cabaletta/baritone/actions/artifacts（匿名）", "http": 200, "note": "列接口公开可读；下载端点另需 token"}
+  ],
+
+  "node_matrix": [
+    {"mc": "1.21.1", "baritone": "v1.11.3", "asset": "baritone-unoptimized-fabric-1.11.3.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.11.3/baritone-unoptimized-fabric-1.11.3.jar", "status": "available", "status_detail": "官方 asset 元数据实证；字节下载 blocked_by_policy；无 AltoClef hooks，AltoClef 实际应取 baritone_altoclef@1.21.4 或 @1.21.1 自建；MiranCZ maven 1.21.1 亦有同名 jar（Pages 403 未证实可达）", "build_branch": "1.21.1", "build_task": ":fabric:remapJar", "jdk": 21},
+    {"mc": "1.21.3", "baritone": "v1.12.0", "asset": "baritone-unoptimized-fabric-1.12.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.12.0/baritone-unoptimized-fabric-1.12.0.jar", "status": "available", "status_detail": "官方 asset 存在但无 hooks；maven missing → AltoClef 必须 must_build（cabaletta 1.21.3 + 移植 4 patch）", "build_branch": "1.21.3", "build_task": ":fabric:remapJar", "jdk": 21},
+    {"mc": "1.21.4", "baritone": "v1.13.1", "asset": "baritone-unoptimized-fabric-1.13.1.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.13.1/baritone-unoptimized-fabric-1.13.1.jar", "status": "available", "status_detail": "官方 asset 存在但无 hooks；正确来源是 cabaletta@1.21.4(eb8894d660a4) + baritone_altoclef@1.21.4 四个 patch 后自建，产物建议 baritone-unoptimized-fabric-1.13.1+ac1.jar", "build_branch": "1.21.4", "build_task": ":fabric:remapJar", "jdk": 21},
+    {"mc": "1.21.5", "baritone": "v1.14.0", "asset": "baritone-unoptimized-fabric-1.14.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.14.0/baritone-unoptimized-fabric-1.14.0.jar", "status": "available", "status_detail": "官方 asset 存在无 hooks；AltoClef must_build（1.21.5 分支 + rebase 4 patch）", "build_branch": "1.21.5", "build_task": ":fabric:remapJar", "jdk": 21},
+    {"mc": "1.21.8", "baritone": "v1.15.0", "asset": "baritone-unoptimized-fabric-1.15.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.15.0/baritone-unoptimized-fabric-1.15.0.jar", "status": "available", "status_detail": "官方 asset 声明覆盖 1.21.6/1.21.7/1.21.8；无 hooks，AltoClef must_build", "build_branch": "1.21.8", "build_task": ":fabric:remapJar", "jdk": 21},
+    {"mc": "1.21.10", "baritone": "v1.16.0", "asset": "baritone-unoptimized-fabric-1.16.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.16.0/baritone-unoptimized-fabric-1.16.0.jar", "status": "available", "status_detail": "官方 asset 声明覆盖 1.21.9/1.21.10；无 hooks，AltoClef must_build", "build_branch": "1.21.10", "build_task": ":fabric:remapJar", "jdk": 21},
+    {"mc": "1.21.11", "baritone": "v1.17.0", "asset": "baritone-unoptimized-fabric-1.17.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.17.0/baritone-unoptimized-fabric-1.17.0.jar", "status": "available", "status_detail": "官方 asset 存在无 hooks；AltoClef must_build（锁 d0a86df40e88 或 23723891da46）", "build_branch": "1.21.11", "build_task": ":fabric:remapJar（Unimined 双命名空间；若 tasks --all 无该 task 退 :fabric:jar）", "jdk": 21},
+    {"mc": "26.1", "baritone": "v1.18.0", "asset": "baritone-unoptimized-fabric-1.18.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.18.0/baritone-unoptimized-fabric-1.18.0.jar", "status": "available", "status_detail": "Release 写 26.1，分支实编 26.1.2；无 hooks，AltoClef must_build", "build_branch": "26.1", "build_task": ":fabric:remapJar 或 :fabric:jar（26.x 仅 mojmap()，Runner tasks --all 定）", "jdk": 25},
+    {"mc": "26.2", "baritone": "v1.19.0", "asset": "baritone-unoptimized-fabric-1.19.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.19.0/baritone-unoptimized-fabric-1.19.0.jar", "status": "available", "status_detail": "无 hooks，AltoClef must_build", "build_branch": "26.2", "build_task": ":fabric:remapJar 或 :fabric:jar（待 Runner）", "jdk": 25},
+    {"mc": "26.3", "baritone": "v1.20.0", "asset": "baritone-unoptimized-fabric-1.20.0.jar", "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-1.20.0.jar", "status": "available", "status_detail": "无 hooks，AltoClef must_build（或评估 Ostinato/TenorClef 现成带 hooks 产物，属 B 线）", "build_branch": "26.3", "build_task": ":fabric:remapJar 或 :fabric:jar（待 Runner）", "jdk": 25}
+  ],
+  "matrix_note": "status=available 指『官方 Baritone 基座 jar 有现成 Release asset，可按真名下载』；由于官方 jar 不含 AltoClef hooks，AltoClef 本体的依赖在 8 个节点上实质是 must_build（自建 Baritone + 补丁），只有 1.21.1/1.21.4 有 MiranCZ 补丁先例。没有任何节点是 blocked_by_policy（API 层全通）；mirancz.github.io 的 HTTP 探测是 blocked_by_policy，不写 missing。",
+
+  "selfcheck_probe_urls": [
+    {"id": "P01", "url": "https://api.github.com/repos/cabaletta/baritone", "expect": 200, "role": "control"},
+    {"id": "P02", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.11.3", "expect": 200, "assert": "assets[].name contains baritone-unoptimized-fabric-1.11.3.jar"},
+    {"id": "P03", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.12.0", "expect": 200, "assert": "baritone-unoptimized-fabric-1.12.0.jar"},
+    {"id": "P04", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.13.1", "expect": 200, "assert": "baritone-unoptimized-fabric-1.13.1.jar"},
+    {"id": "P05", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.14.0", "expect": 200},
+    {"id": "P06", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.15.0", "expect": 200},
+    {"id": "P07", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.16.0", "expect": 200},
+    {"id": "P08", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.17.0", "expect": 200},
+    {"id": "P09", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.18.0", "expect": 200},
+    {"id": "P10", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.19.0", "expect": 200},
+    {"id": "P11", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.20.0", "expect": 200, "assert": "baritone-unoptimized-fabric-1.20.0.jar + checksums.txt"},
+    {"id": "P12", "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.13.0", "expect": 404, "role": "negative-control（不得据此判 asset 缺失）"},
+    {"id": "P13", "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-1.20.0.jar", "expect": 200, "follow_redirects": true, "assert": "Content-Type application/octet-stream 且 size≈5061920；302→release-assets.githubusercontent.com；403+policy_default_denied 记 blocked_by_policy 不判失败根因"},
+    {"id": "P14", "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/checksums.txt", "expect": 200, "assert": "含 baritone-unoptimized-fabric-1.20.0.jar 的 sha256，与 API digest 比对"},
+    {"id": "P15", "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-26.3.jar", "expect": 404, "role": "negative-control（证明命名按 Baritone 版本）"},
+    {"id": "P16", "url": "https://api.github.com/repos/cabaletta/baritone/actions/artifacts?per_page=100", "expect": 200, "assert": "total_count>0 且每条 expires_at-created_at≈90 天"},
+    {"id": "P17", "url": "https://api.github.com/repos/cabaletta/baritone/actions/artifacts/<id-from-P16>/zip", "expect": 200, "auth_required": true, "note": "id 必须取自 P16 返回值，禁止硬编码"},
+    {"id": "P18", "url": "https://api.github.com/repos/MiranCZ/maven", "expect": 200, "role": "control for Pages source"},
+    {"id": "P19", "url": "https://api.github.com/repos/MiranCZ/maven/git/trees/main?recursive=1", "expect": 200, "assert": "truncated=false 且含 cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar"},
+    {"id": "P20", "url": "https://api.github.com/repos/MiranCZ/maven/contents/cabaletta/baritone-unoptimized-fabric/maven-metadata-local.xml", "expect": 200, "assert": "metadata <release> 仍为 1.20.5 → 禁用动态版本"},
+    {"id": "P21", "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar", "expect": 200, "observed_here": "403 policy_default_denied → blocked_by_policy", "role": "Runner 复探项；Runner 上 200 才可把 1.21.1 标 available-from-maven"},
+    {"id": "P22", "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.4/baritone-unoptimized-fabric-1.21.4.jar", "expect": 404, "note": "源仓库树无该目录，Runner 上若 200 说明有未入库发布，需人工复核"},
+    {"id": "P23", "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/26.3/baritone-unoptimized-fabric-26.3.jar", "expect": 404, "role": "negative-control"},
+    {"id": "P24", "url": "https://api.github.com/repos/MiranCZ/baritone_altoclef/contents/patches?ref=1.21.4", "expect": 200, "assert": "4 个 0001–0004 *.patch"},
+    {"id": "P25", "url": "https://api.github.com/repos/MiranCZ/baritone_altoclef/releases", "expect": 200, "assert": "[]（该仓库不产 jar，勿等待其 Release）"},
+    {"id": "P26", "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized/1.21.1/", "expect": 404, "note": "I-53 历史布局；源仓库无此目录；403 时记 blocked_by_policy"}
+  ],
+  "selfcheck_rules": [
+    "每条请求同时打 P01/P18 对照；对照非 200 时整批结果降级为 unverified。",
+    "403 且 body.reason=policy_default_denied → blocked_by_policy，禁止写 missing。",
+    "404 且对照 200 且源仓库树无该路径 → missing。",
+    "200 但 Content-Type 非 application/octet-stream|java|application/java-archive 或 size<1KB → html_instead_of_artifact。",
+    "curl 6/7/28 → unreachable，与 policy 区分。",
+    "asset URL 只能来自 API assets[].browser_download_url，禁止按 MC 版本拼名。"
+  ],
+
+  "closed_p0_items": ["I-02（cabaletta 各 Release 精确 tag + 全 asset 清单 + MC 声明）", "I-21（v1.13–v1.20 补丁号与发布日期）", "I-01 存在性部分（MiranCZ maven 真实目录、真实文件名、metadata 名与内容、覆盖到 1.21.1 为止）", "I-53（baritone-unoptimized 历史布局在源仓库不存在）", "I-18 一半（1.21.4 补丁来源 = baritone_altoclef@1.21.4 四 patch 自建，MiranCZ maven 无 1.21.4 产物）", "I-52（Actions artifact 90 天保留实证，expires_at-created_at=89 天）", "I-50 部分（目标 10 tag 无 checksums_signed.asc，仅 checksums.txt；GPG 验签不适用）", "I-03 收窄（自建一律 :fabric:remapJar，禁 :fabric:build/:fabric:createDist；26.x remapJar 是否存在待 Runner）"],
+  "still_blocked_or_unverified": [
+    {"item": "mirancz.github.io 实际 HTTP 可达性与 Pages 是否已部署 1.21.1 jar", "status": "blocked_by_policy", "owner": "F 线 probe job（Runner 复探 P21）"},
+    {"item": "Release asset 与 Pages jar 的真实字节下载 + sha256 复核", "status": "blocked_by_policy", "owner": "F 线 Runner"},
+    {"item": "26.x `:fabric:remapJar` vs `:fabric:jar` task 存在性", "status": "unverified", "owner": "I-03 遗留，Runner :fabric:tasks --all"},
+    {"item": "baritone_altoclef 0004-Properties-changes.patch 是否改 mod_version / 产物 classifier", "status": "unverified", "owner": "B 线实读 patch"},
+    {"item": "1.21.3/1.21.5/1.21.8/1.21.10/1.21.11/26.x 的 AltoClef hooks 补丁（4 patch rebase）", "status": "must_build", "owner": "B 线"},
+    {"item": "官方 jar 是否真含 baritone.api.BaritoneAPI 且未过 ProGuard（I-51）", "status": "unverified", "owner": "需下载 jar 后 unzip/javap，Runner"}
+  ]
+}

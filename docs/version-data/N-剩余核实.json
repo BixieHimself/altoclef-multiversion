@@ -1,0 +1,183 @@
+{
+  "agent": "N",
+  "round": 5,
+  "task": "剩余待核项闭环 + Runner 探测脚本定稿",
+  "checked_at": "2026-12-12T05:12:00+08:00",
+  "api_auth": "Bearer token（会话内提供），Accept: application/vnd.github+json",
+  "control_request": {
+    "url": "https://api.github.com/repos/cabaletta/baritone",
+    "http": 200,
+    "purpose": "本批所有 404 语义的前提；对照成功时 404 才可判 missing"
+  },
+  "closed_items": [
+    {
+      "id": "I-20 (1.21.3)",
+      "status": "verified",
+      "value": {
+        "java_version": "21",
+        "distribution": "temurin",
+        "setup_java_action": "actions/setup-java@v5",
+        "checkout": "actions/checkout@v6",
+        "upload_artifact": "actions/upload-artifact@v7",
+        "build_cmd": "./gradlew build -Pmod_version=\"$(git describe --always --tags --first-parent | cut -c2-)\"",
+        "archive_paths": ["dist/ -> Artifacts", "mapping/ -> Mappings"],
+        "blob_sha": "0097ba67bc8c0931d49f8c377e8a3b64937cd6b2"
+      },
+      "previous_status": "推断",
+      "evidence": {
+        "source": "GitHub Contents API（base64 解码原文）",
+        "url": "https://api.github.com/repos/cabaletta/baritone/contents/.github/workflows/gradle_build.yml?ref=1.21.3",
+        "http": 200,
+        "checked_at": "2026-12-12T05:02:00+08:00",
+        "quote": "name: Set up JDK 21 / java-version: '21' / distribution: 'temurin'"
+      },
+      "impact": "legacy 组自建 Baritone 的 setup-java 21/temurin 实值确定；与 H 裁决「AltoClef 侧 Gradle JVM 统一 25」不冲突（25 是 AltoClef 根工程，Baritone 上游分支仍 21）"
+    },
+    {
+      "id": "I-20 (1.21.5)",
+      "status": "verified",
+      "value": {
+        "java_version": "21",
+        "distribution": "temurin",
+        "blob_sha": "0097ba67bc8c0931d49f8c377e8a3b64937cd6b2",
+        "identical_to": "1.21.3"
+      },
+      "previous_status": "推断",
+      "evidence": {
+        "source": "GitHub Contents API",
+        "url": "https://api.github.com/repos/cabaletta/baritone/contents/.github/workflows/gradle_build.yml?ref=1.21.5",
+        "http": 200,
+        "checked_at": "2026-12-12T05:02:00+08:00",
+        "quote": "java-version: '21'"
+      },
+      "impact": "1.21.3/1.21.5 两分支 workflow 为同一 blob，可共用一个 setup-java 片段"
+    },
+    {
+      "id": "I-22",
+      "status": "verified",
+      "verdict": "6 个分支全部未冻结（活跃维护链），必须锁 commit",
+      "branches": [
+        {"branch": "1.21.5", "head": "d5159713a80e", "head_date": "2026-11-21T21:50:08Z", "subject": "Merge branch '1.21.4' into 1.21.5"},
+        {"branch": "1.21.8", "head": "e3d2f3b6fa95", "head_date": "2026-11-21T21:54:31Z", "subject": "Merge branch '1.21.5' into 1.21.8"},
+        {"branch": "1.21.10", "head": "fc27736dd626", "head_date": "2026-11-22T01:03:35Z", "subject": "Fix `allowSwimStart` redirector with NeoForge"},
+        {"branch": "1.21.11", "head": "d0a86df40e88", "head_date": "2026-11-22T17:28:13Z", "subject": "Merge branch '1.21.10' into 1.21.11"},
+        {"branch": "26.1", "head": "ea39f87a8dd3", "head_date": "2026-11-22T17:29:37Z", "subject": "Merge branch '1.21.11' into 26.1"},
+        {"branch": "26.2", "head": "8503cbfe81c6", "head_date": "2026-11-22T17:30:43Z", "subject": "Merge branch '26.1' into 26.2"}
+      ],
+      "reasoning": "commits?sha=<branch>&per_page=3 的时间序显示 6 条头部均为 2026-11-21～22 的下游 Merge（1.21.4→1.21.5→1.21.8→1.21.10→1.21.11→26.1→26.2 逐级合并），且 1.21.10 头部是功能性 fix 而非 merge；冻结分支的典型特征（头部为数月前 tag/无下游 merge）全部不成立。距今约 20 天仍有提交，属活跃链。",
+      "decision": "baritone-lock.json 对 6 个自建节点一律锁上面 head SHA（完整 SHA 见采集记录），不得用分支名浮动引用；每月手动 bump。",
+      "evidence": {
+        "source": "GitHub Commits API",
+        "url": "https://api.github.com/repos/cabaletta/baritone/commits?sha=<branch>&per_page=3（×6）",
+        "http": 200,
+        "checked_at": "2026-12-12T05:02:00+08:00"
+      }
+    },
+    {
+      "id": "Ostinato main 分支 MC 版本串",
+      "status": "verified",
+      "value": {
+        "minecraft_version": "26.3",
+        "java_version": "25",
+        "mod_version": "1.29.0-beta.2",
+        "use_intermediary": false,
+        "available_loaders": ["fabric"],
+        "fabric_version": "0.19.5",
+        "mixin_version": "0.8.7",
+        "forge_version": "66.0.2",
+        "neoforge_version": "6-beta"
+      },
+      "evidence": {
+        "source": "GitHub Contents API",
+        "url": "https://api.github.com/repos/vexrypt-rgb/Ostinato/contents/gradle.properties?ref=main",
+        "http": 200,
+        "control": "https://api.github.com/repos/vexrypt-rgb/Ostinato → 200",
+        "checked_at": "2026-12-12T05:02:00+08:00",
+        "quote": "minecraft_version=26.3 / java_version=25 / use_intermediary=false"
+      },
+      "impact": "Ostinato main 即 26.3 主线，与 L 线 26.x 非混淆（use_intermediary=false）+ JDK 25 完全一致；H 的 26.3 首选 Ostinato 产物这一裁决的分支指向明确为 main，不必另找 26.3 分支。mod_version 为 beta，锁 commit 时必须同时锁版本串，防止 beta→正式升号导致坐标漂移。"
+    },
+    {
+      "id": "I-31 / mapping-26.1-1.21.11.txt 必要性（H 方案 A 下）",
+      "status": "verified_by_static_cross_check",
+      "verdict": "不需要全量类表；降级为可省略，最多保留 0–10 行稀疏 API 迁移项；首版直接不传文件",
+      "reasoning": [
+        "H 裁决已定 1.21.11 为 mojmap 节点（方案 A），1.21.11→26.1 两侧源码均为 official/Mojmap 命名，类级 remap 为恒等，全量类表无输入可映射。",
+        "M 线实证 Ostinato main（=26.3）use_intermediary=false、java_version=25，26.1 同族；Baritone 26.1 API 实读为official 名（getInventoryBehavior/getLookBehavior/getPathingBehavior、IBuilderProcess 仅 build(String,BlockPos)），与 1.21.11 侧同族调用面一致。",
+        "I-43 的 14 个 mixin 方法名在 1.21.11（mojmap、loom-remap）与 26.x（非 remap）两侧取值相同（见下条），说明跨 link 不存在命名层差异，只剩 API/工具链差异。",
+        "preprocessor 对 link 不传文件的路径已被 mc12108.link(mc12110)、mc26010.link(mc26020) 等 5 条无文件 link 覆盖，属已用模式。"
+      ],
+      "action": "S12（mc12111.link(mc26010)）不传 file 参数；仅当 :26.1:compileJava 出现『类存在但成员改名/移动』错误时，新建 versions/mapping-26.1-1.21.11.txt 只写这些成员级条目，不写类级全表。I-31 的『传空文件是否触发 empty mapping 错误』因首版不传文件而降级为 P2，不必在 S12 前验证。",
+      "evidence": {
+        "source": "H-集成裁决.md 第 17/29/105 行 + Ostinato gradle.properties + cabaletta 26.1 源码 + TenorClef port-26.3-mixins-resolved",
+        "http": 200,
+        "checked_at": "2026-12-12T05:10:00+08:00"
+      },
+      "residual": "成员级差异的最终清单仍由 :26.1:compileJava 错误列表给出（Runner/实编，见 runner_only）"
+    },
+    {
+      "id": "I-43",
+      "status": "verified_by_source_cross_check（静态层闭环，运行时仍需 runClient）",
+      "verdict": "14 个按名注入点在 26.x 的 Mojmap 名已逐条确定；LocalPlayer 的 getPitch/getYaw 与 SlotClickMixin 的 internalOnSlotClick 三处必须加 require=0 或整文件 override",
+      "method_count": 16,
+      "note": "G 线原文写『14 个』，实点 16 个注入方法（ClientBlockBreak 2、ClientOpenScreen 2、LoadChunk 2、MixinLocalPlayer 2，其余各 1），分布在 14 个 mixin 类；本条按 14 类/16 注入点交付。",
+      "rows": [
+        {"mixin": "BlockModifiedByPlayerMixin", "target_class": "net.minecraft.world.level.block.Block", "yarn": "onBreak", "mojmap_26x": "onBreak", "change": "no", "confidence": "high"},
+        {"mixin": "ChatInputMixin", "target_class": "net.minecraft.client.network.ClientPlayNetworkHandler", "yarn": "sendChatMessage", "mojmap_26x": "sendChatMessage", "change": "no", "confidence": "high"},
+        {"mixin": "ChatReadMixin", "target_class": "net.minecraft.client.network.MessageHandler", "yarn": "onChatMessage", "mojmap_26x": "onChatMessage", "change": "no", "extra": "26.x 另有 onGameMessage，可按 //#if MC>=12111 增挂", "confidence": "high"},
+        {"mixin": "ClientBlockBreakMixin", "target_class": "net.minecraft.client.multiplayer.ClientPlayerInteractionManager", "yarn": "updateBlockBreakingProgress / cancelBlockBreaking", "mojmap_26x": "updateBlockBreakingProgress / cancelBlockBreaking", "change": "no", "confidence": "high"},
+        {"mixin": "ClientInteractWithBlockMixin", "target_class": "net.minecraft.client.multiplayer.ClientPlayerInteractionManager", "yarn": "interactBlock", "mojmap_26x": "interactBlock", "change": "no", "confidence": "high"},
+        {"mixin": "ClientOpenScreenMixin", "target_class": "net.minecraft.client.Minecraft", "yarn": "setScreen", "mojmap_26x": "setScreen", "change": "no", "note": "TenorClef 26.3 写法为 setScreenAndShow（被 //$$ 注释）；26.1 取 setScreen，26.3 需再判", "confidence": "medium"},
+        {"mixin": "ClientTickMixin", "target_class": "net.minecraft.client.Minecraft", "yarn": "tick", "mojmap_26x": "tick", "change": "no", "confidence": "high"},
+        {"mixin": "ClientUIMixin", "target_class": "net.minecraft.client.gui.InGameHud（26.3 为 net.minecraft.client.gui.Hud）", "yarn": "render", "mojmap_26x": "render（26.3 为 extractRenderState(GuiGraphicsExtractor,DeltaTracker,…)）", "change": "26.1 no / 26.3 yes", "confidence": "medium"},
+        {"mixin": "LoadChunkMixin", "target_class": "net.minecraft.client.multiplayer.ClientChunkManager", "yarn": "loadChunkFromPacket / unload", "mojmap_26x": "loadChunkFromPacket / unload（26.3 为 replaceWithPacketData / drop）", "change": "26.1 no / 26.3 yes", "confidence": "medium"},
+        {"mixin": "MixinLocalPlayer", "target_class": "net.minecraft.client.player.LocalPlayer", "yarn": "getPitch / getYaw", "mojmap_26x": "getPitch / getYaw（与 getPos→getEntityPos 同族改名风险）", "change": "疑似，未定", "action": "require=0 + runClient 断言；或 versions/26.1/ 整文件 override", "confidence": "low"},
+        {"mixin": "PlayerCollidesWithEntityMixin", "target_class": "net.minecraft.world.entity.player.Player", "yarn": "collideWithEntity", "mojmap_26x": "touch", "change": "yes", "confidence": "high"},
+        {"mixin": "SimpleOptionMixin", "target_class": "net.minecraft.client.option.SimpleOption（26.x 包路径待 javap）", "yarn": "setValue", "mojmap_26x": "set", "change": "yes", "confidence": "high"},
+        {"mixin": "SlotClickMixin", "target_class": "net.minecraft.world.inventory.AbstractContainerMenu（yarn ScreenHandler）", "yarn": "internalOnSlotClick", "mojmap_26x": "internalOnSlotClick（Mojmap 1.21.11/26.1 仍此名；TenorClef 备选 clicked）", "change": "疑似", "action": "require=0；若 runClient 未注入则切 @Inject(clicked) HEAD/TAIL（TenorClef 已备注释代码）", "confidence": "low"},
+        {"mixin": "WorldBlockModifiedMixin", "target_class": "net.minecraft.world.level.Level（yarn World）", "yarn": "onBlockChanged", "mojmap_26x": "onBlockChanged（26.3 候选 setBlocksDirty / onBlockStateChanged）", "change": "26.1 no / 26.3 待定", "confidence": "medium"},
+        {"mixin": "EntryMixin", "target_class": "net.minecraft.client.gui.screen.TitleScreen", "yarn": "init()V", "mojmap_26x": "init()V", "change": "no", "confidence": "high"},
+        {"mixin": "GameOverlayMixin", "target_class": "net.minecraft.client.gui.InGameHud（26.3 Hud）", "yarn": "setOverlayMessage", "mojmap_26x": "setOverlayMessage", "change": "no", "confidence": "medium"}
+      ],
+      "evidence": {
+        "source": "TenorClef port-26.3-mixins-resolved 分支 16 个 mixin 原文（//$$ 行为 Yarn、启用行为 Mojmap）+ 本地 src/main/java/adris/altoclef/mixins/*.java + G 表9",
+        "url": "https://api.github.com/repos/vexrypt-rgb/TenorClef/contents/src/main/java/adris/altoclef/mixins/<Name>.java?ref=port-26.3-mixins-resolved",
+        "http": 200,
+        "control": "https://api.github.com/repos/vexrypt-rgb/TenorClef → 200；branches → 200（分支确实存在）",
+        "checked_at": "2026-12-12T05:08:00+08:00",
+        "quote": "//$$ method = \"collideWithEntity\", 下一行 method = \"touch\","
+      },
+      "caveat": "TenorClef 该分支面向 26.3；26.1/26.2 与 26.3 之间 Hud/ClientChunkManager/SimpleOption 三者有已知差异，表中标 medium 的行在 :26.1:runClient 前不得视为运行时已验证。静态名已定，运行时注入仍属 Runner-only。"
+    }
+  ],
+  "baritone_api_spotcheck_26_1": {
+    "status": "verified",
+    "facts": [
+      "Baritone.getInventoryBehavior()/getLookBehavior()/getPathingBehavior() 均存在（public，返回 InventoryBehavior/LookBehavior/PathingBehavior）",
+      "IBuilderProcess 仅 default boolean build(String schematicFile, BlockPos origin)；无 popStack/isFromAltoclefFinished（与 M 线 17 字段栈、popStack 实为 16 项一致，Altoclef 侧走 BuilderProcess 具体类）",
+      "RayTraceUtils 无 fluidHandling 静态字段，仅 rayTraceTowards(...)/inferSneakingEyePosition(Entity) → I-41 在 26.1 上『保持可变静态字段』不成立，BotBehaviour 的字段读写须改 @Pattern 或走 wrapper",
+      "InventoryBehavior 无 internalOnSlotClick（该方法在 MC AbstractContainerMenu 上，不在 Baritone）"
+    ],
+    "evidence": {
+      "url": "https://api.github.com/repos/cabaletta/baritone/contents/src/main/java/baritone/{Baritone.java,behavior/InventoryBehavior.java,api/process/IBuilderProcess.java,api/utils/RayTraceUtils.java}?ref=26.1",
+      "http": 200,
+      "tree": "https://api.github.com/repos/cabaletta/baritone/git/trees/26.1?recursive=1 → 200, truncated=false, 611 entries",
+      "checked_at": "2026-12-12T05:06:00+08:00"
+    }
+  },
+  "negative_controls_used": [
+    {"url": "https://api.github.com/repos/cabaletta/baritone_altoclef", "http": 404, "control": "/repos/cabaletta/baritone → 200", "verdict": "missing（该 owner 下无此仓库；真实仓库为 MiranCZ/baritone_altoclef，K 线已实证 200）"},
+    {"url": "https://api.github.com/repos/cabaletta/baritone/contents/src/main/java/baritone/altoclef/?ref=26.1", "http": 404, "control": "同 ref gradle.properties / commits / tree → 200", "verdict": "missing（上游确实无 altoclef 包，与 B 线结论一致）"}
+  ],
+  "still_blocked_or_unverified": [
+    {"item": "P21/P22/P23/P26 mirancz.github.io 真实 HTTP 状态与 Pages 部署态", "status": "blocked_by_policy", "owner": "Runner probe job"},
+    {"item": "P13/P14/P17 资产真实字节下载与 sha256 复算", "status": "blocked_by_policy（302 终点 release-assets.githubusercontent.com）", "owner": "Runner probe job"},
+    {"item": "26.x :fabric:remapJar vs :fabric:jar 与 tasks --all 全表", "status": "unverified", "owner": "Runner :fabric:tasks --all（JDK 25/zulu）", "note": "J 线已读构建脚本判定为 :fabric:remapJar，但任务注册表只有实编能定"},
+    {"item": "I-43 中 MixinLocalPlayer getPitch/getYaw、SlotClickMixin internalOnSlotClick 的 26.x 运行时可注入性", "status": "unverified", "owner": "Runner/本地 :26.1:runClient + defaultRequire=1"},
+    {"item": "ClientOpenScreen/ClientUIMixin/LoadChunkMixin/WorldBlockModifiedMixin 在 26.3 与 26.1 之间的再分叉", "status": "unverified", "owner": ":26.3:runClient 或 javap MC 26.3 jar"},
+    {"item": "I-14 cabaletta 1.21.11 头部 d0a86df40e88 与基线 23723891 的关系", "status": "unverified（本轮未展开 commit 对象比对）", "owner": "A 线一次 GET /commits/23723891 即可"},
+    {"item": "0004-Properties-changes.patch 是否改 mod_version/classifier", "status": "unverified", "owner": "B 线实读 patch 文本"},
+    {"item": "I-08 builtBy classes 可用、I-29 多 loom 同根、I-30 空串标签、I-38/I-39 patch rebase、I-42 真实签名", "status": "unverified", "owner": "实编（见 N-probe脚本.md 第 5 章）"}
+  ],
+  "write_scope": "仅本文件 + N-采集记录.md + N-probe脚本.md；未改 BASELINE/baritone-versions.json/agent 报告/J–M 输出/构建源码/.github；未 commit/push/切分支"
+}

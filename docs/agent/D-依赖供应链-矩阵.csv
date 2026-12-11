@@ -1,0 +1,12 @@
+mc_version,cabaletta_branch,baritone_line,java,required_coordinate,MiranCZ_maven_status,official_release_status,recommended_source,fallback
+1.21,1.21,v1.11,21,cabaletta:baritone-unoptimized-fabric:1.21,unverified_403,unverified,self_hosted_pages_mirror,local_build_branch_1.21
+1.21.1,1.21.1,v1.11.3,21,cabaletta:baritone-unoptimized-fabric:1.21.1,unverified_403,likely_release_asset_unverified,MiranCZ_maven_if_reachable_then_release_asset,local_build_branch_1.21.1_or_baritone_altoclef_dist
+1.21.3,1.21.3,v1.12.0,21,cabaletta:baritone-unoptimized-fabric:1.21.3,unverified_403,likely_release_asset_unverified,release_asset_or_self_host,local_build_branch_1.21.3
+1.21.4,1.21.4,v1.13,21,cabaletta:baritone-unoptimized-fabric:1.21.4,unverified_403,likely_release_asset_unverified,MiranCZ_baritone_altoclef_dist_(patched),local_build_patched_branch_1.21.4
+1.21.5,1.21.5,v1.14,21,cabaletta:baritone-unoptimized-fabric:1.21.5,unverified_403,unverified,self_hosted_build_from_branch_1.21.5,local_build_then_publish
+1.21.8,1.21.8,v1.15,21,cabaletta:baritone-unoptimized-fabric:1.21.8,unverified_403,likely_release_asset_unverified,release_asset_or_self_host,local_build_branch_1.21.8
+1.21.10,1.21.10,v1.16,21,cabaletta:baritone-unoptimized-fabric:1.21.10,unverified_403,unverified,self_hosted_build_from_branch_1.21.10,local_build_then_publish
+1.21.11,1.21.11,v1.17,21,cabaletta:baritone-unoptimized-fabric:1.21.11,unverified_403,unverified,TenorClef_or_self_build_branch_1.21.11,local_build_jdk21
+26.1,26.1,v1.18,25,cabaletta:baritone-unoptimized-fabric:26.1,unverified_403,unverified,self_build_jdk25_then_publish,flatDir_dev_mode
+26.2,26.2,v1.19,25,cabaletta:baritone-unoptimized-fabric:26.2,unverified_403,unverified,self_build_jdk25_then_publish,flatDir_dev_mode
+26.3,26.3,v1.20,25,cabaletta:baritone-unoptimized-fabric:26.3,unverified_403,unverified,self_build_jdk25_mojmap_then_publish,flatDir_dev_mode

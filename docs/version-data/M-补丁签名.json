@@ -1,0 +1,192 @@
+{
+  "agent": "M",
+  "task": "AltoClef 补丁签名与 fork 差异核实（P0 第4轮）",
+  "checked_at": "2026-12-12T05:20:00+08:00",
+  "scope": ["I-11", "I-12", "I-13", "I-14", "I-36", "I-39", "I-40", "I-41"],
+  "api_base": "https://api.github.com",
+  "auth": "Bearer token（GitHub API，已认证）",
+  "control_requests": [
+    {"endpoint": "/repos/MiranCZ/baritone_altoclef", "http": 200, "when": "每批前后"},
+    {"endpoint": "/repos/cabaletta/baritone/branches/1.21.10|1.21.11|26.3", "http": 200, "when": "每批前后"},
+    {"endpoint": "/repos/vexrypt-rgb/Ostinato/branches/1.21.11|26.3|main", "http": 200, "when": "每批前后"},
+    {"endpoint": "/repos/23william90/baritone-26.3", "http": 200, "when": "每批前后"},
+    {"endpoint": "/repos/vexrypt-rgb/TenorClef", "http": 200, "when": "EntityVer 读取前"}
+  ],
+  "status_legend": "ok=API/源码 200 实值；source_level=源码逐字比对（非 javap）；blocked_by_policy=403 policy_default_denied（≠不存在）；unverified=未取到，不猜",
+
+  "patch_baseline": {
+    "repo": "MiranCZ/baritone_altoclef",
+    "ref": "1.21.4",
+    "head_sha": "daddf21733b0",
+    "format": "4 个 git-format patch + cabaletta submodule(branch=1.19.4)，无 Release/Actions",
+    "patches": [
+      {"file": "0001-Add-altoclef-options.patch", "lines": 292, "from_sha": "238fd5e965540e645cfbbc121ed0620e1453ab59", "touched": ["src/main/java/baritone/altoclef/AltoClefSettings.java (新增)"], "evidence": {"endpoint": "/repos/MiranCZ/baritone_altoclef/contents/patches/0001-Add-altoclef-options.patch?ref=1.21.4", "http": 200, "checked_at": "2026-12-12T05:02:00+08:00"}},
+      {"file": "0002-AltoClef-changes.patch", "lines": 573, "from_sha": "5577990e9263295e0361259ae2139bb72186801d", "touched": ["src/api/java/baritone/api/process/IBuilderProcess.java", "src/api/java/baritone/api/utils/RayTraceUtils.java", "src/main/java/baritone/behavior/InventoryBehavior.java", "src/main/java/baritone/pathing/calc/PathNode.java", "src/main/java/baritone/pathing/movement/CalculationContext.java", "src/main/java/baritone/pathing/movement/MovementHelper.java", "src/main/java/baritone/pathing/movement/movements/MovementDescend.java", "src/main/java/baritone/pathing/movement/movements/MovementFall.java", "src/main/java/baritone/pathing/movement/movements/MovementTraverse.java", "src/main/java/baritone/pathing/path/PathExecutor.java", "src/main/java/baritone/process/MineProcess.java", "src/main/java/baritone/utils/InputOverrideHandler.java", "src/main/java/baritone/utils/ToolSet.java"], "evidence": {"endpoint": "/repos/MiranCZ/baritone_altoclef/contents/patches/0002-AltoClef-changes.patch?ref=1.21.4", "http": 200, "checked_at": "2026-12-12T05:02:00+08:00"}},
+      {"file": "0003-BuilderProcess-changes.patch", "lines": 376, "from_sha": "4ae02874d133793410c125bf44833999e1c7d37f", "touched": ["src/main/java/baritone/process/BuilderProcess.java"], "evidence": {"endpoint": "/repos/MiranCZ/baritone_altoclef/contents/patches/0003-BuilderProcess-changes.patch?ref=1.21.4", "http": 200, "checked_at": "2026-12-12T05:02:00+08:00"}},
+      {"file": "0004-Properties-changes.patch", "lines": 51, "from_sha": "811a0ff7f1817e1c4ceef36ee31cd330e2612647", "touched": ["build.gradle", "gradle.properties"], "evidence": {"endpoint": "/repos/MiranCZ/baritone_altoclef/contents/patches/0004-Properties-changes.patch?ref=1.21.4", "http": 200, "checked_at": "2026-12-12T05:02:00+08:00"}}
+    ],
+    "total_touched_files": 17,
+    "note": "16 个 Java 源文件 + build.gradle + gradle.properties = 18 条 diff --git 头（AltoClefSettings 为新增）；B 报告「16 个源文件」口径指 1 新增 + 15 修改的 Java 文件，构建脚本 2 个另计。",
+    "AltoClefSettings": {
+      "package": "baritone.altoclef",
+      "kind": "单例，private static AltoClefSettings _instance = new AltoClefSettings()",
+      "fields_private": ["Object breakMutex", "Object placeMutex", "Object propertiesMutex", "Object globalHeuristicMutex", "HashSet<BlockPos> _blocksToAvoidBreaking", "List<Predicate<BlockPos>> _breakAvoiders", "List<Predicate<BlockPos>> _placeAvoiders", "List<Predicate<BlockPos>> _forceCanWalkOn", "List<Predicate<BlockPos>> _forceAvoidWalkThrough", "List<BiPredicate<BlockState,ItemStack>> _forceSaveTool", "List<BiPredicate<BlockState,ItemStack>> _forceUseTool", "List<BiFunction<Double,BlockPos,Double>> _globalHeuristics", "HashSet<Item> _protectedItems", "boolean _allowSwimThroughLava", "boolean _treatSoulSandAsOrdinaryBlock", "boolean canWalkOnEndPortal"],
+      "methods_public": [
+        "static AltoClefSettings getInstance()",
+        "void canWalkOnEndPortal(boolean)",
+        "void avoidBlockBreak(BlockPos)",
+        "void avoidBlockBreak(Predicate<BlockPos>)",
+        "void configurePlaceBucketButDontFall(boolean)",
+        "void treatSoulSandAsOrdinaryBlock(boolean)",
+        "void avoidBlockPlace(Predicate<BlockPos>)",
+        "boolean shouldForceSaveTool(BlockState, ItemStack)",
+        "boolean shouldAvoidBreaking(int,int,int)",
+        "boolean shouldAvoidBreaking(BlockPos)",
+        "boolean shouldAvoidPlacingAt(BlockPos)",
+        "boolean shouldAvoidPlacingAt(int,int,int)",
+        "boolean canWalkOnForce(int,int,int)",
+        "boolean shouldAvoidWalkThroughForce(BlockPos)",
+        "boolean shouldAvoidWalkThroughForce(int,int,int)",
+        "boolean shouldForceUseTool(BlockState, ItemStack)",
+        "boolean shouldNotPlaceBucketButStillFall()",
+        "boolean shouldTreatSoulSandAsOrdinaryBlock()",
+        "boolean isInteractionPaused()",
+        "void setInteractionPaused(boolean)",
+        "boolean isFlowingWaterPassAllowed()",
+        "boolean canSwimThroughLava()",
+        "void setFlowingWaterPass(boolean)",
+        "void allowSwimThroughLava(boolean)",
+        "double applyGlobalHeuristic(double,int,int,int)",
+        "HashSet<BlockPos> getBlocksToAvoidBreaking()",
+        "List<Predicate<BlockPos>> getBreakAvoiders()",
+        "List<Predicate<BlockPos>> getPlaceAvoiders()",
+        "List<Predicate<BlockPos>> getForceWalkOnPredicates()",
+        "List<Predicate<BlockPos>> getForceAvoidWalkThroughPredicates()",
+        "List<BiPredicate<BlockState,ItemStack>> getForceSaveToolPredicates()",
+        "List<BiPredicate<BlockState,ItemStack>> getForceUseToolPredicates()",
+        "List<BiFunction<Double,BlockPos,Double>> getGlobalHeuristics()",
+        "boolean isItemProtected(Item)",
+        "HashSet<Item> getProtectedItems()",
+        "void protectItem(Item)",
+        "void stopProtectingItem(Item)",
+        "Object getBreakMutex()",
+        "Object getPlaceMutex()",
+        "Object getPropertiesMutex()",
+        "Object getGlobalHeuristicMutex()",
+        "boolean isCanWalkOnEndPortal()"
+      ],
+      "public_method_count": 41
+    },
+    "IBuilderProcess_added": ["void popStack();", "boolean isFromAltoclefFinished();"],
+    "BuilderProcess_added": ["Stack<Object> stateStack", "boolean fromAltoclef", "boolean fromAltoclefFinished", "Vec3i schemSize", "Map<BlockState,Integer> protectedItems", "Map<BlockPos,HistoryInfo> blockBreakHistory", "void pushState()（15 字段入栈）", "void popStack()（15 字段逆序出栈）", "boolean isFromAltoclefFinished()", "class HistoryInfo{counter,brokenPreviously}", "class PropertyContainer{propertyKey,propertyValue}"],
+    "popStack_field_order": ["fromAltoclef", "fromAltoclefFinished", "schemSize", "missing", "active", "observedCompleted", "numRepeats", "layer", "paused", "origin", "realSchematic", "schematic", "name", "incorrectPositions", "ticks", "approxPlaceable"],
+    "popStack_field_count": 16,
+    "popStack_note": "pushState 压入 approxPlaceable..fromAltoclef 共 16 项（B 报告写「15 个私有字段」少计一项：approxPlaceable/ticks/incorrectPositions/name/schematic/realSchematic/origin/paused/layer/numRepeats/observedCompleted/active/missing/schemSize/fromAltoclefFinished/fromAltoclef = 16）；popStack 末尾再次 pushState() 保持栈热备。",
+    "RayTraceUtils_added": "public static ClipContext.Fluid fluidHandling = ClipContext.Fluid.NONE;（替换原硬编码 ClipContext.Fluid.NONE）",
+    "0004_mod_version": {"changed": true, "from": "mod_version=1.13.0", "to": "mod_version=1.21.4", "build_gradle_change": "删除 git describe 自动版本探测，改为 version = rootProject.mod_version", "conclusion": "0004 确实改 mod_version（1.13.0→1.21.4），但这是「按 MC 版本固定产物坐标」的构建策略补丁，非 Baritone 语义补丁；26.x 上游已改 Unimined 多 loader 构建，此 patch 应整体丢弃，改在自身 build 固定坐标。"}
+  },
+
+  "ostinato": {
+    "repo": "vexrypt-rgb/Ostinato",
+    "method": "source_level（jar 下载 403 policy_default_denied，未做 javap）",
+    "branches_head": {"1.21.4": "d9320bcff259491c1fa8280adaeb1b746704b215", "1.21.11": "c622bbe489f4cba21e51ce799803e8edc6da30ee", "26.3": "fa5622d66de802580a937defab676b365710c53f", "main": "40b4716cb1d9993b2af5f439e79396c8a2ea4586"},
+    "AltoClefSettings": {
+      "path_1.21.11_26.3_main": "src/main/java/baritone/altoclef/AltoClefSettings.java",
+      "package": "baritone.altoclef（与 MiranCZ 同包同路径）",
+      "mirancz_41_public_methods": "全部存在且签名逐字一致（源码级）",
+      "additional_public_methods": ["List<Predicate<BlockPos>> forceWalkOnSnapshot()", "List<Predicate<BlockPos>> forceAvoidWalkThroughSnapshot()"],
+      "additional_private": ["static boolean anyMatch(List<Predicate<BlockPos>>, BlockPos)"],
+      "differences": ["新增 2 个 public 快照方法（线程安全读取，配合 CalculationContext 快照化）", "1.21.11/26.3 的 _instance 非 final；main 分支为 private static final", "文件行数 311（1.21.11）/309（26.3）/327（main）vs MiranCZ 292"],
+      "verdict": "向后兼容超集：MiranCZ 侧 41 个方法零改动可编译；反向不兼容（依赖 Ostinato 新增方法则不能回打 MiranCZ jar）",
+      "evidence": {"endpoints": ["/repos/vexrypt-rgb/Ostinato/contents/src/main/java/baritone/altoclef/AltoClefSettings.java?ref=1.21.11|26.3|main", "/repos/vexrypt-rgb/Ostinato/git/trees/<head>?recursive=1"], "http": 200, "checked_at": "2026-12-12T05:08:00+08:00"}
+    },
+    "IBuilderProcess": {
+      "path": "src/api/java/baritone/api/process/IBuilderProcess.java",
+      "popStack": "void popStack();（26.3:113；1.21.11:113）",
+      "isFromAltoclefFinished": "boolean isFromAltoclefFinished();（26.3:115；1.21.11:117）",
+      "extra_1.21.11_only": "default 中性别名 isFromDrivingModFinished() → isFromAltoclefFinished()（26.3 分支无此方法）",
+      "verdict": "与 MiranCZ 逐字一致（源码级），I-12 闭环",
+      "evidence": {"endpoint": "/repos/vexrypt-rgb/Ostinato/contents/src/api/java/baritone/api/process/IBuilderProcess.java?ref=26.3", "http": 200, "checked_at": "2026-12-12T05:08:00+08:00"}
+    },
+    "BuilderProcess": {
+      "popStack_field_count": 17,
+      "extra_field_vs_mirancz": "RegionGuard regionGuard（Ostinato buildRegion 分区建造新增，pushState/popStack 首尾各多一条）",
+      "verdict": "MiranCZ 0003 不可直接套用到 Ostinato（栈序错位风险）；应直接采用 Ostinato 自带实现，不重打 0003",
+      "evidence": {"endpoint": "/repos/vexrypt-rgb/Ostinato/contents/src/main/java/baritone/process/BuilderProcess.java?ref=26.3", "http": 200, "line_refs": "pushState 131-149；popStack 246-258+", "checked_at": "2026-12-12T05:10:00+08:00"}
+    },
+    "RayTraceUtils_26.3": {"fluidHandling": "public static ClipContext.Fluid fluidHandling = ClipContext.Fluid.NONE;（:34），clip 调用改为传 fluidHandling（:64）", "import": "net.minecraft.world.level.ClipContext", "verdict": "与 MiranCZ 0002 该 hunk 逐字一致，I-41 对 Ostinato 路径闭环"},
+    "release_assets": {
+      "latest_seen": "v1.29.0-beta.2",
+      "ostinato-mc26.3-unoptimized-fabric-1.29.0-beta.2.jar": {"digest_api": "sha256:c83a5549e5c6b0b39ad06e43c3c5d87deba475eb107f339e5aa05d2b886324de", "download": "blocked_by_policy", "javap": "blocked_by_policy", "note": "digest 来自 Releases API assets[].digest（GitHub 官方），非本地 sha256 实测；javap 需 Runner 复验"},
+      "ostinato-mc1.21.11-unoptimized-fabric-1.21.0.jar": {"digest_api": "sha256:73aa376d0468afd7878d956b115abe9b97b9a497686a1ac6dea8b9e80ecc56cf", "download": "blocked_by_policy"},
+      "evidence": {"endpoint": "/repos/vexrypt-rgb/Ostinato/releases?per_page=5", "http": 200, "download_http": 403, "download_body": "policy_default_denied", "checked_at": "2026-12-12T05:14:00+08:00"}
+    }
+  },
+
+  "william90": {
+    "repo": "23william90/baritone-26.3",
+    "default_branch": "26.3",
+    "branches": ["26.3"],
+    "fork": false,
+    "archived": false,
+    "pushed_at": "2026-10-03T19:59:55Z",
+    "head_sha": "42ef2d0a5a6950d2c3b05fb7b697a0897e2559e9",
+    "head_message": "feat: Add legit camera movement, smooth look hijacking, and AltoClef support for Minecraft 26.3 Fabric",
+    "gradle_properties": {"mod_version": "26.3-SNAPSHOT", "minecraft_version": "26.3", "java_version": 25, "fabric_version": "0.19.5", "available_loaders": "fabric"},
+    "AltoClefSettings": {"path": "src/api/java/baritone/altoclef/AltoClefSettings.java（注意在 src/api，非 src/main）", "package": "baritone.altoclef", "mirancz_41_public_methods": "全部存在且签名逐字一致（源码级）", "additional": "无（不含 Ostinato 的 forceWalkOnSnapshot/forceAvoidWalkThroughSnapshot）", "diff_vs_mirancz": "_instance 为 private static final；各集合字段 final；无 canWalkOnEndPortal 之外的额外 API；262 行", "verdict": "MiranCZ 调用面 100% 兼容，是比 Ostinato 更「原味」的 26.3 基座"},
+    "IBuilderProcess": {"popStack": "missing", "isFromAltoclefFinished": "missing", "verdict": "接口无此二方法（源码级，对照同仓库 AltoClefSettings/IBuilderProcess 均 200）→ AltoClef src/main 零引用故不阻断编译，但 BuilderProcess 无 stateStack/fromAltoclef 字段，构筑任务状态保存语义缺失"},
+    "RayTraceUtils": {"fluidHandling": "missing（硬编码 ClipContext.Fluid.NONE，:62）", "verdict": "0002 的 RayTraceUtils hunk 需重打"},
+    "BuilderProcess": {"stateStack/fromAltoclef/protectedItems": "missing（原版 26.3 形态）", "verdict": "0003 整块需重打"},
+    "overall": "AltoClefSettings 层可用；IBuilderProcess/BuilderProcess/RayTraceUtils 三处补丁需自行重打；无 Release、SNAPSHOT、最后推送 2026-10-03（距今约 70 天），维护活跃度低于 Ostinato；建议仅作 Ostinato 的备选/对照基座",
+    "evidence": {"endpoints": ["/repos/23william90/baritone-26.3", "/repos/23william90/baritone-26.3/branches?per_page=100", "/repos/23william90/baritone-26.3/commits/26.3", "/repos/23william90/baritone-26.3/contents/src/api/java/baritone/altoclef/AltoClefSettings.java?ref=26.3", "/repos/23william90/baritone-26.3/git/trees/26.3?recursive=1"], "http": 200, "checked_at": "2026-12-12T05:10:00+08:00"}
+  },
+
+  "getPos_rename": {
+    "cabaletta_heads": {"1.21.10": "fc27736dd626793a7c1070c54a3d3f1cf0146c7e", "1.21.11": "d0a86df40e88b1d7ee108abeae25390bf340a867", "26.3": "5bb372eff0cf0da68f7c29f3917ed8d4828e5288"},
+    "baritone_side": "cabaletta 1.21.10/1.21.11/26.3 的 MovementTraverse/CalculationContext/MovementHelper/IPlayerContext/BaritonePlayerContext 等源码中 Entity.getPos()/getEntityPos() 调用数均为 0，统一用 position()/playerFeet()；即 Baritone 侧补丁不受该改名影响，风险全在 AltoClef src/main（G：149 处 / 64 文件）",
+    "minecraft_side": {"1.21.10": "getPos()（TenorClef EntityVer //#if MC >= 12111 分支阈值；cabaletta 1.21.10 自身不调该方法，属间接证据）", "1.21.11": "getEntityPos()（TenorClef EntityVer.java:80-86 @Pattern 原文注释：Yarn renamed Entity.getPos() to getEntityPos() in 1.21.11）", "26.3": "同 1.21.11 分支（TenorClef 26.3 主目标走同一 @Pattern）"},
+    "verdict_I13": "结论：改名为 1.21.11 首现，1.21.10 仍为 getPos()。证据等级=源码级强间接（TenorClef 实编验证的 @Pattern 阈值 + cabaletta 1.21.10 分支自身零 getEntityPos 调用）；若要升级为「实编实证」仍需 :1.21.10:compileJava（零错误即定案），本 Agent 未执行实编。",
+    "verdict_I14": "23723891 = 23723891da460ef15797b02fe5b385b0c5b163cc，message「Merge branch '1.21.10' into 1.21.11」，2026-08-31。在 cabaletta/baritone 与 vexrypt-rgb/Ostinato 两个仓库 /commits/<sha> 均返回 200 且对象相同 → 它是两仓库共享历史中的同一 commit（Ostinato 为 cabaletta 的 fork  lineage），不是「只属于 Ostinato、cabaletta 没有」。cabaletta 1.21.11 当前分支头为 d0a86df40e88（同为 Merge 1.21.10 into 1.21.11），23723891 是其祖先。B 报告「该 SHA 实为 Ostinato 提交、非 cabaletta」的表述应更正为「两仓库共有，cabaletta 1.21.11 历史中的祖先提交，但非分支头」。",
+    "evidence": {"endpoints": ["/repos/cabaletta/baritone/commits/23723891", "/repos/vexrypt-rgb/Ostinato/commits/23723891", "/repos/cabaletta/baritone/branches/1.21.11", "/repos/vexrypt-rgb/TenorClef/contents/src/main/java/adris/altoclef/multiversion/entity/EntityVer.java?ref=main"], "http": 200, "checked_at": "2026-12-12T05:16:00+08:00"}
+  },
+
+  "high_risk_patch_points_26x": [
+    {"point": "BuilderProcess.popStack 逐字段栈", "cabaletta_26.3_form": "原版无 stateStack/popStack/fromAltoclef（字段表仅 incorrectPositions/observedCompleted/name/schematic/realSchematic/origin/ticks/paused/layer/numRepeats/approxPlaceable，与 1.21.10/1.21.11 完全一致）", "ostinato_26.3_form": "已有，16→17 字段（多 RegionGuard regionGuard）", "william90_form": "无", "verdict": "cabaletta 直打 0003：字段齐备、可原样 rebase（15 个上游字段未增删改，风险低于 B 评级）；Ostinato 上禁止重打 0003（栈序错位）；23william90 需整块重打", "risk_now": "中（原判「高」下调：26.3 上游 BuilderProcess 字段与 1.21.4 一致，未做 region/schematic 重构）"},
+    {"point": "MovementTraverse EndPortalFrameBlock/EndPortalBlock instanceof", "cabaletta_26.3_form": "MovementHelper:271 block instanceof EndPortalBlock、:404/:441 instanceof EndPortalFrameBlock、:444 block == Blocks.END_PORTAL；MineProcess:493-494 双 instanceof", "ostinato_26.3_form": "同名同类保留（net.minecraft.world.level.block.EndPortalFrameBlock / EndPortalBlock），并叠加 canWalkOnEndPortal() hook", "verdict": "仍然有效，未失效；Mojmap 下类名与 1.21.4 同名，仅需改 import 包路径（net.minecraft.block.* → net.minecraft.world.level.block.*）", "risk_now": "低"},
+    {"point": "RayTraceUtils.fluidHandling / ClipContext.Fluid", "cabaletta_26.3_form": "src/api/java/baritone/api/utils/RayTraceUtils.java:62 仍硬编码 ClipContext.Fluid.NONE，import net.minecraft.world.level.ClipContext", "ostinato_26.3_form": "已含 fluidHandling 静态可变字段（:34/:64）", "william90_form": "硬编码 NONE，无该字段", "verdict": "cabaletta/23william90 上 0002 该 hunk 逐字可套（ClipContext.Fluid 枚举未变）；Ostinato 上跳过。静态可变字段的并发脆弱性是既存设计问题，非 26.x 新增", "risk_now": "低"},
+    {"point": "InventoryBehavior isInteractionPaused / protected throwaway", "cabaletta_26.3_form": "onTick :58 if (!Baritone.settings().allowInventory.value)；throwaway(boolean,Predicate,boolean allowInventory) 三参重载仍在（:193）", "ostinato_26.3_form": "已注入 isInteractionPaused 于 onTick/hasGenericThrowaway/throwaway 等 5 处（:60/:85/:127/:198）", "william90_form": "已注入 isInteractionPaused（:60/:85/:127/:198/:223），但未做 protected-item 过滤", "verdict": "onTick 单行 hunk 在 cabaletta 26.3 上下文完全一致可原样套；protected-item 过滤 hunk 需按 26.3 throwaway 三参签名重写（G 的 6 符号风险点之一）", "risk_now": "中"},
+    {"point": "ToolSet shouldForceSaveTool/shouldForceUseTool", "cabaletta_26.3_form": "原版无 hook（getBestTool/areShearsEffective 签名未变）", "ostinato_26.3_form": ":168 shouldForceSaveTool、:240 shouldForceUseTool 已注入，签名与 MiranCZ 一致", "william90_form": "无 hook", "verdict": "cabaletta/23william90 上 0002 的 ToolSet 两处 hunk 上下文稳定可套；Ostinato 跳过。G 表 8 中 PlaceBlockSchematic 经 ToolSet.areShearsEffective 静态调用，该方法 26.3 仍在", "risk_now": "低"},
+    {"point": "CalculationContext/PathNode/PathExecutor/MovementHelper/MovementDescend/MovementFall 开关注入", "cabaletta_26.3_form": "原版无 AltoClefSettings 引用；CalculationContext 构造与 MovementHelper 静态工具方法形态与 1.21.11 一致", "ostinato_26.3_form": "CalculationContext:117-148 已快照化（forceWalkOnSnapshot/forceAvoidWalkThroughSnapshot，规避并发 CME）；PathExecutor:100、MovementHelper:316/436、MovementDescend:226、MovementFall:495 均已注入", "verdict": "cabaletta 直打可套但需把 AltoClefSettings 的 List 读取改为快照（Ostinato 已修的并发坑，建议直接抄 Ostinato 写法）；Ostinato 上全部跳过", "risk_now": "中（并发而非签名）"},
+    {"point": "MineProcess break-avoid + EndPortalFrame 特判", "cabaletta_26.3_form": "internalMiningGoal(BlockPos,CalculationContext,List<BlockPos>) :250 签名与 1.21.4 一致，无 hook", "ostinato_26.3_form": ":71/:74/:81 已注入 shouldAvoidBreaking + EndPortalFrameBlock", "verdict": "hunk 可原样 rebase 到 cabaletta 26.3；Ostinato 跳过", "risk_now": "低"}
+  ],
+
+  "signature_diff_table_26x": [
+    {"symbol": "baritone.altoclef.AltoClefSettings（41 public 方法）", "mirancz_1.21.4": "基线", "cabaletta_26.3": "missing（上游从未合入）", "ostinato_26.3": "一致 +2 快照方法", "william90_26.3": "一致，无额外方法（位于 src/api）", "action": "用 Ostinato 或 23william90 jar；cabaletta 需重打 0001"},
+    {"symbol": "IBuilderProcess.popStack()", "mirancz_1.21.4": "void popStack()", "cabaletta_26.3": "missing", "ostinato_26.3": "void popStack() 一致", "william90_26.3": "missing", "action": "Ostinato 直接用；其余需重打 0002 接口段（AltoClef 不编译依赖）"},
+    {"symbol": "IBuilderProcess.isFromAltoclefFinished()", "mirancz_1.21.4": "boolean", "cabaletta_26.3": "missing", "ostinato_26.3": "boolean 一致（1.21.11 分支另有 default isFromDrivingModFinished()）", "william90_26.3": "missing", "action": "同上"},
+    {"symbol": "BuilderProcess.stateStack 栈深", "mirancz_1.21.4": "16", "cabaletta_26.3": "无该字段", "ostinato_26.3": "17（+RegionGuard）", "william90_26.3": "无该字段", "action": "禁止对 Ostinato 重打 0003"},
+    {"symbol": "RayTraceUtils.fluidHandling", "mirancz_1.21.4": "public static ClipContext.Fluid", "cabaletta_26.3": "missing（硬编码 NONE）", "ostinato_26.3": "一致", "william90_26.3": "missing", "action": "cabaletta/william90 重打单行 hunk"},
+    {"symbol": "ToolSet force-save/force-use", "mirancz_1.21.4": "2 处 hook", "cabaletta_26.3": "missing", "ostinato_26.3": "一致（:168/:240）", "william90_26.3": "missing", "action": "cabaletta/william90 重打"},
+    {"symbol": "InventoryBehavior interaction pause", "mirancz_1.21.4": "onTick + throwaway 过滤", "cabaletta_26.3": "missing，throwaway 三参重载仍在", "ostinato_26.3": "一致 +protected 过滤", "william90_26.3": "仅 isInteractionPaused，无 protected 过滤", "action": "william90 补 protected 过滤 hunk"},
+    {"symbol": "Entity 位置方法（AltoClef 侧）", "mirancz_1.21.4": "getPos()", "cabaletta_26.3": "getEntityPos()（MC 侧；Baritone 侧用 position()）", "ostinato_26.3": "同 cabaletta", "william90_26.3": "同 cabaletta", "action": "全部走 TenorClef EntityVer.getPos() @Pattern（MC>=12111）"},
+    {"symbol": "0004 mod_version", "mirancz_1.21.4": "1.13.0→1.21.4", "cabaletta_26.3": "gradle 已 Unimined 重构", "ostinato_26.3": "版本由 Ostinato 自有发布流程管理", "william90_26.3": "mod_version=26.3-SNAPSHOT", "action": "0004 全线丢弃，在自身构建固定坐标"}
+  ],
+
+  "reusable_on_1.21.11": [
+    {"item": "0001 AltoClefSettings 整文件", "verdict": "可直接复用（Ostinato 1.21.11 为超集；若打 cabaletta 1.21.11 原样套用，仅 import 保持 net.minecraft.core.BlockPos / world.level.block.state.BlockState 即 Mojmap 名）", "level": "source_level"},
+    {"item": "0002 中 IBuilderProcess 两方法", "verdict": "Ostinato 1.21.11 已含（多一个 default 别名），无需重打；cabaletta 1.21.11 原样重打", "level": "source_level"},
+    {"item": "0002 中 RayTraceUtils fluidHandling", "verdict": "cabaletta 1.21.11 原样可套（ClipContext 在 net.minecraft.world.level，与 1.21.4 同）；Ostinato 已含", "level": "source_level"},
+    {"item": "0002 中 InventoryBehavior/ToolSet/MineProcess/PathNode/PathExecutor/Movement* 各 hunk", "verdict": "cabaletta 1.21.11 上下文与 1.21.4 逐行一致可机械 rebase；建议照抄 Ostinato 的快照化写法避免 CME", "level": "source_level"},
+    {"item": "0003 BuilderProcess", "verdict": "cabaletta 1.21.11 原样可套（字段表与 1.21.4 一致）；Ostinato 1.21.11 已含 17 字段版，禁止重打", "level": "source_level"},
+    {"item": "0004 Properties", "verdict": "丢弃，改自身 build 固定 mod_version=1.21.11", "level": "decision"},
+    {"item": "AltoClef src/main 侧", "verdict": "必须套 TenorClef EntityVer.getPos() @Pattern（MC>=12111→getEntityPos），149 处/64 文件改走 EntityVer；LivingEntityVer 的 getEquippedItems/getHandItems/getArmorItems/swing 亦需其 1.21.11 分支", "level": "source_level"}
+  ],
+
+  "open_items": [
+    {"id": "I-11-javap", "status": "blocked_by_policy", "blocker": "github.com release asset 下载 403 policy_default_denied（对照 API 200）", "workaround": "已用 4 分支源码逐字比对替代；Runner 上 javap -p baritone.altoclef.AltoClefSettings 复验，jar sha256 期望 c83a5549e5c6b0b39ad06e43c3c5d87deba475eb107f339e5aa05d2b886324de（API digest，非本地实测）"},
+    {"id": "I-12-javap", "status": "blocked_by_policy", "blocker": "同上", "workaround": "源码级已确认 Ostinato 26.3/1.21.11 均含两方法；23william90 确认均缺"},
+    {"id": "I-13-实编", "status": "unverified（源码级结论已给出）", "blocker": "未执行 :1.21.10:compileJava", "workaround": "TenorClef EntityVer 阈值 MC>=12111 + cabaletta 1.21.10 零 getEntityPos 调用，双重间接证据指向 1.21.11 首现"},
+    {"id": "I-36-javap", "status": "blocked_by_policy", "blocker": "23william90 无 Release、仅 SNAPSHOT 源码", "workaround": "源码级已核，结论：AltoClefSettings 兼容、IBuilderProcess/BuilderProcess/RayTraceUtils 缺钩子"},
+    {"id": "Ostinato main 分支 MC 版本", "status": "unverified", "blocker": "main 分支 Gradle 版本串未逐一读取；TenorClef README 称 26.3 主目标走 Ostinato main，但 26.3 分支亦存在且签名一致", "workaround": "两条分支签名已验证一致，锁定任一均可，建议锁 26.3 分支头 fa5622d6 避免 main 漂移"}
+  ]
+}

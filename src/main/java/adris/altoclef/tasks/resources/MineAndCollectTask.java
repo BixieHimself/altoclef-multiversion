@@ -29,6 +29,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.*;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class MineAndCollectTask extends ResourceTask {
 
@@ -173,7 +174,7 @@ public class MineAndCollectTask extends ResourceTask {
                 return WorldHelper.toVec3d(b);
             }
             if (obj instanceof ItemEntity item) {
-                return item.getPos();
+                return EntityVer.getPos(item);
             }
             throw new UnsupportedOperationException("Shouldn't try to get the position of object " + obj + " of type " + (obj != null ? obj.getClass().toString() : "(null object)"));
         }
@@ -226,7 +227,7 @@ public class MineAndCollectTask extends ResourceTask {
 
         @Override
         protected Vec3d getOriginPos(AltoClef mod) {
-            return mod.getPlayer().getPos();
+            return EntityVer.getPos(mod.getPlayer());
         }
 
         @Override

@@ -25,6 +25,7 @@ import net.minecraft.screen.SmokerScreenHandler;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectMeatTask extends Task {
     public static final CookableFoodTarget[] COOKABLE_FOODS = new CookableFoodTarget[]{
@@ -129,7 +130,7 @@ public class CollectMeatTask extends Task {
             Item bestRawFood = null;
             for (CookableFoodTarget cookable : COOKABLE_FOODS) {
                 if (!mod.getEntityTracker().entityFound(cookable.mobToKill)) continue;
-                Optional<Entity> nearest = mod.getEntityTracker().getClosestEntity(mod.getPlayer().getPos(), cookable.mobToKill);
+                Optional<Entity> nearest = mod.getEntityTracker().getClosestEntity(EntityVer.getPos(mod.getPlayer()), cookable.mobToKill);
                 if (nearest.isEmpty()) continue; // ?? This crashed once?
                 int hungerPerformance = cookable.getCookedUnits();
                 double sqDistance = nearest.get().squaredDistanceTo(mod.getPlayer());
@@ -169,7 +170,7 @@ public class CollectMeatTask extends Task {
     private Task pickupTaskOrNull(AltoClef mod, Item itemToGrab, double maxRange) {
         Optional<ItemEntity> nearestDrop = Optional.empty();
         if (mod.getEntityTracker().itemDropped(itemToGrab)) {
-            nearestDrop = mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), itemToGrab);
+            nearestDrop = mod.getEntityTracker().getClosestItemDrop(EntityVer.getPos(mod.getPlayer()), itemToGrab);
         }
         if (nearestDrop.isPresent()) {
             if (nearestDrop.get().isInRange(mod.getPlayer(), maxRange)) {

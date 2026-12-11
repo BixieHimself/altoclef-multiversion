@@ -24,6 +24,7 @@ import net.minecraft.world.RaycastContext;
 
 import java.util.Optional;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectBlazeRodsTask extends ResourceTask {
 
@@ -78,14 +79,14 @@ public class CollectBlazeRodsTask extends ResourceTask {
 
             if (_foundBlazeSpawner != null && toKill.isPresent()) {
                 Entity kill = toKill.get();
-                Vec3d nearest = kill.getPos();
+                Vec3d nearest = EntityVer.getPos(kill);
 
-                double sqDistanceToPlayer = nearest.squaredDistanceTo(mod.getPlayer().getPos());//_foundBlazeSpawner.getX(), _foundBlazeSpawner.getY(), _foundBlazeSpawner.getZ());
+                double sqDistanceToPlayer = nearest.squaredDistanceTo(EntityVer.getPos(mod.getPlayer()));//_foundBlazeSpawner.getX(), _foundBlazeSpawner.getY(), _foundBlazeSpawner.getZ());
                 // Ignore if the blaze is too far away.
                 if (sqDistanceToPlayer > SPAWNER_BLAZE_RADIUS * SPAWNER_BLAZE_RADIUS) {
                     // If the blaze can see us it needs to go lol
                     BlockHitResult hit = mod.getWorld().raycast(new RaycastContext(mod.getPlayer().getCameraPosVec(1.0F), kill.getCameraPosVec(1.0F), RaycastContext.ShapeType.OUTLINE, RaycastContext.FluidHandling.NONE, mod.getPlayer()));
-                    if (hit != null && BlockPosVer.getSquaredDistance(hit.getBlockPos(),mod.getPlayer().getPos()) < sqDistanceToPlayer) {
+                    if (hit != null && BlockPosVer.getSquaredDistance(hit.getBlockPos(),EntityVer.getPos(mod.getPlayer())) < sqDistanceToPlayer) {
                         toKill = Optional.empty();
                     }
                 }
@@ -106,7 +107,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
 
         // If we have a blaze spawner, go near it.
         if (_foundBlazeSpawner != null) {
-            if (!_foundBlazeSpawner.isWithinDistance(mod.getPlayer().getPos(), 4)) {
+            if (!_foundBlazeSpawner.isWithinDistance(EntityVer.getPos(mod.getPlayer()), 4)) {
                 setDebugState("Going to blaze spawner");
                 return new GetToBlockTask(_foundBlazeSpawner.up(), false);
             } else {

@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Finds the closest entity and runs a task on that entity
@@ -47,7 +48,7 @@ public class DoToClosestEntityTask extends AbstractDoToClosestObjectTask<Entity>
 
     @Override
     protected Vec3d getPos(AltoClef mod, Entity obj) {
-        return obj.getPos();
+        return EntityVer.getPos(obj);
     }
 
     @Override
@@ -61,7 +62,7 @@ public class DoToClosestEntityTask extends AbstractDoToClosestObjectTask<Entity>
         if (getOriginPos != null) {
             return getOriginPos.get();
         }
-        return mod.getPlayer().getPos();
+        return EntityVer.getPos(mod.getPlayer());
     }
 
     @Override

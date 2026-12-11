@@ -7,6 +7,7 @@ import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.block.Blocks;
 import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 
 public class GoToStrongholdPortalTask extends Task {
@@ -51,7 +52,7 @@ public class GoToStrongholdPortalTask extends Task {
             }
         }
 
-        if (mod.getPlayer().getPos().distanceTo(WorldHelper.toVec3d(_strongholdCoordinates)) < 10 && !mod.getBlockScanner().anyFound(Blocks.END_PORTAL_FRAME)) {
+        if (EntityVer.getPos(mod.getPlayer()).distanceTo(WorldHelper.toVec3d(_strongholdCoordinates)) < 10 && !mod.getBlockScanner().anyFound(Blocks.END_PORTAL_FRAME)) {
             mod.log("Something went wrong whilst triangulating the stronghold... either the action got disrupted or the second eye went to a different stronghold");
             mod.log("We will try to triangulate again now...");
             _strongholdCoordinates = null;

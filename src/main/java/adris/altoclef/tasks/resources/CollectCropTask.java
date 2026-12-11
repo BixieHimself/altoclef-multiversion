@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectCropTask extends ResourceTask {
 
@@ -91,7 +92,7 @@ public class CollectCropTask extends ResourceTask {
                 return _collectSeedTask;
             }
             if (mod.getEntityTracker().itemDropped(_cropSeed)) {
-                Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), _cropSeed);
+                Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(EntityVer.getPos(mod.getPlayer()), _cropSeed);
                 if (closest.isPresent() && closest.get().isInRange(mod.getPlayer(), 7)) {
                     // Trigger the collection of seeds.
                     return _collectSeedTask;

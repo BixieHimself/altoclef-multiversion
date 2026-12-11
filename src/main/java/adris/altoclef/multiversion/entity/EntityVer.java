@@ -31,6 +31,15 @@ public class EntityVer {
 
 
     @Pattern
+    public static Vec3d getPos(Entity entity) {
+        //#if MC >= 12111
+        return entity.getEntityPos();
+        //#else
+        //$$ return entity.getPos();
+        //#endif
+    }
+
+    @Pattern
     public BlockPos getLandingPos(Entity entity) {
         //#if MC >= 11701
         return entity.getSteppingPos();

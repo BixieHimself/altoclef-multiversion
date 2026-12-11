@@ -8,6 +8,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.HashMap;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Use this whenever you want to travel to a target position that may change.
@@ -77,7 +78,7 @@ public abstract class AbstractDoToClosestObjectTask<T> extends Task {
                 if (goalTask != null /*isMovingToClosestPos(mod)*/) {
                     setDebugState("Moving towards closest...");
                     double currentHeuristic = getCurrentCalculatedHeuristic(mod);
-                    double closestDistanceSqr = getPos(mod, currentlyPursuing).squaredDistanceTo(mod.getPlayer().getPos());
+                    double closestDistanceSqr = getPos(mod, currentlyPursuing).squaredDistanceTo(EntityVer.getPos(mod.getPlayer()));
                     int lastTick = WorldHelper.getTicks();
 
                     if (!heuristicMap.containsKey(currentlyPursuing)) {
@@ -90,7 +91,7 @@ public abstract class AbstractDoToClosestObjectTask<T> extends Task {
                     if (heuristicMap.containsKey(newClosest)) {
                         // Our new object has a past potential heuristic calculated, if it's better try it out.
                         CachedHeuristic maybeReAttempt = heuristicMap.get(newClosest);
-                        double maybeClosestDistance = getPos(mod, newClosest).squaredDistanceTo(mod.getPlayer().getPos());
+                        double maybeClosestDistance = getPos(mod, newClosest).squaredDistanceTo(EntityVer.getPos(mod.getPlayer()));
                         // Get considerably closer (divide distance by 2)
                         if (maybeReAttempt.getHeuristicValue() < h.getHeuristicValue() || maybeClosestDistance < maybeReAttempt.getClosestDistanceSqr() / 4) {
                             setDebugState("Retrying old heuristic!");

@@ -22,6 +22,7 @@ import net.minecraft.world.chunk.WorldChunk;
 
 import java.util.*;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class BlockScanner {
 
@@ -137,7 +138,7 @@ public class BlockScanner {
 
     public Optional<BlockPos> getNearestBlock(Block... blocks) {
         // Add juuust a little, to prevent digging down all the time/bias towards blocks BELOW the player
-        return getNearestBlock(mod.getPlayer().getPos().add(0, 0.6f, 0), blocks);
+        return getNearestBlock(EntityVer.getPos(mod.getPlayer()).add(0, 0.6f, 0), blocks);
     }
 
     public Optional<BlockPos> getNearestBlock(Vec3d pos, Block... blocks) {
@@ -145,7 +146,7 @@ public class BlockScanner {
     }
 
     public Optional<BlockPos> getNearestBlock(Predicate<BlockPos> isValidTest, Block... blocks) {
-        return getNearestBlock(mod.getPlayer().getPos().add(0, 0.6f, 0), isValidTest, blocks);
+        return getNearestBlock(EntityVer.getPos(mod.getPlayer()).add(0, 0.6f, 0), isValidTest, blocks);
     }
 
     public Optional<BlockPos> getNearestBlock(Vec3d pos, Predicate<BlockPos> isValidTest, Block... blocks) {
@@ -196,7 +197,7 @@ public class BlockScanner {
     }
 
     public boolean anyFoundWithinDistance(double distance, Block... blocks) {
-        return anyFoundWithinDistance(mod.getPlayer().getPos().add(0, 0.6f, 0), distance, blocks);
+        return anyFoundWithinDistance(EntityVer.getPos(mod.getPlayer()).add(0, 0.6f, 0), distance, blocks);
     }
 
     public boolean anyFoundWithinDistance(Vec3d pos, double distance, Block... blocks) {
@@ -205,7 +206,7 @@ public class BlockScanner {
     }
 
     public double distanceToClosest(Block... blocks) {
-        return distanceToClosest(mod.getPlayer().getPos().add(0, 0.6f, 0), blocks);
+        return distanceToClosest(EntityVer.getPos(mod.getPlayer()).add(0, 0.6f, 0), blocks);
     }
 
     public double distanceToClosest(Vec3d pos, Block... blocks) {
@@ -329,7 +330,7 @@ public class BlockScanner {
         }
 
         for (Map.Entry<Block, HashSet<BlockPos>> entry : map.entrySet()) {
-            getFirstFewPositions(entry.getValue(),mod.getPlayer().getPos());
+            getFirstFewPositions(entry.getValue(),EntityVer.getPos(mod.getPlayer()));
 
             if (!trackedBlocks.containsKey(entry.getKey())) {
                 trackedBlocks.put(entry.getKey(), new HashSet<>());
@@ -343,7 +344,7 @@ public class BlockScanner {
         long ms = System.currentTimeMillis();
 
         ChunkPos playerChunkPos = mod.getPlayer().getChunkPos();
-        Vec3d playerPos = mod.getPlayer().getPos();
+        Vec3d playerPos = EntityVer.getPos(mod.getPlayer());
 
         HashSet<ChunkPos> visited = new HashSet<>();
         Queue<Node> queue = new ArrayDeque<>();

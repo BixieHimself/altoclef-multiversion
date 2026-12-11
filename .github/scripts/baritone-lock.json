@@ -1,0 +1,18 @@
+{
+  "schema": "altoclef.baritone-lock/1",
+  "note": "K/N 线实值。sha 为 N 线 I-22 记录的分支头，未锁定分支 head 的条目 pinned_at_build_time=true，构建时记录实际 FETCH_HEAD。每月人工 bump，禁止分支名浮动引用。",
+  "group": "cabaletta",
+  "artifact": "baritone-unoptimized-fabric",
+  "nodes": [
+    {"mc": "1.21.1", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.1", "sha": null, "jdk": "21", "distribution": "temurin", "baritone_version": "1.11.3", "version_suffix": "", "expected_mc": "1.21", "task": ":fabric:remapJar", "must_build": true},
+    {"mc": "1.21.3", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.3", "sha": null, "jdk": "21", "distribution": "temurin", "baritone_version": "1.12.0", "version_suffix": "", "expected_mc": "1.21.3", "task": ":fabric:remapJar", "must_build": true},
+    {"mc": "1.21.4", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.4", "sha": "eb8894d660a4", "jdk": "21", "distribution": "temurin", "baritone_version": "1.13.1", "version_suffix": "+ac1", "expected_mc": "1.21.4", "task": ":fabric:remapJar", "patches_repo": "MiranCZ/baritone_altoclef", "patches_ref": "1.21.4", "must_build": true},
+    {"mc": "1.21.5", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.5", "sha": "d5159713a80e", "jdk": "21", "distribution": "temurin", "baritone_version": "1.14.0", "version_suffix": "", "expected_mc": "1.21.5", "task": ":fabric:remapJar", "must_build": true},
+    {"mc": "1.21.8", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.8", "sha": "e3d2f3b6fa95", "jdk": "21", "distribution": "temurin", "baritone_version": "1.15.0", "version_suffix": "", "expected_mc": "1.21.8", "task": ":fabric:remapJar", "must_build": true},
+    {"mc": "1.21.10", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.10", "sha": "fc27736dd626", "jdk": "21", "distribution": "temurin", "baritone_version": "1.16.0", "version_suffix": "", "expected_mc": "1.21.10", "task": ":fabric:remapJar", "must_build": true},
+    {"mc": "1.21.11", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.11", "sha": "d0a86df40e88", "jdk": "21", "distribution": "temurin", "baritone_version": "1.17.0", "version_suffix": "", "expected_mc": "1.21.11", "task": ":fabric:remapJar", "must_build": true},
+    {"mc": "26.1", "group": "modern", "repo": "cabaletta/baritone", "branch": "26.1", "sha": "ea39f87a8dd3", "jdk": "25", "distribution": "zulu", "baritone_version": "1.18.0", "version_suffix": "", "expected_mc": "26.1.2", "task": null, "must_build": true},
+    {"mc": "26.2", "group": "modern", "repo": "cabaletta/baritone", "branch": "26.2", "sha": "8503cbfe81c6", "jdk": "25", "distribution": "zulu", "baritone_version": "1.19.0", "version_suffix": "", "expected_mc": "26.2", "task": null, "must_build": true},
+    {"mc": "26.3", "group": "modern", "repo": "cabaletta/baritone", "branch": "26.3", "sha": null, "jdk": "25", "distribution": "zulu", "baritone_version": "1.20.0", "version_suffix": "", "expected_mc": "26.3", "task": null, "must_build": true}
+  ]
+}

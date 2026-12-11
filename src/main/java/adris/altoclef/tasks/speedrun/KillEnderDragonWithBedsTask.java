@@ -27,6 +27,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.Arrays;
 import java.util.List;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class KillEnderDragonWithBedsTask extends Task {
     private final WaitForDragonAndPearlTask whenNotPerchingTask;
@@ -88,7 +89,7 @@ public class KillEnderDragonWithBedsTask extends Task {
 
         BlockPos obsidianTarget = endPortalTop.up().offset(Direction.NORTH);
         if (!mod.getWorld().getBlockState(obsidianTarget).getBlock().equals(Blocks.OBSIDIAN)) {
-            if (WorldHelper.inRangeXZ(mod.getPlayer().getPos(), new Vec3d(0, 0, 0), 10)) {
+            if (WorldHelper.inRangeXZ(EntityVer.getPos(mod.getPlayer()), new Vec3d(0, 0, 0), 10)) {
                 if (placeObsidianTask == null) {
                     placeObsidianTask = new PlaceBlockTask(obsidianTarget, Blocks.OBSIDIAN);
                 }
@@ -183,7 +184,7 @@ public class KillEnderDragonWithBedsTask extends Task {
         Direction offsetDir = dir.getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.WEST;
         BlockPos targetBlock = endPortalTop.down(3).offset(offsetDir, 3).offset(dir);
 
-        double d = distanceIgnoreY(WorldHelper.toVec3d(targetBlock), mod.getPlayer().getPos());
+        double d = distanceIgnoreY(WorldHelper.toVec3d(targetBlock), EntityVer.getPos(mod.getPlayer()));
         if (d > 0.7 || mod.getPlayer().getBlockPos().down().getY() > endPortalTop.getY() - 4) {
             mod.log(d + "");
             return new GetToBlockTask(targetBlock);

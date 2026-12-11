@@ -34,6 +34,7 @@ import net.minecraft.registry.entry.RegistryEntry;
 //#endif
 
 import java.util.*;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Super useful helper functions for getting information about the world.
@@ -99,7 +100,7 @@ public interface WorldHelper {
     }
 
     static boolean inRangeXZ(Entity entity, Vec3d to, double range) {
-        return inRangeXZ(entity.getPos(), to, range);
+        return inRangeXZ(EntityVer.getPos(entity), to, range);
     }
 
     static boolean inRangeXZ(Entity entity, BlockPos to, double range) {
@@ -107,7 +108,7 @@ public interface WorldHelper {
     }
 
     static boolean inRangeXZ(Entity entity, Entity to, double range) {
-        return inRangeXZ(entity, to.getPos(), range);
+        return inRangeXZ(entity, EntityVer.getPos(to), range);
     }
 
     static Dimension getCurrentDimension() {
@@ -349,7 +350,7 @@ public interface WorldHelper {
     }
 
     static boolean isInsidePlayer(BlockPos pos) {
-        return pos.isWithinDistance(AltoClef.getInstance().getPlayer().getPos(), 2);
+        return pos.isWithinDistance(EntityVer.getPos(AltoClef.getInstance().getPlayer()), 2);
     }
 
     static Iterable<BlockPos> getBlocksTouchingPlayer() {

@@ -22,6 +22,7 @@ import net.minecraft.world.RaycastContext;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectObsidianTask extends ResourceTask {
 
@@ -103,7 +104,7 @@ public class CollectObsidianTask extends ResourceTask {
         }
 
         Predicate<BlockPos> goodObsidian = (blockPos ->
-                blockPos.isWithinDistance(mod.getPlayer().getPos(), 800)
+                blockPos.isWithinDistance(EntityVer.getPos(mod.getPlayer()), 800)
                         && WorldHelper.canBreak(blockPos)
         );
 
@@ -124,7 +125,7 @@ public class CollectObsidianTask extends ResourceTask {
         if (/*obsidianNearby || */mod.getBlockScanner().anyFound(goodObsidian, Blocks.OBSIDIAN) || mod.getEntityTracker().itemDropped(Items.OBSIDIAN)) {
             /*
             // Clear nearby water
-            BlockPos nearestObby = mod.getBlockTracker().getNearestTracking(mod.getPlayer().getPos(), Blocks.OBSIDIAN);
+            BlockPos nearestObby = mod.getBlockTracker().getNearestTracking(EntityVer.getPos(mod.getPlayer()), Blocks.OBSIDIAN);
             if (nearestObby != null) {
                 BlockPos nearestWater = mod.getBlockTracker().getNearestTracking(WorldWorldHelper.toVec3d(nearestObby), blockPos -> !WorldUtil.isSourceBlock(mod, blockPos, true), Blocks.WATER);
 
@@ -162,7 +163,7 @@ public class CollectObsidianTask extends ResourceTask {
         if (_placeObsidianTask != null && !mod.getItemStorage().hasItem(Items.LAVA_BUCKET)) {
             // We've moved sort of far away from our post, and this will STOP running when we grab our lava
             // (which is exactly when we want it to run and no more!
-            if (!_placeObsidianTask.getPos().isWithinDistance(mod.getPlayer().getPos(), 4)) {
+            if (!_placeObsidianTask.getPos().isWithinDistance(EntityVer.getPos(mod.getPlayer()), 4)) {
                 BlockPos goodPos = getGoodObsidianPosition(mod);
                 if (goodPos != null) {
                     Debug.logMessage("(nudged obsidian target closer)");

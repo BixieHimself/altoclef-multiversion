@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEntity> implements ITaskRequiresGrounded {
     private static final Task getPickaxeFirstTask = new SatisfyMiningRequirementTask(MiningRequirement.STONE);
@@ -237,11 +238,11 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
             // Assume we'll land down one or two blocks from here. We could do this more advanced but whatever.
             BlockPos p = obj.getBlockPos();
             if (!WorldHelper.isSolidBlock(p.down(3))) {
-                return obj.getPos().subtract(0, 2, 0);
+                return EntityVer.getPos(obj).subtract(0, 2, 0);
             }
-            return obj.getPos().subtract(0, 1, 0);
+            return EntityVer.getPos(obj).subtract(0, 1, 0);
         }
-        return obj.getPos();
+        return EntityVer.getPos(obj);
     }
 
     @Override
@@ -253,7 +254,7 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
 
     @Override
     protected Vec3d getOriginPos(AltoClef mod) {
-        return mod.getPlayer().getPos();
+        return EntityVer.getPos(mod.getPlayer());
     }
 
     @Override

@@ -1,0 +1,96 @@
+# mapping-1.21.11-1.21.10.txt  Yarn(1.21.10, 左) -> Mojmap/official(1.21.11, 右)
+# 由 mc12110.link(mc12111, file(...)) 读取；strictExtraMappings=true，残留 Yarn 名在 remap 期即失败。
+# 格式沿用仓内旧表：类改名 = "旧FQN 新FQN"；方法 = "接收者FQN old() new()"；字段 = "接收者FQN oldField newField"。
+# 生成方向：在 1.21.11 子项目跑 :1.21.11:migrateMappings --mappings=net.fabricmc:yarn:1.21.10+build.1:v2
+#   （输入 versions/1.21.10 的 preprocess 生成源码），把 tiny 结果按上格式裁剪到 src/main + versions/* 实际引用符号。
+# 本文件为裁剪后的手工基线：条目来源 G-源码适配清单.md 表5/表7 与 N-剩余核实.json I-43（static_verified），
+# 未从 MC jar/migrateMappings 实产校准；标 [推断] 的条目须在 :1.21.11:compileJava 报错后按实产拼写修正。
+# 规则：adris.altoclef.* 自有类不进本文件（靠 //#if 与 versions/<节点> override）；org.joml / baritone.* 不参与 remap。
+# 改签名项（getPos 跨 64 文件、ClipContext 构造、Matrix4f 返回类型、PlayerInventory 访问器）由 @Pattern///#if 承担，
+# 本文件只登记"同签名改名"，不试图表达签名变化。
+
+# ---- 类全限定名：玩家 / 世界 / 客户端 ----
+net.minecraft.entity.Entity net.minecraft.world.entity.Entity
+net.minecraft.entity.player.PlayerEntity net.minecraft.world.entity.player.Player
+net.minecraft.entity.LivingEntity net.minecraft.world.entity.LivingEntity
+net.minecraft.entity.mob.MobEntity net.minecraft.world.entity.mob.Mob
+net.minecraft.entity.player.PlayerInventory net.minecraft.world.entity.player.Inventory
+net.minecraft.world.World net.minecraft.world.level.Level
+net.minecraft.client.world.ClientWorld net.minecraft.client.multiplayer.ClientLevel
+net.minecraft.server.world.ServerWorld net.minecraft.server.level.ServerLevel
+net.minecraft.server.network.ServerPlayerEntity net.minecraft.server.level.ServerPlayer
+net.minecraft.client.network.ClientPlayerEntity net.minecraft.client.player.LocalPlayer
+net.minecraft.client.network.ClientPlayNetworkHandler net.minecraft.client.multiplayer.ClientPacketListener
+net.minecraft.client.network.ClientInteractionManager net.minecraft.client.multiplayer.MultiPlayerGameMode
+net.minecraft.client.MinecraftClient net.minecraft.client.Minecraft
+net.minecraft.client.world.ClientChunkManager net.minecraft.client.multiplayer.ClientChunkCache
+net.minecraft.client.network.MessageHandler net.minecraft.client.multiplayer.chat.ChatListener
+
+# ---- 类全限定名：物品 / 方块 / 注册表 ----
+net.minecraft.item.ItemStack net.minecraft.world.item.ItemStack
+net.minecraft.item.Item net.minecraft.world.item.Item
+net.minecraft.item.Items net.minecraft.world.item.Items
+net.minecraft.block.Block net.minecraft.world.level.block.Block
+net.minecraft.block.Blocks net.minecraft.world.level.block.Blocks
+net.minecraft.block.EndPortalFrameBlock net.minecraft.world.level.block.EndPortalFrameBlock
+net.minecraft.block.EndPortalBlock net.minecraft.world.level.block.EndPortalBlock
+net.minecraft.block.NetherPortalBlock net.minecraft.world.level.block.NetherPortalBlock
+net.minecraft.block.entity.BlockEntity net.minecraft.world.level.block.entity.BlockEntity
+net.minecraft.registry.Registries net.minecraft.core.registries.BuiltInRegistries
+net.minecraft.registry.Registry net.minecraft.core.Registry
+net.minecraft.world.dimension.DimensionType net.minecraft.world.level.dimension.DimensionType
+net.minecraft.util.math.BlockPos net.minecraft.core.BlockPos
+net.minecraft.util.math.Vec3d net.minecraft.world.phys.Vec3
+net.minecraft.util.math.Vec3i net.minecraft.world.phys.Vec3i
+net.minecraft.util.math.MathHelper net.minecraft.util.Mth
+net.minecraft.text.Text net.minecraft.network.chat.Component
+net.minecraft.util.Hand net.minecraft.world.InteractionHand
+net.minecraft.util.math.Direction net.minecraft.core.Direction
+net.minecraft.world.GameMode net.minecraft.world.level.GameType
+
+# ---- 类全限定名：GUI / 菜单 / 光线投射 / 选项 ----
+net.minecraft.screen.ScreenHandler net.minecraft.world.inventory.AbstractContainerMenu
+net.minecraft.screen.slot.SlotActionType net.minecraft.world.inventory.ClickType
+net.minecraft.client.gui.screen.Screen net.minecraft.client.gui.screens.Screen
+net.minecraft.client.gui.screen.TitleScreen net.minecraft.client.gui.screens.TitleScreen
+net.minecraft.client.gui.hud.InGameHud net.minecraft.client.gui.InGameHud
+net.minecraft.client.option.SimpleOption net.minecraft.client.OptionInstance
+# MatrixStack -> org.joml.Matrix4f 不进本文件：org.joml 不走 remap，由 DrawContextWrapper @Pattern 承担（G 表7）
+net.minecraft.world.RaycastContext net.minecraft.world.level.ClipContext
+net.minecraft.world.RaycastContext$FluidHandling net.minecraft.world.level.ClipContext$Fluid
+
+# ---- 类全限定名：世界/传送门管理 ----
+# [推断] PortalManager Yarn 侧包路径待 :1.21.11:compileJava 校准（G 表5 标"待编译验证"）
+net.minecraft.client.world.portal.PortalManager net.minecraft.world.level.portal.PortalManager
+
+# ---- 方法改名（同签名，接收者写 Mojmap 侧类）----
+net.minecraft.world.entity.Entity getPos() getEntityPos()
+net.minecraft.world.entity.Entity getSteppingPos() getLastDeltaMovement()
+net.minecraft.world.entity.Entity getVelocity() getDeltaMovement()
+net.minecraft.world.entity.Entity getEntityWorld() level()
+net.minecraft.world.entity.Entity getWorld() level()
+net.minecraft.world.level.Level getBottomY() getMinY()
+net.minecraft.world.level.Level getTopY() getMaxY()
+net.minecraft.world.level.dimension.DimensionType ultrawarm() isUltrawarm()
+net.minecraft.world.level.dimension.DimensionType natural() hasSkyLight()
+net.minecraft.world.entity.player.Inventory selectedSlot() getSelectedSlot()
+net.minecraft.world.entity.player.Inventory main() getNonEquipmentItems()
+net.minecraft.world.entity.player.Player collideWithEntity() touch()
+net.minecraft.client.OptionInstance setValue() set()
+net.minecraft.client.multiplayer.ClientPacketListener sendChatMessage() sendChatMessage()
+net.minecraft.client.multiplayer.chat.ChatListener onChatMessage() onChatMessage()
+net.minecraft.client.multiplayer.MultiPlayerGameMode updateBlockBreakingProgress() continueBlockBreaking()
+net.minecraft.client.multiplayer.MultiPlayerGameMode cancelBlockBreaking() stopDestroyBlock()
+net.minecraft.client.multiplayer.MultiPlayerGameMode interactBlock() performInteraction()
+net.minecraft.client.multiplayer.ClientChunkCache loadChunkFromPacket() replaceWithPacketData()
+net.minecraft.client.multiplayer.ClientChunkCache unload() drop()
+net.minecraft.world.level.block.Block onBreak() onDestroyedByPlayer()
+net.minecraft.world.level.Level onBlockChanged() onBlockStateChanged()
+net.minecraft.client.player.LocalPlayer getPitch() getXRot()
+net.minecraft.client.player.LocalPlayer getYaw() getYRot()
+
+# ---- 字段改名 ----
+net.minecraft.world.entity.player.Player inPowderSnow isInPowderSnow
+# [推断] portalManager 字段可见性可能变化（G 表5）；若改可见性则本条无效，走 EntityHelper 的 //#if 分支
+net.minecraft.world.entity.Entity portalManager portalManager
+# ClipContext.Fluid 枚举常量名两侧一致（NONE/SOURCE_ONLY/ANY），仅枚举类本身改名，见上方类条目。

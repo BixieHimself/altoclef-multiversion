@@ -12,6 +12,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectMilkTask extends ResourceTask {
 
@@ -86,7 +87,7 @@ public class CollectMilkTask extends ResourceTask {
 
         @Override
         protected Optional<Entity> getEntityTarget(AltoClef mod) {
-            return mod.getEntityTracker().getClosestEntity(mod.getPlayer().getPos(), CowEntity.class);
+            return mod.getEntityTracker().getClosestEntity(EntityVer.getPos(mod.getPlayer()), CowEntity.class);
         }
 
         @Override

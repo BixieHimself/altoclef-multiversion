@@ -57,6 +57,7 @@ import java.util.stream.Stream;
 
 import static adris.altoclef.tasks.resources.CollectMeatTask.COOKABLE_FOODS;
 import static net.minecraft.client.MinecraftClient.getInstance;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 
 public class BeatMinecraftTask extends Task {
@@ -219,7 +220,7 @@ public class BeatMinecraftTask extends Task {
             Optional<BlockPos> optionalPos = mod.getBlockScanner().getNearestBlock(Blocks.WATER);
             if (optionalPos.isEmpty()) return pair;
 
-            double distance = Math.sqrt(BlockPosVer.getSquaredDistance(optionalPos.get(),mod.getPlayer().getPos()));
+            double distance = Math.sqrt(BlockPosVer.getSquaredDistance(optionalPos.get(),EntityVer.getPos(mod.getPlayer())));
             if (distance > 55) return pair;
 
             pair.setRight(10 / distance * 77.3);
@@ -446,7 +447,7 @@ public class BeatMinecraftTask extends Task {
                     if (skipNight[0]) return Double.NEGATIVE_INFINITY;
 
                     Optional<BlockPos> pos = mod.getBlockScanner().getNearestBlock(ItemHelper.itemsToBlocks(ItemHelper.BED));
-                    if (pos.isPresent() && pos.get().isWithinDistance(mod.getPlayer().getPos(), 30)) return 1_000_000;
+                    if (pos.isPresent() && pos.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), 30)) return 1_000_000;
 
                     return Double.NEGATIVE_INFINITY;
                 }
@@ -582,7 +583,7 @@ public class BeatMinecraftTask extends Task {
                 return pair;
             }
 
-            double dst = Math.sqrt(BlockPosVer.getSquaredDistance(chest.get(),mod.getPlayer().getPos()));
+            double dst = Math.sqrt(BlockPosVer.getSquaredDistance(chest.get(),EntityVer.getPos(mod.getPlayer())));
             pair.setRight(30d / dst * 175);
             pair.setLeft(new GetToBlockTask(chest.get().up()));
 
@@ -1171,7 +1172,7 @@ public class BeatMinecraftTask extends Task {
                 if (mod.getBlockScanner().isUnreachable(nearestTracking.get()) || !(entity instanceof HostileEntity))
                     continue;
 
-                if (mod.getPlayer().squaredDistanceTo(entity.getPos()) < 150 && nearestTracking.get().isWithinDistance(entity.getPos(), 30)) {
+                if (mod.getPlayer().squaredDistanceTo(EntityVer.getPos(entity)) < 150 && nearestTracking.get().isWithinDistance(EntityVer.getPos(entity), 30)) {
 
                     Debug.logMessage("Blacklisting dangerous " + block.toString());
                     mod.getBlockScanner().requestBlockUnreachable(nearestTracking.get(), 0);
@@ -1250,7 +1251,7 @@ public class BeatMinecraftTask extends Task {
                 BlockState craftingTablePosUp = mod.getWorld().getBlockState(craftingTable.up(2));
                 if (mod.getEntityTracker().entityFound(WitchEntity.class)) {
                     Optional<Entity> witch = mod.getEntityTracker().getClosestEntity(WitchEntity.class);
-                    if (witch.isPresent() && (craftingTable.isWithinDistance(witch.get().getPos(), 15))) {
+                    if (witch.isPresent() && (craftingTable.isWithinDistance(EntityVer.getPos(witch.get()), 15))) {
                         Debug.logMessage("Blacklisting witch crafting table.");
                         mod.getBlockScanner().requestBlockUnreachable(craftingTable, 0);
 
@@ -1285,7 +1286,7 @@ public class BeatMinecraftTask extends Task {
         for (BlockPos log : logs) {
             Iterable<Entity> entities = mod.getWorld().getEntities();
             for (Entity entity : entities) {
-                if (entity instanceof PillagerEntity && !mod.getBlockScanner().isUnreachable(log) && log.isWithinDistance(entity.getPos(), 40)) {
+                if (entity instanceof PillagerEntity && !mod.getBlockScanner().isUnreachable(log) && log.isWithinDistance(EntityVer.getPos(entity), 40)) {
                     Debug.logMessage("Blacklisting pillage log.");
                     mod.getBlockScanner().requestBlockUnreachable(log, 0);
                 }
@@ -2284,7 +2285,7 @@ public class BeatMinecraftTask extends Task {
                                 return new TimeoutWanderTask();
                             }
 
-                            if (WorldHelper.inRangeXZ(mod.getPlayer().getPos(),
+                            if (WorldHelper.inRangeXZ(EntityVer.getPos(mod.getPlayer()),
                                     WorldHelper.toVec3d(mod.getBlockScanner().getNearestBlock(Blocks.NETHER_BRICKS).get()), 2)) {
 
                                 setDebugState("trying to get to fortress");
@@ -2294,10 +2295,10 @@ public class BeatMinecraftTask extends Task {
                             setDebugState("Getting close to fortress");
 
                             if ((cachedFortressTask != null && !fortressTimer.elapsed() &&
-                                    mod.getPlayer().getPos().distanceTo(WorldHelper.toVec3d(cachedFortressTask.blockPos)) - 1 > prevPos.getManhattanDistance(cachedFortressTask.blockPos) / 2d
+                                    EntityVer.getPos(mod.getPlayer()).distanceTo(WorldHelper.toVec3d(cachedFortressTask.blockPos)) - 1 > prevPos.getManhattanDistance(cachedFortressTask.blockPos) / 2d
                             ) || !mod.getClientBaritone().getPathingBehavior().isSafeToCancel()) {
                                 if (cachedFortressTask != null) {
-                                    mod.log(mod.getPlayer().getPos().distanceTo(WorldHelper.toVec3d(cachedFortressTask.blockPos)) + " : " + prevPos.getManhattanDistance(cachedFortressTask.blockPos) / 2);
+                                    mod.log(EntityVer.getPos(mod.getPlayer()).distanceTo(WorldHelper.toVec3d(cachedFortressTask.blockPos)) + " : " + prevPos.getManhattanDistance(cachedFortressTask.blockPos) / 2);
                                     return cachedFortressTask;
                                 }
                             }
@@ -2315,7 +2316,7 @@ public class BeatMinecraftTask extends Task {
                             prevPos = mod.getPlayer().getBlockPos();
 
                             BlockPos p = mod.getBlockScanner().getNearestBlock(Blocks.NETHER_BRICKS).get();
-                            int distance = (int) (mod.getPlayer().getPos().distanceTo(WorldHelper.toVec3d(p)) / 2);
+                            int distance = (int) (EntityVer.getPos(mod.getPlayer()).distanceTo(WorldHelper.toVec3d(p)) / 2);
                             if (cachedFortressTask != null) {
                                 // prevents from getting stuck in place
                                 distance = Math.min(cachedFortressTask.range - 1, distance);

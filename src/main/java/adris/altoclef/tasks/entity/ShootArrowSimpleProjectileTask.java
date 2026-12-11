@@ -16,6 +16,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.Arrays;
 import java.util.List;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class ShootArrowSimpleProjectileTask extends Task {
 
@@ -107,7 +108,7 @@ public class ShootArrowSimpleProjectileTask extends Task {
             for (ArrowEntity arrow : arrows) {
                 if (arrow.getOwner() == mod.getPlayer()) {
                     Vec3d velocity = arrow.getVelocity();
-                    Vec3d delta = target.getPos().subtract(arrow.getPos());
+                    Vec3d delta = EntityVer.getPos(target).subtract(EntityVer.getPos(arrow));
                     boolean isMovingTowardsTarget = velocity.dotProduct(delta) > 0;
                     if (isMovingTowardsTarget) {
                         return null;

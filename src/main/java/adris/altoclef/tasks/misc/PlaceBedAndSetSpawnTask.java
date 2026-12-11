@@ -36,6 +36,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
 import org.apache.commons.lang3.ArrayUtils;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class PlaceBedAndSetSpawnTask extends Task {
 
@@ -244,13 +245,13 @@ public class PlaceBedAndSetSpawnTask extends Task {
             }
         }
         if (mod.getBlockScanner().anyFound(blockPos -> (WorldHelper.canReach(blockPos) &&
-                blockPos.isWithinDistance(mod.getPlayer().getPos(), 40) &&
+                blockPos.isWithinDistance(EntityVer.getPos(mod.getPlayer()), 40) &&
                 mod.getItemStorage().hasItem(ItemHelper.BED)) || (WorldHelper.canReach(blockPos) &&
                 !mod.getItemStorage().hasItem(ItemHelper.BED)), ItemHelper.itemsToBlocks(ItemHelper.BED))) {
             // Sleep in the nearest bed
             setDebugState("Going to bed to sleep...");
             return new DoToClosestBlockTask(toSleepIn -> {
-                boolean closeEnough = toSleepIn.isWithinDistance(mod.getPlayer().getPos(), 3);
+                boolean closeEnough = toSleepIn.isWithinDistance(EntityVer.getPos(mod.getPlayer()), 3);
                 if (closeEnough) {
                     // why 0.2? I'm tired.
                     Vec3d centerBed = new Vec3d(toSleepIn.getX() + 0.5, toSleepIn.getY() + 0.2, toSleepIn.getZ() + 0.5);
@@ -527,7 +528,7 @@ public class PlaceBedAndSetSpawnTask extends Task {
                 outer:
                 for (int y = origin.getY() - SCAN_RANGE; y < origin.getY() + SCAN_RANGE; ++y) {
                     BlockPos attemptPos = new BlockPos(x, y, z);
-                    double distance = BlockPosVer.getSquaredDistance(attemptPos,mod.getPlayer().getPos());
+                    double distance = BlockPosVer.getSquaredDistance(attemptPos,EntityVer.getPos(mod.getPlayer()));
 
                     Debug.logInternal("Checking position: " + attemptPos);
 

@@ -11,6 +11,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectCoarseDirtTask extends ResourceTask {
 
@@ -39,7 +40,7 @@ public class CollectCoarseDirtTask extends ResourceTask {
         // If not enough dirt and gravel for the recipe, and coarse dirt within a certain distance, collect coarse dirt
         if (!(mod.getItemStorage().getItemCount(Items.DIRT) >= c &&
                 mod.getItemStorage().getItemCount(Items.GRAVEL) >= c) &&
-                closest.isPresent() && closest.get().isWithinDistance(mod.getPlayer().getPos(), CLOSE_ENOUGH_COARSE_DIRT)) {
+                closest.isPresent() && closest.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), CLOSE_ENOUGH_COARSE_DIRT)) {
             return new MineAndCollectTask(new ItemTarget(Items.COARSE_DIRT), new Block[]{Blocks.COARSE_DIRT}, MiningRequirement.HAND).forceDimension(Dimension.OVERWORLD);
         } else {
             int target = _count;

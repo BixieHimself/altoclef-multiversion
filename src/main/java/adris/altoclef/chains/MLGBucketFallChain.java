@@ -17,6 +17,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.RaycastContext;
 
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 @SuppressWarnings("UnnecessaryLocalVariable")
 public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverridesGrounded {
@@ -59,7 +60,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
                         isPlacedWater = false;
                     }
                     //Debug.logInternal("PLACED: " + placed);
-                    if (placed != null && placed.isWithinDistance(mod.getPlayer().getPos(), 5.5) && isPlacedWater) {
+                    if (placed != null && placed.isWithinDistance(EntityVer.getPos(mod.getPlayer()), 5.5) && isPlacedWater) {
                         BlockPos toInteract = placed;
                         // Allow looking at fluids
                         mod.getBehaviour().push();

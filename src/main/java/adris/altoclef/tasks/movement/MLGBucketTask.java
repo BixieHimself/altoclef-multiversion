@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class MLGBucketTask extends Task {
 
@@ -75,7 +76,7 @@ public class MLGBucketTask extends Task {
     private static boolean canTravelToInAir(BlockPos pos) {
         Entity player = MinecraftClient.getInstance().player;
         assert player != null;
-        double verticalDist = player.getPos().getY() - pos.getY() - 1;
+        double verticalDist = EntityVer.getPos(player).getY() - pos.getY() - 1;
         double verticalVelocity = -1 * player.getVelocity().y;
         double grav = EntityHelper.ENTITY_GRAVITY;
         double movementSpeedPerTick = _config.averageHorizontalMovementSpeedPerTick; // Calculated, but also somewhat conservative
@@ -83,7 +84,7 @@ public class MLGBucketTask extends Task {
         double ticksToTravelSq = (-verticalVelocity + Math.sqrt(verticalVelocity * verticalVelocity + 2 * grav * verticalDist)) / grav;
         double maxMoveDistanceSq = movementSpeedPerTick * movementSpeedPerTick * ticksToTravelSq * ticksToTravelSq;
         // We need to get within 1 block, so subtract a "radius" or something idk
-        double horizontalDistance = WorldHelper.distanceXZ(player.getPos(), WorldHelper.toVec3d(pos)) - 0.8;
+        double horizontalDistance = WorldHelper.distanceXZ(EntityVer.getPos(player), WorldHelper.toVec3d(pos)) - 0.8;
         if (horizontalDistance < 0)
             horizontalDistance = 0;
         return maxMoveDistanceSq > horizontalDistance * horizontalDistance;
@@ -249,7 +250,7 @@ public class MLGBucketTask extends Task {
         Rotation look = LookHelper.getLookRotation();
         look = new Rotation(look.getYaw(), 0);
         Vec3d forwardFacing = LookHelper.toVec3d(look).multiply(1, 0, 1).normalize();
-        Vec3d delta = WorldHelper.toVec3d(movingTorwards).subtract(mod.getPlayer().getPos()).multiply(1, 0, 1);
+        Vec3d delta = WorldHelper.toVec3d(movingTorwards).subtract(EntityVer.getPos(mod.getPlayer())).multiply(1, 0, 1);
         Vec3d velocity = mod.getPlayer().getVelocity().multiply(1, 0, 1);
         Vec3d pd = delta.subtract(velocity.multiply(3f));
         double forwardStrength = pd.dotProduct(forwardFacing);
@@ -342,7 +343,7 @@ public class MLGBucketTask extends Task {
         }
         // Cancel our left/right velocity with respect to block
         Vec3d velocity = mod.getPlayer().getVelocity();
-        Vec3d deltaTarget = WorldHelper.toVec3d(movingTorwards).subtract(mod.getPlayer().getPos());
+        Vec3d deltaTarget = WorldHelper.toVec3d(movingTorwards).subtract(EntityVer.getPos(mod.getPlayer()));
         // "right" velocity relative to delta
         Rotation look = LookHelper.getLookRotation();
         Vec3d forwardFacing = LookHelper.toVec3d(look).multiply(1, 0, 1).normalize();
@@ -389,7 +390,7 @@ public class MLGBucketTask extends Task {
 
         // Perform NEARBY sweep
         //int nearbySweepSize =
-        Vec3d center = mod.getPlayer().getPos();
+        Vec3d center = EntityVer.getPos(mod.getPlayer());
         for (int dx = -2; dx <= 2; ++dx) {
             for (int dz = -2; dz <= 2; ++dz) {
                 RaycastContext ctx = castDown(center.add(dx, 0, dz));
@@ -409,7 +410,7 @@ public class MLGBucketTask extends Task {
     private RaycastContext castCone(double yaw, double pitch) {
         Entity player = MinecraftClient.getInstance().player;
         assert player != null;
-        Vec3d origin = player.getPos();
+        Vec3d origin = EntityVer.getPos(player);
         double dy = _config.epicClutchConeCastHeight;
         double dH = dy * Math.sin(Math.toRadians(pitch)); // horizontal distance
         double yawRad = Math.toRadians(yaw);
@@ -509,7 +510,7 @@ public class MLGBucketTask extends Task {
             if (bestBlockIsSafe && !water)
                 return;
             double height = check.getY();
-            double distSqXZ = WorldHelper.distanceXZSquared(WorldHelper.toVec3d(check), mod.getPlayer().getPos());
+            double distSqXZ = WorldHelper.distanceXZSquared(WorldHelper.toVec3d(check), EntityVer.getPos(mod.getPlayer()));
             boolean highestSoFar = height > highestY;
             boolean closestSoFar = distSqXZ < closestXZ;
             // We found a new contender

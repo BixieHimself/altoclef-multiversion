@@ -27,6 +27,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.*;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Keeps track of entities so we can search/grab them.
@@ -88,7 +89,7 @@ public class EntityTracker extends Tracker {
     }
 
     public Optional<ItemEntity> getClosestItemDrop(Item... items) {
-        return getClosestItemDrop(mod.getPlayer().getPos(), items);
+        return getClosestItemDrop(EntityVer.getPos(mod.getPlayer()), items);
     }
 
     public Optional<ItemEntity> getClosestItemDrop(Vec3d position, Item... items) {
@@ -100,7 +101,7 @@ public class EntityTracker extends Tracker {
     }
 
     public Optional<ItemEntity> getClosestItemDrop(Predicate<ItemEntity> acceptPredicate, Item... items) {
-        return getClosestItemDrop(mod.getPlayer().getPos(), acceptPredicate, items);
+        return getClosestItemDrop(EntityVer.getPos(mod.getPlayer()), acceptPredicate, items);
     }
 
     public Optional<ItemEntity> getClosestItemDrop(Vec3d position, Predicate<ItemEntity> acceptPredicate, Item... items) {
@@ -132,7 +133,7 @@ public class EntityTracker extends Tracker {
                     if (!entity.getStack().getItem().equals(item)) continue;
                     if (!acceptPredicate.test(entity)) continue;
 
-                    float cost = (float) BaritoneHelper.calculateGenericHeuristic(position, entity.getPos());
+                    float cost = (float) BaritoneHelper.calculateGenericHeuristic(position, EntityVer.getPos(entity));
                     if (cost < minCost) {
                         minCost = cost;
                         closestEntity = entity;
@@ -144,7 +145,7 @@ public class EntityTracker extends Tracker {
     }
 
     public Optional<Entity> getClosestEntity(Class... entityTypes) {
-        return getClosestEntity(mod.getPlayer().getPos(), entityTypes);
+        return getClosestEntity(EntityVer.getPos(mod.getPlayer()), entityTypes);
     }
 
     public Optional<Entity> getClosestEntity(Vec3d position, Class... entityTypes) {
@@ -152,7 +153,7 @@ public class EntityTracker extends Tracker {
     }
 
     public Optional<Entity> getClosestEntity(Predicate<Entity> acceptPredicate, Class... entityTypes) {
-        return getClosestEntity(mod.getPlayer().getPos(), acceptPredicate, entityTypes);
+        return getClosestEntity(EntityVer.getPos(mod.getPlayer()), acceptPredicate, entityTypes);
     }
 
     public Optional<Entity> getClosestEntity(Vec3d position, Predicate<Entity> acceptPredicate, Class... entityTypes) {
@@ -392,7 +393,7 @@ public class EntityTracker extends Tracker {
                             continue;
 
                         if (!inGround) {
-                            proj.position = projEntity.getPos();
+                            proj.position = EntityVer.getPos(projEntity);
                             proj.velocity = projEntity.getVelocity();
                             proj.gravity = ProjectileHelper.hasGravity(projEntity) ? ProjectileHelper.ARROW_GRAVITY_ACCEL : 0;
                             proj.projectileType = projEntity.getClass();
@@ -402,7 +403,7 @@ public class EntityTracker extends Tracker {
                 } else if (entity instanceof PlayerEntity player) {
                     String name = player.getName().getString();
                     playerMap.put(name, player);
-                    playerLastCoordinates.put(name, player.getPos());
+                    playerLastCoordinates.put(name, EntityVer.getPos(player));
                 }
             }
         }

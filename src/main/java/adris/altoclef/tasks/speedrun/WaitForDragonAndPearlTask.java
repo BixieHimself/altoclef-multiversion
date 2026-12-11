@@ -27,6 +27,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.Optional;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 // TODO:
 // The 10 Portal pillars form a 43 block radius, but the angle offset/cycle is random.
@@ -128,7 +129,7 @@ public class WaitForDragonAndPearlTask extends Task {
         }
         if (mod.getPlayer().getBlockPos().getY() < minHeight) {
             if (mod.getEntityTracker().entityFound(entity ->
-                    mod.getPlayer().getPos().isInRange(entity.getPos(), 4), AreaEffectCloudEntity.class)) {
+                    EntityVer.getPos(mod.getPlayer()).isInRange(EntityVer.getPos(entity), 4), AreaEffectCloudEntity.class)) {
                 if (mod.getEntityTracker().getClosestEntity(EnderDragonEntity.class).isPresent() &&
                         !mod.getClientBaritone().getPathingBehavior().isPathing()) {
                     LookHelper.lookAt(mod, mod.getEntityTracker().getClosestEntity(EnderDragonEntity.class).get().getEyePos());
@@ -163,7 +164,7 @@ public class WaitForDragonAndPearlTask extends Task {
             setDebugState("We're high enough.");
             // If a fireball is too close, run UP
             Optional<Entity> dragonFireball = mod.getEntityTracker().getClosestEntity(DragonFireballEntity.class);
-            if (dragonFireball.isPresent() && dragonFireball.get().isInRange(mod.getPlayer(), DRAGON_FIREBALL_TOO_CLOSE_RANGE) && LookHelper.cleanLineOfSight(mod.getPlayer(), dragonFireball.get().getPos(), DRAGON_FIREBALL_TOO_CLOSE_RANGE)) {
+            if (dragonFireball.isPresent() && dragonFireball.get().isInRange(mod.getPlayer(), DRAGON_FIREBALL_TOO_CLOSE_RANGE) && LookHelper.cleanLineOfSight(mod.getPlayer(), EntityVer.getPos(dragonFireball.get()), DRAGON_FIREBALL_TOO_CLOSE_RANGE)) {
                 pillarUpFurther = new GetToYTask(mod.getPlayer().getBlockY() + 5);
                 Debug.logMessage("HOLDUP");
                 return pillarUpFurther;
@@ -193,9 +194,9 @@ public class WaitForDragonAndPearlTask extends Task {
             }
             return null;
         }
-        if (!WorldHelper.inRangeXZ(mod.getPlayer(), targetToPearl, XZ_RADIUS_TOO_FAR) && mod.getPlayer().getPos().getY() < minHeight && !_hasPillar) {
+        if (!WorldHelper.inRangeXZ(mod.getPlayer(), targetToPearl, XZ_RADIUS_TOO_FAR) && EntityVer.getPos(mod.getPlayer()).getY() < minHeight && !_hasPillar) {
             if (mod.getEntityTracker().entityFound(entity ->
-                    mod.getPlayer().getPos().isInRange(entity.getPos(), 4), AreaEffectCloudEntity.class)) {
+                    EntityVer.getPos(mod.getPlayer()).isInRange(EntityVer.getPos(entity), 4), AreaEffectCloudEntity.class)) {
                 if (mod.getEntityTracker().getClosestEntity(EnderDragonEntity.class).isPresent() &&
                         !mod.getClientBaritone().getPathingBehavior().isPathing()) {
                     LookHelper.lookAt(mod, mod.getEntityTracker().getClosestEntity(EnderDragonEntity.class).get().getEyePos());
@@ -243,7 +244,7 @@ public class WaitForDragonAndPearlTask extends Task {
             return false;
 
         boolean fireballTooClose = fireball.get().isInRange(mod.getPlayer(), DRAGON_FIREBALL_TOO_CLOSE_RANGE);
-        boolean fireballInSight = LookHelper.cleanLineOfSight(mod.getPlayer(), fireball.get().getPos(), DRAGON_FIREBALL_TOO_CLOSE_RANGE);
+        boolean fireballInSight = LookHelper.cleanLineOfSight(mod.getPlayer(), EntityVer.getPos(fireball.get()), DRAGON_FIREBALL_TOO_CLOSE_RANGE);
 
         return fireballTooClose && fireballInSight;
     }

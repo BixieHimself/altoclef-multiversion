@@ -7,6 +7,7 @@ import adris.altoclef.util.helpers.StorageHelper;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.HashMap;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Sometimes we will try to access something and fail TOO many times.
@@ -27,7 +28,7 @@ public abstract class AbstractObjectBlacklist<T> {
             entries.put(item, entry);
         }
         BlacklistEntry entry = entries.get(item);
-        double newDistance = getPos(item).squaredDistanceTo(mod.getPlayer().getPos());
+        double newDistance = getPos(item).squaredDistanceTo(EntityVer.getPos(mod.getPlayer()));
         MiningRequirement newTool = StorageHelper.getCurrentMiningRequirement();
         // For distance, add a slight threshold so it doesn't reset EVERY time we move a tiny bit closer.
         if (newTool.ordinal() > entry.bestTool.ordinal() || (newDistance < entry.bestDistanceSq - 1)) {

@@ -27,6 +27,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3i;
 
 import java.util.*;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Build a nether portal by casting each piece with water + lava.
@@ -162,7 +163,7 @@ public class ConstructNetherPortalBucketTask extends Task {
         }
 
         //If too far, reset.
-        if (portalOrigin != null && !portalOrigin.isWithinDistance(mod.getPlayer().getPos(), 2000)) {
+        if (portalOrigin != null && !portalOrigin.isWithinDistance(EntityVer.getPos(mod.getPlayer()), 2000)) {
             portalOrigin = null;
             currentDestroyTarget = null;
         }

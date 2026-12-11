@@ -17,6 +17,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class OneCycleTask extends Task {
 
@@ -64,7 +65,7 @@ public class OneCycleTask extends Task {
             Direction offsetDir = dir.getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.WEST;
             BlockPos targetBlock = endPortalTop.down(3).offset(offsetDir, 3).offset(dir);
 
-            double d = distanceIgnoreY(WorldHelper.toVec3d(targetBlock), mod.getPlayer().getPos());
+            double d = distanceIgnoreY(WorldHelper.toVec3d(targetBlock), EntityVer.getPos(mod.getPlayer()));
             if (d > 0.7) {
                 mod.log(d + "");
                 return new GetToBlockTask(targetBlock);

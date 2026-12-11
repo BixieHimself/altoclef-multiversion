@@ -17,6 +17,7 @@
   "license": "MIT",
   "icon": "assets/altoclef/icon.png",
   "environment": "*",
+  "depends": ${fabricDepends},
   "entrypoints": {
     "main": [
       "adris.altoclef.AltoClef"

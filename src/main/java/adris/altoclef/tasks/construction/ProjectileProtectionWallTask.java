@@ -35,6 +35,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class ProjectileProtectionWallTask extends Task implements ITaskRequiresGrounded {
 
@@ -74,8 +75,8 @@ public class ProjectileProtectionWallTask extends Task implements ITaskRequiresG
         	return false;
         }, SkeletonEntity.class);
         if(sentity.isPresent()) {
-    		Vec3d playerPos = mod.getPlayer().getPos();
-            Vec3d targetPos = sentity.get().getPos();
+    		Vec3d playerPos = EntityVer.getPos(mod.getPlayer());
+            Vec3d targetPos = EntityVer.getPos(sentity.get());
     		// Calculate the direction vector towards the target entity
             Vec3d direction = playerPos.subtract(targetPos).normalize();
 

@@ -21,6 +21,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3i;
 
 import java.util.Arrays;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Places obsidian at a position using buckets and a cast.
@@ -284,7 +285,7 @@ public class PlaceObsidianBucketTask extends Task {
         // Check if the other task is an instance of PlaceObsidianBucketTask
         if (other instanceof PlaceObsidianBucketTask task) {
             // Check if the positions are equal
-            boolean isEqual = task.getPos().equals(getPos());
+            boolean isEqual = EntityVer.getPos(task).equals(getPos());
             // Log the result of the comparison
             Debug.logInternal("isEqual: " + isEqual);
             // Return the result

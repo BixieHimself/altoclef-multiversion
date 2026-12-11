@@ -10,6 +10,7 @@ import net.minecraft.block.Blocks;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Some generic tasks require us to go to the nether/overworld/end.
@@ -137,7 +138,7 @@ public class DefaultGoToDimensionTask extends Task {
     private boolean netherPortalIsClose(AltoClef mod) {
         if (mod.getBlockScanner().anyFound(Blocks.NETHER_PORTAL)) {
             Optional<BlockPos> closest = mod.getBlockScanner().getNearestBlock( Blocks.NETHER_PORTAL);
-            return closest.isPresent() && closest.get().isWithinDistance(mod.getPlayer().getPos(), 2000);
+            return closest.isPresent() && closest.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), 2000);
         }
         return false;
     }

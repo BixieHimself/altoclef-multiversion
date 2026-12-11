@@ -13,6 +13,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectFlintTask extends ResourceTask {
     private static final float CLOSE_ENOUGH_FLINT = 10;
@@ -37,8 +38,8 @@ public class CollectFlintTask extends ResourceTask {
     protected Task onResourceTick(AltoClef mod) {
 
         // We might just want to mine the closest gravel.
-        Optional<BlockPos> closest = mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), validGravel -> WorldHelper.fallingBlockSafeToBreak(validGravel) && WorldHelper.canBreak(validGravel), Blocks.GRAVEL);
-        if (closest.isPresent() && closest.get().isWithinDistance(mod.getPlayer().getPos(), CLOSE_ENOUGH_FLINT)) {
+        Optional<BlockPos> closest = mod.getBlockScanner().getNearestBlock(EntityVer.getPos(mod.getPlayer()), validGravel -> WorldHelper.fallingBlockSafeToBreak(validGravel) && WorldHelper.canBreak(validGravel), Blocks.GRAVEL);
+        if (closest.isPresent() && closest.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), CLOSE_ENOUGH_FLINT)) {
             return new DoToClosestBlockTask(DestroyBlockTask::new, Blocks.GRAVEL);
         }
 

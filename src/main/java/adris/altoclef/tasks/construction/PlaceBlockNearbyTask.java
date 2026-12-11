@@ -29,6 +29,7 @@ import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.Arrays;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Place a type of block nearby, anywhere.
@@ -267,7 +268,7 @@ public class PlaceBlockNearbyTask extends Task {
                 continue;
             }
             boolean hasBelow = WorldHelper.isSolidBlock(blockPos.down());
-            double distSq = BlockPosVer.getSquaredDistance(blockPos,mod.getPlayer().getPos());
+            double distSq = BlockPosVer.getSquaredDistance(blockPos,EntityVer.getPos(mod.getPlayer()));
 
             double score = distSq + (solid ? 4 : 0) + (hasBelow ? 0 : 10) + (inside ? 3 : 0);
 

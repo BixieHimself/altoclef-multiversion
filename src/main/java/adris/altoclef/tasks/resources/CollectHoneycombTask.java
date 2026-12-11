@@ -16,6 +16,7 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectHoneycombTask extends ResourceTask {
     private final boolean campfire;
@@ -68,7 +69,7 @@ public class CollectHoneycombTask extends ResourceTask {
             return new CataloguedResourceTask(new ItemTarget(Items.SHEARS, 1));
         }
         if (mod.getWorld().getBlockState(nest).get(Properties.HONEY_LEVEL) != 5) {
-            if (!nest.isWithinDistance(mod.getPlayer().getPos(), 20)) {
+            if (!nest.isWithinDistance(EntityVer.getPos(mod.getPlayer()), 20)) {
                 setDebugState("Getting close to nest");
                 return new GetCloseToBlockTask(nest);
             }

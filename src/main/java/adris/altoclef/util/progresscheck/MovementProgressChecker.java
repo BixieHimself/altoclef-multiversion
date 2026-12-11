@@ -4,6 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class MovementProgressChecker {
 
@@ -51,7 +52,7 @@ public class MovementProgressChecker {
             return !mineChecker.failed();
         } else {
             mineChecker.reset();
-            distanceChecker.setProgress(mod.getPlayer().getPos());
+            distanceChecker.setProgress(EntityVer.getPos(mod.getPlayer()));
             return !distanceChecker.failed();
         }
     }

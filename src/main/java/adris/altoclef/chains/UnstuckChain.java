@@ -23,6 +23,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.LinkedList;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class UnstuckChain extends SingleTaskChain {
 
@@ -156,7 +157,7 @@ public class UnstuckChain extends SingleTaskChain {
         }
 
         PlayerEntity player = mod.getPlayer();
-        posHistory.addFirst(player.getPos());
+        posHistory.addFirst(EntityVer.getPos(player));
         if (posHistory.size() > 500) {
             posHistory.removeLast();
         }

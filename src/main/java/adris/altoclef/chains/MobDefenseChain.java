@@ -42,6 +42,7 @@ import net.minecraft.world.Difficulty;
 
 
 import java.util.*;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 
 // TODO: Optimise shielding against spiders and skeletons
@@ -466,7 +467,7 @@ public class MobDefenseChain extends SingleTaskChain {
 
                 // We want to pick the closest creeper, but FIRST pick creepers about to blow
                 // At max fuse, the cost goes to basically zero.
-                double safety = getCreeperSafety(mod.getPlayer().getPos(), creeper);
+                double safety = getCreeperSafety(EntityVer.getPos(mod.getPlayer()), creeper);
                 if (safety < worstSafety) {
                     target = creeper;
                 }
@@ -484,7 +485,7 @@ public class MobDefenseChain extends SingleTaskChain {
         List<CachedProjectile> projectiles = mod.getEntityTracker().getProjectiles();
         try {
             for (CachedProjectile projectile : projectiles) {
-                if (projectile.position.squaredDistanceTo(mod.getPlayer().getPos()) < 150) {
+                if (projectile.position.squaredDistanceTo(EntityVer.getPos(mod.getPlayer())) < 150) {
                     boolean isGhastBall = projectile.projectileType == FireballEntity.class;
                     if (isGhastBall) {
                         Optional<Entity> ghastBall = mod.getEntityTracker().getClosestEntity(FireballEntity.class);
@@ -512,7 +513,7 @@ public class MobDefenseChain extends SingleTaskChain {
 
                     Vec3d expectedHit = ProjectileHelper.calculateArrowClosestApproach(projectile, mod.getPlayer());
 
-                    Vec3d delta = mod.getPlayer().getPos().subtract(expectedHit);
+                    Vec3d delta = EntityVer.getPos(mod.getPlayer()).subtract(expectedHit);
 
                     double horizontalDistanceSq = delta.x * delta.x + delta.z * delta.z;
                     double verticalDistance = Math.abs(delta.y);

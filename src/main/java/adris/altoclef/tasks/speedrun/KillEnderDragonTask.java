@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Here we go
@@ -294,7 +295,7 @@ public class KillEnderDragonTask extends Task {
                                 // Equip weapon
                                 AbstractKillEntityTask.equipWeapon(mod);
                                 // Look torwards da dragon
-                                Vec3d targetLookPos = head.getPos().add(0, 3, 0);
+                                Vec3d targetLookPos = EntityVer.getPos(head).add(0, 3, 0);
                                 Rotation targetRotation = RotationUtils.calcRotationFromVec3d(mod.getClientBaritone().getPlayerContext().playerHead(), targetLookPos, mod.getClientBaritone().getPlayerContext().playerRotations());
                                 mod.getClientBaritone().getLookBehavior().updateTarget(targetRotation, true);
                                 // Also look towards da dragon
@@ -315,7 +316,7 @@ public class KillEnderDragonTask extends Task {
                                             // We have sort of a rounded circle here.
                                             if (Math.abs(dx) == 2 && Math.abs(dz) == 2) continue;
                                             BlockPos toCheck = exitPortalTop.add(dx,bottomYDelta,dz);
-                                            double distSq = BlockPosVer.getSquaredDistance(toCheck,head.getPos());
+                                            double distSq = BlockPosVer.getSquaredDistance(toCheck,EntityVer.getPos(head));
                                             if (distSq < closestDist) {
                                                 closest = toCheck;
                                                 closestDist = distSq;

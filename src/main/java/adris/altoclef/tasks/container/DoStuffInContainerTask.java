@@ -21,6 +21,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.Arrays;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 
 /**
@@ -82,7 +83,7 @@ public abstract class DoStuffInContainerTask extends Task {
 
         Optional<BlockPos> nearest;
 
-        Vec3d currentPos = mod.getPlayer().getPos();
+        Vec3d currentPos = EntityVer.getPos(mod.getPlayer());
         BlockPos override = overrideContainerPosition(mod);
 
         if (override != null && mod.getBlockScanner().isBlockAtPosition(override, containerBlocks)) {

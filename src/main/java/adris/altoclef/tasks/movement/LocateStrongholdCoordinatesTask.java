@@ -20,6 +20,7 @@ import net.minecraft.util.math.Vec3i;
 
 import java.util.List;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class LocateStrongholdCoordinatesTask extends Task {
 
@@ -97,15 +98,15 @@ public class LocateStrongholdCoordinatesTask extends Task {
                     _cachedEyeDirection = null;
                     _cachedEyeDirection2 = null;
                 } else if (_cachedEyeDirection == null) {
-                    _cachedEyeDirection = new LocateStrongholdCoordinatesTask.EyeDirection(_currentThrownEye.getPos());
+                    _cachedEyeDirection = new LocateStrongholdCoordinatesTask.EyeDirection(EntityVer.getPos(_currentThrownEye));
                 } else {
-                    _cachedEyeDirection2 = new LocateStrongholdCoordinatesTask.EyeDirection(_currentThrownEye.getPos());
+                    _cachedEyeDirection2 = new LocateStrongholdCoordinatesTask.EyeDirection(EntityVer.getPos(_currentThrownEye));
                 }
             }
             if (_cachedEyeDirection2 != null) {
-                _cachedEyeDirection2.updateEyePos(_currentThrownEye.getPos());
+                _cachedEyeDirection2.updateEyePos(EntityVer.getPos(_currentThrownEye));
             } else if (_cachedEyeDirection != null) {
-                _cachedEyeDirection.updateEyePos(_currentThrownEye.getPos());
+                _cachedEyeDirection.updateEyePos(EntityVer.getPos(_currentThrownEye));
             }
 
             if (mod.getEntityTracker().getClosestEntity(EyeOfEnderEntity.class).isPresent() &&
@@ -132,14 +133,14 @@ public class LocateStrongholdCoordinatesTask extends Task {
 
 
                 _strongholdEstimatePos = calculateIntersection(throwOrigin, throwDelta, throwOrigin2, throwDelta2); // stronghold estimate
-                Debug.logMessage("Stronghold is at " + (int) _strongholdEstimatePos.getX() + ", " + (int) _strongholdEstimatePos.getZ() + " (" + (int) mod.getPlayer().getPos().distanceTo(Vec3d.of(_strongholdEstimatePos)) + " blocks away)");
+                Debug.logMessage("Stronghold is at " + (int) _strongholdEstimatePos.getX() + ", " + (int) _strongholdEstimatePos.getZ() + " (" + (int) EntityVer.getPos(mod.getPlayer()).distanceTo(Vec3d.of(_strongholdEstimatePos)) + " blocks away)");
             }
         }
 
 
         // Re-throw the eyes after reaching the estimation to get a more accurate estimate of where the stronghold is.
         if (_strongholdEstimatePos != null) {
-            if (((mod.getPlayer().getPos().distanceTo(Vec3d.of(_strongholdEstimatePos)) < EYE_RETHROW_DISTANCE) && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD)) {
+            if (((EntityVer.getPos(mod.getPlayer()).distanceTo(Vec3d.of(_strongholdEstimatePos)) < EYE_RETHROW_DISTANCE) && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD)) {
                 _strongholdEstimatePos = null;
                 _cachedEyeDirection = null;
                 _cachedEyeDirection2 = null;

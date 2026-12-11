@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 
 import static adris.altoclef.tasks.resources.CollectFoodTask.*;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * partial copy of CollectFoodTask.java, might be a good idea to somehow use the methods there instead of copying them
@@ -123,7 +124,7 @@ public class CollectFoodPriorityCalculator extends ItemPriorityCalculator {
 
         for (CookableFoodTarget cookable : COOKABLE_FOODS) {
             if (!mod.getEntityTracker().entityFound(cookable.mobToKill)) continue;
-            Optional<Entity> nearest = mod.getEntityTracker().getClosestEntity(mod.getPlayer().getPos(), notBaby, cookable.mobToKill);
+            Optional<Entity> nearest = mod.getEntityTracker().getClosestEntity(EntityVer.getPos(mod.getPlayer()), notBaby, cookable.mobToKill);
             if (nearest.isEmpty()) continue; // ?? This crashed once?
             int hungerPerformance = cookable.getCookedUnits();
             double sqDistance = nearest.get().squaredDistanceTo(mod.getPlayer());
@@ -158,15 +159,15 @@ public class CollectFoodPriorityCalculator extends ItemPriorityCalculator {
             if (!WorldHelper.canBreak(blockPos)) return false;
             return accept.test(blockPos);
         };
-        Optional<BlockPos> nearestBlock = mod.getBlockScanner().getNearestBlock(mod.getPlayer().getPos(), acceptPlus, blockToCheck);
+        Optional<BlockPos> nearestBlock = mod.getBlockScanner().getNearestBlock(EntityVer.getPos(mod.getPlayer()), acceptPlus, blockToCheck);
 
-        if (nearestBlock.isPresent() && !nearestBlock.get().isWithinDistance(mod.getPlayer().getPos(), maxRange)) {
+        if (nearestBlock.isPresent() && !nearestBlock.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), maxRange)) {
             nearestBlock = Optional.empty();
         }
 
         Optional<ItemEntity> nearestDrop = Optional.empty();
         if (mod.getEntityTracker().itemDropped(itemToGrab)) {
-            nearestDrop = mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), itemToGrab);
+            nearestDrop = mod.getEntityTracker().getClosestItemDrop(EntityVer.getPos(mod.getPlayer()), itemToGrab);
         }
 
 
@@ -187,7 +188,7 @@ public class CollectFoodPriorityCalculator extends ItemPriorityCalculator {
     private double pickupTaskOrNull(AltoClef mod, Item itemToGrab, double maxRange) {
         Optional<ItemEntity> nearestDrop = Optional.empty();
         if (mod.getEntityTracker().itemDropped(itemToGrab)) {
-            nearestDrop = mod.getEntityTracker().getClosestItemDrop(mod.getPlayer().getPos(), itemToGrab);
+            nearestDrop = mod.getEntityTracker().getClosestItemDrop(EntityVer.getPos(mod.getPlayer()), itemToGrab);
         }
         if (nearestDrop.isPresent()) {
             if (nearestDrop.get().isInRange(mod.getPlayer(), maxRange)) {

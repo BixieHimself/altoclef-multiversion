@@ -14,7 +14,11 @@ public class PlayerCollidesWithEntityMixin {
 
     // Determines a collision between items/EXP orbs/other objects within "pickup" range.
     @Redirect(
-            method = "collideWithEntity",
+            //#if MC >= 26010
+            method = "touch",
+            //#else
+            //$$ method = "collideWithEntity",
+            //#endif
             at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;onPlayerCollision(Lnet/minecraft/entity/player/PlayerEntity;)V")
     )
     private void onCollideWithEntity(Entity self, PlayerEntity player) {

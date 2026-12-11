@@ -16,6 +16,7 @@ import net.minecraft.item.Items;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class CollectSticksTask extends ResourceTask {
 
@@ -53,7 +54,7 @@ public class CollectSticksTask extends ResourceTask {
 
         Optional<BlockPos> nearestBush = mod.getBlockScanner().getNearestBlock(Blocks.DEAD_BUSH);
         // If there's a dead bush within range, go get it
-        if (nearestBush.isPresent() && nearestBush.get().isWithinDistance(mod.getPlayer().getPos(), 20)) {
+        if (nearestBush.isPresent() && nearestBush.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), 20)) {
             ResourceTask task = new MineAndCollectTask(Items.DEAD_BUSH, 1, new Block[]{Blocks.DEAD_BUSH}, MiningRequirement.HAND);
             task.setAllowContainers(false);
 

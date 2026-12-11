@@ -29,6 +29,7 @@ import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.*;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Crafts an item in a crafting table, obtaining and placing the table down if none was found.
@@ -437,7 +438,7 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
         Optional<BlockPos> closestCraftingTable = mod.getBlockScanner().getNearestBlock(Blocks.CRAFTING_TABLE);
 
         // If a crafting table is within 40 blocks of the player, return positive infinity.
-        if (closestCraftingTable.isPresent() && closestCraftingTable.get().isWithinDistance(mod.getPlayer().getPos(), 40)) {
+        if (closestCraftingTable.isPresent() && closestCraftingTable.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), 40)) {
             return Double.POSITIVE_INFINITY;
         }
 

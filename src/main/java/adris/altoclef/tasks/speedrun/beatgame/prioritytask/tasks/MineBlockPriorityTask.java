@@ -17,6 +17,7 @@ import net.minecraft.util.math.Vec3d;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.function.Function;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * mines a specific block for item
@@ -73,7 +74,7 @@ public class MineBlockPriorityTask extends PriorityTask{
 
 
     private double getClosestDist(AltoClef mod) {
-        Vec3d pos = mod.getPlayer().getPos();
+        Vec3d pos = EntityVer.getPos(mod.getPlayer());
 
         Pair<Double, Optional<BlockPos>> closestBlock = MineAndCollectTask.MineOrCollectTask.getClosestBlock(mod,pos,  toMine);
         Pair<Double, Optional<ItemEntity>> closestDrop = MineAndCollectTask.MineOrCollectTask.getClosestItemDrop(mod,pos, droppedItemTargets);

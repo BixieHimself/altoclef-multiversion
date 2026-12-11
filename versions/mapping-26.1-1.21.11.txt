@@ -1,0 +1,18 @@
+# mapping-26.1-1.21.11.txt  方向：Mojmap/official(1.21.11, 左) -> official/非混淆(26.1, 右)
+# 由 mc12111.link(mc26010, file("versions/mapping-26.1-1.21.11.txt")) 读取，仅 -Ptarget=all 时生效。
+# 两侧同为 official/Mojmap 命名：类级 remap 为恒等变换，无类改名条目（N-剩余核实.json I-31 判定）。
+# 本文件只承载"成员级迁移备注"；preprocessor mapping 无法表达签名变更，那类差异由
+# versions/26.*/ 下 override 与 //#if MC >= 26010 分支承担（Agent G / O-07）。
+# 若 preprocessor 报 empty mapping：按 root.gradle.kts 第92-93行退路去掉第二参数，改 mc12111.link(mc26010)。
+#
+# N 线 I-43 静态已定的同名项（无需条目，列出仅供审计，禁止重复写入造成恒等 remap）：
+#   Block.onBreak / ClientPacketListener.sendChatMessage / ChatListener.onChatMessage /
+#   MultiPlayerGameMode.updateBlockBreakingProgress|cancelBlockBreaking|interactBlock /
+#   Minecraft.setScreen|tick / Player.touch(原 collideWithEntity) / OptionInstance.set(原 setValue) /
+#   TitleScreen.init / InGameHud.setOverlayMessage —— 1.21.11 与 26.1 取值一致。
+# 低置信度待 runClient 定夺（N I-43 low）：LocalPlayer.getXRot/getYRot、AbstractContainerMenu.internalOnSlotClick
+#   （TenorClef 备选 clicked）；若 26.1 实为异名，在此按 "接收者FQN old() new()" 补一行。
+# 26.3 再分叉项（N I-43 medium）：InGameHud->Hud.render/extractRenderState、
+#   ClientChunkCache.replaceWithPacketData/drop、Level.onBlockStateChanged、Minecraft.setScreenAndShow。
+#
+# 当前有效条目：0 条改名（恒等），文件为注释型稀疏映射，非空、可被 preprocessor 逐行解析（注释行以 # 跳过）。

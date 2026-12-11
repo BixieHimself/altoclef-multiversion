@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class GiveItemToPlayerTask extends Task {
 
@@ -117,7 +118,7 @@ public class GiveItemToPlayerTask extends Task {
             return null;
         }
 
-        if (targetPos.isInRange(mod.getPlayer().getPos(), 4)) {
+        if (targetPos.isInRange(EntityVer.getPos(mod.getPlayer()), 4)) {
             if (!mod.getEntityTracker().isPlayerLoaded(playerName)) {
                 mod.logWarning("Failed to get to player \"" + playerName + "\". We moved to where we last saw them but now have no idea where they are.");
                 stop();

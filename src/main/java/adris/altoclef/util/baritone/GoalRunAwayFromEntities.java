@@ -8,6 +8,7 @@ import baritone.api.pathing.goals.GoalYLevel;
 import net.minecraft.entity.Entity;
 
 import java.util.List;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public abstract class GoalRunAwayFromEntities implements Goal {
 
@@ -37,7 +38,7 @@ public abstract class GoalRunAwayFromEntities implements Goal {
                     if (entity == null || !entity.isAlive()) continue;
                     double sqDistance;
                     if (xzOnly) {
-                        sqDistance = entity.getPos().subtract(x, y, z).multiply(1, 0, 1).lengthSquared();
+                        sqDistance = EntityVer.getPos(entity).subtract(x, y, z).multiply(1, 0, 1).lengthSquared();
                     } else {
                         sqDistance = entity.squaredDistanceTo(x, y, z);
                     }

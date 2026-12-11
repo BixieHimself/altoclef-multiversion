@@ -24,6 +24,7 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 // TODO improve wandering
 /**
@@ -135,7 +136,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
 
         timer.reset();
         mod.getClientBaritone().getPathingBehavior().forceCancel();
-        origin = mod.getPlayer().getPos();
+        origin = EntityVer.getPos(mod.getPlayer());
         progressChecker.reset();
         stuckCheck.reset();
         failCounter = 0;
@@ -193,7 +194,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
             List<Entity> closeEntities = mod.getEntityTracker().getCloseEntities();
             for (Entity CloseEntities : closeEntities) {
                 if (CloseEntities instanceof MobEntity &&
-                        CloseEntities.getPos().isInRange(mod.getPlayer().getPos(), 1)) {
+                        EntityVer.getPos(CloseEntities).isInRange(EntityVer.getPos(mod.getPlayer()), 1)) {
                     setDebugState("Killing annoying entity.");
                     return new KillEntitiesTask(CloseEntities.getClass());
                 }
@@ -259,9 +260,9 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
 
         ClientPlayerEntity player = AltoClef.getInstance().getPlayer();
 
-        if (player != null && player.getPos() != null && (player.isOnGround() ||
+        if (player != null && EntityVer.getPos(player) != null && (player.isOnGround() ||
                 player.isTouchingWater())) {
-            double sqDist = player.getPos().squaredDistanceTo(origin);
+            double sqDist = EntityVer.getPos(player).squaredDistanceTo(origin);
             double toWander = distanceToWander + _wanderDistanceExtension;
             return sqDist > toWander * toWander;
         } else {

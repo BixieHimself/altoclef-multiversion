@@ -17,6 +17,7 @@ import org.apache.commons.lang3.NotImplementedException;
 
 import java.util.Objects;
 import java.util.Optional;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 @SuppressWarnings("ConstantConditions")
 public class FastTravelTask extends Task {
@@ -114,7 +115,7 @@ public class FastTravelTask extends Task {
                 if (!_forceOverworldWalking) {
                     // After walking a bit, the moment we go back into the overworld, walk again.
                     Optional<BlockPos> portalEntrance = mod.getMiscBlockTracker().getLastUsedNetherPortal(Dimension.NETHER);
-                    if (portalEntrance.isPresent() && !portalEntrance.get().isWithinDistance(mod.getPlayer().getPos(), 3)) {
+                    if (portalEntrance.isPresent() && !portalEntrance.get().isWithinDistance(EntityVer.getPos(mod.getPlayer()), 3)) {
                         _forceOverworldWalking = true;
                     }
                 }

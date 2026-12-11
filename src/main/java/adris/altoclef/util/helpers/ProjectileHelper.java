@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.projectile.ExplosiveProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.util.math.Vec3d;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Projectile motion math functions
@@ -66,7 +67,7 @@ public class ProjectileHelper {
     }
 
     public static Vec3d calculateArrowClosestApproach(CachedProjectile projectile, ClientPlayerEntity player) {
-        return calculateArrowClosestApproach(projectile, player.getPos());
+        return calculateArrowClosestApproach(projectile, EntityVer.getPos(player));
     }
 
     public static double[] calculateAnglesForSimpleProjectileMotion(double launchHeight, double launchTargetDistance, double launchVelocity, double gravity) {
@@ -92,7 +93,7 @@ public class ProjectileHelper {
 
     public static Vec3d getThrowOrigin(Entity entity) {
         // Minecraft Magic Number
-        return entity.getPos().subtract(0, 0.1, 0);
+        return EntityVer.getPos(entity).subtract(0, 0.1, 0);
     }
 
     // Unable to figure out how to extract multiple roots, this is too complicated for engineering major like me.

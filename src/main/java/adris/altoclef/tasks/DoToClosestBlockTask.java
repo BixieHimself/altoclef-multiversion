@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 /**
  * Finds the closest reachable block and runs a task on that block.
@@ -65,7 +66,7 @@ public class DoToClosestBlockTask extends AbstractDoToClosestObjectTask<BlockPos
         if (getOriginPos != null) {
             return getOriginPos.get();
         }
-        return mod.getPlayer().getPos();
+        return EntityVer.getPos(mod.getPlayer());
     }
 
     @Override

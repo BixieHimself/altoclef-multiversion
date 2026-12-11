@@ -10,6 +10,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 
 import java.lang.reflect.Field;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class ScanCommand extends Command {
 
@@ -44,7 +45,7 @@ public class ScanCommand extends Command {
         }
 
         BlockScanner blockScanner = mod.getBlockScanner();
-        mod.log(blockScanner.getNearestBlock(block,mod.getPlayer().getPos())+"");
+        mod.log(blockScanner.getNearestBlock(block,EntityVer.getPos(mod.getPlayer()))+"");
     }
 
 }

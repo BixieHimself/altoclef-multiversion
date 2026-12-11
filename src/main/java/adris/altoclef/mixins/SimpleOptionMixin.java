@@ -21,7 +21,11 @@ public class SimpleOptionMixin<T> {
     @Shadow
     T value;
 
-    @Inject(method = "setValue",at = @At("HEAD"), cancellable = true)
+    //#if MC >= 26010
+    @Inject(method = "set",at = @At("HEAD"), cancellable = true, require = 0)
+    //#else
+    //$$ @Inject(method = "setValue",at = @At("HEAD"), cancellable = true)
+    //#endif
     public void inject(T value, CallbackInfo ci) {
         if (MinecraftClient.getInstance() == null || MinecraftClient.getInstance().options == null) return;
         if (((Object)this) == MinecraftClient.getInstance().options.getGamma()) {

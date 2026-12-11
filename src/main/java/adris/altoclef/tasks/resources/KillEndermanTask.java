@@ -19,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 
 import java.util.Optional;
 import java.util.function.Predicate;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 public class KillEndermanTask extends ResourceTask {
 
@@ -73,7 +74,7 @@ public class KillEndermanTask extends ResourceTask {
         // Kill the angry one
         for (EndermanEntity entity : mod.getEntityTracker().getTrackedEntities(EndermanEntity.class)) {
 
-            if (belowNetherRoof.test(entity) && entity.isAngry() && entity.getPos().isInRange(mod.getPlayer().getPos(), TOO_FAR_AWAY)) {
+            if (belowNetherRoof.test(entity) && entity.isAngry() && EntityVer.getPos(entity).isInRange(EntityVer.getPos(mod.getPlayer()), TOO_FAR_AWAY)) {
                 return new KillEntityTask(entity);
             }
         }

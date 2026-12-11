@@ -1,0 +1,72 @@
+name: runner-diagnostics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Run full diagnostics on the Runner
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p diag
+          {
+            echo "# Runner diagnostics"
+            echo "run_id=${GITHUB_RUN_ID} sha=${GITHUB_SHA} at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "## 1. actionlint (workflow 校验)"
+            curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash || echo "actionlint install failed"
+            ./actionlint -color .github/workflows/build.yml .github/workflows/javadoc-publish.yml .github/workflows/runner-diagnostics.yml 2>&1 || true
+            echo
+            echo "## 2. gradle wrapper"
+            timeout 600 ./gradlew --version --no-daemon 2>&1 || echo "GRADLE_VERSION_FAILED"
+            echo
+            echo "## 3. probe (供应链真实状态)"
+            timeout 600 bash .github/scripts/probe.sh --json diag/probe.json --no-write 2>&1 || echo "PROBE_FAILED"
+            echo "--- probe.json ---"
+            python3 -c "import json;d=json.load(open('diag/probe.json'));print('result',d.get('result'));print('controls',d.get('controls'));print('nodes',{k:v.get('selected') for k,v in d.get('nodes',{}).items()});print('problems',d.get('problems'))" 2>&1 || true
+            echo
+            echo "## 4. gradle projects / tasks (配置期断言)"
+            timeout 600 ./gradlew projects -Ptarget=all --no-daemon --stacktrace 2>&1 || echo "PROJECTS_FAILED"
+            echo
+            echo "## 5. compileJava legacy (1.21.4)"
+            timeout 900 ./gradlew :1.21.4:compileJava -Ptarget=legacy --no-daemon --stacktrace 2>&1 || echo "LEGACY_COMPILE_FAILED"
+            echo
+            echo "## 6. compileJava modern (26.3)"
+            timeout 900 ./gradlew :26.3:compileJava -Ptarget=modern --no-daemon --stacktrace 2>&1 || echo "MODERN_COMPILE_FAILED"
+            echo
+            echo "## 7. cabaletta 26.3 fabric tasks (task 名判死)"
+            git clone --depth 1 --branch 26.3 https://github.com/cabaletta/baritone.git /tmp/baritone-26.3 2>&1 || true
+            if [ -d /tmp/baritone-26.3 ]; then
+              cd /tmp/baritone-26.3 && timeout 600 ./gradlew :fabric:tasks --all --no-daemon 2>&1 | grep -iE "remapJar|unoptimized|shadowJar|proguard|createDist|^jar " | head -40 || true
+            fi
+            echo
+            echo "## END"
+          } > diag/report.md 2>&1
+          tail -80 diag/report.md || true
+
+      - name: Publish report to runner-diagnostics branch
+        if: always()
+        run: |
+          git config user.name "MC-AI-Bot"
+          git config user.email "BixieHimself@users.noreply.github.com"
+          git checkout -B runner-diagnostics
+          cp diag/report.md runner-diagnostics.md
+          cp diag/probe.json runner-probe.json 2>/dev/null || true
+          git add runner-diagnostics.md runner-probe.json 2>/dev/null || true
+          git commit -m "diagnostics run ${GITHUB_RUN_ID}" || echo "no changes"
+          git push -f origin runner-diagnostics

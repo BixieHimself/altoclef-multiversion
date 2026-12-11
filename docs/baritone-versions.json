@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-12-12",
+  "note": "共享事实数据，供后续子 Agent 读取；更新时同步修改 BASELINE.md",
+  "workspace": {
+    "repo": "BixieHimself/altoclef-multiversion",
+    "repo_created_at": "2026-12-11T18:50:39Z",
+    "default_branch": "main",
+    "sandbox_clone": "/data/workspace/altoclef-multiversion",
+    "push_ready": true,
+    "existing_commits": ["ae63378b", "4b9f800b", "936cfc9"],
+    "import_source": "MiranCZ/altoclef main",
+    "declared_basis": "sanjiuershiqi/MarvionKirito altoclef (API 查询为 404，待核)"
+  },
+  "scope": {
+    "axis": "Minecraft Java 版本号",
+    "from": "1.21",
+    "to": "26.3",
+    "calendar_versioning_note": "Mojang 自 2026 起使用 26.x 年份式版本号，不存在 1.22；26.3 于 2026-09-15 发布，26.4 尚在快照/预发布",
+    "coverage_rule": "只覆盖 Baritone 在该区间实际存在的版本节点（分支/官方产物/可移植补丁），跳过无 Baritone 的 MC 小版本",
+    "latest_release": "26.3",
+    "next_unreleased": "26.4"
+  },
+  "baritone_mapping": [
+    {"mc": ["1.21", "1.21.1"], "baritone": "v1.11", "release_example": "v1.11.3", "java": 21, "branches": ["1.21", "1.21.1"]},
+    {"mc": ["1.21.2", "1.21.3"], "baritone": "v1.12", "release_example": "v1.12.0", "java": 21, "branches": ["1.21.3"]},
+    {"mc": ["1.21.4"], "baritone": "v1.13", "java": 21, "branches": ["1.21.4"]},
+    {"mc": ["1.21.5"], "baritone": "v1.14", "java": 21, "branches": ["1.21.5"]},
+    {"mc": ["1.21.6", "1.21.7", "1.21.8"], "baritone": "v1.15", "java": 21, "branches": ["1.21.8"]},
+    {"mc": ["1.21.9", "1.21.10"], "baritone": "v1.16", "java": 21, "branches": ["1.21.10"]},
+    {"mc": ["1.21.11"], "baritone": "v1.17", "java": 21, "branches": ["1.21.11"]},
+    {"mc": ["26.1", "26.1.1", "26.1.2"], "baritone": "v1.18", "java": 25, "branches": ["26.1"]},
+    {"mc": ["26.2"], "baritone": "v1.19", "java": 25, "branches": ["26.2"]},
+    {"mc": ["26.3"], "baritone": "v1.20", "java": 25, "branches": ["26.3"]}
+  ],
+  "cabaletta_branches_in_range": ["1.21", "1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11", "26.1", "26.2", "26.3"],
+  "mirancz_baritone_altoclef_branches": ["1.16.5", "1.17.1", "1.18", "1.18.2", "1.19.4", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.21.1", "1.21.4"],
+  "altoclef_patch_gap": "AltoClef 兼容 Baritone 补丁仅到 1.21.4；1.21.11 有 TenorClef 移植先例；26.x 需 Java 25",
+  "java_requirements": {"1.20.5-1.21.11": 21, "26.1-26.3": 25},
+  "repo_state": {
+    "preprocessor": "com.replaymod.preprocess c2041a3",
+    "loom": "fabric-loom 1.7-SNAPSHOT",
+    "node_count": 12,
+    "nodes": ["1.16.5", "1.17.1", "1.18", "1.18.2", "1.19.4", "1.20.1", "1.20.2", "1.20.4", "1.20.5", "1.20.6", "1.21", "1.21.1"],
+    "mainProject": "1.21.1",
+    "node_mappings": "yarn",
+    "source_java": 21,
+    "getJavaVersion_max": 21,
+    "baritone_coordinate": "cabaletta:baritone-unoptimized-fabric:<project.name>",
+    "baritone_maven": "https://mirancz.github.io/maven/",
+    "dev_mode": "-Paltoclef.development 使用 ../baritone/dist 本地 jar",
+    "version_dirs_present": ["1.16.5", "1.18.2", "1.20.6"],
+    "mapping_files": ["mapping-1.17.1-1.16.5.txt", "mapping-1.18.2-1.17.1.txt", "mapping-1.19.4-1.18.2.txt"],
+    "ci_matrix": ["1.21.1", "1.20.6", "1.18.2", "1.16.5"],
+    "ci_jdk": 21,
+    "ci_command": "./gradlew \":<version>:build\" --no-daemon --stacktrace"
+  },
+  "open_questions": [
+    "26.x 需 Java 25 与现有 sourceCompatibility/options.release=21、jvmdowngrader 冲突",
+    "26.x 官方用 Mojang mappings，现有 preprocessor 节点全为 yarn",
+    "loom 1.7-SNAPSHOT / preprocessor c2041a3 / fabric-loader 0.16.2 对 26.x 兼容性",
+    "cabaletta:baritone-unoptimized-fabric:<mc版本> 每版本产物是否存在（maven 目录探测 403）",
+    "AltoClef 补丁从 1.21.4 → 1.21.11 → 26.3 的移植清单",
+    "1.21.2 / 1.21.7 / 1.21.9 / 26.1.1 / 26.1.2 等 bugfix 版本归属与是否单独建节点",
+    "MarvionKirito/altoclef (1.19.2-1.19.4) 与已导入 MiranCZ fork 的 BeatMinecraftTask/配置差异取舍"
+  ],
+  "agent_task_map": {
+    "A": "上游版本考古（cabaletta 各分支构建元数据与产物坐标）",
+    "B": "AltoClef 兼容补丁移植分析（含 TenorClef 线索）",
+    "C": "构建链可行性（loom/preprocessor/Yarn-Mojmap/Java 25）",
+    "D": "依赖产物供应链（每版本 baritone jar 来源与发布策略）",
+    "E": "preprocessor 节点与 mapping 生成（root/settings/三张表）",
+    "F": "CI 矩阵与产物发布",
+    "G": "源码跨版本适配（//#if 标注）"
+  }
+}

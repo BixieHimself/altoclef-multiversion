@@ -251,6 +251,8 @@ jobs:
             echo "BARITONE_ARGS=" >> "$GITHUB_ENV"
           fi
       - name: Pre-build contract checks (task graph + mixin 契约)
+        env:
+          MC: ${{ matrix.mc }}
         run: |
           ./gradlew ":${{ matrix.mc }}:tasks" --all -Ptarget=legacy --no-daemon -q > tasks.txt
           grep -qE '^remapJar\b| remapJar ' tasks.txt || { echo "::error::legacy 缺 remapJar 任务" >&2; exit 1; }
@@ -261,12 +263,12 @@ jobs:
           import json
           d=json.load(open("src/main/resources/altoclef.mixins.json",encoding="utf-8"))
           lvl=d.get("compatibilityLevel")
-          mc="${{ matrix.mc }}"
+          mc=os.environ["MC"]
           want="JAVA_21"
           assert lvl==want, f"mixins compatibilityLevel={lvl} != {want}（节点 {mc}）"
           print(f"mixin contract ok; level={lvl}; classes={len(d.get('mixins',[]))}")
           PY
-          ${{ matrix.mc == '1.21.11' && 'grep -q . versions/mapping-1.21.11-1.21.10.txt && echo "mojmap mapping 非空 ok" || true }}
+          if [ "$MC" = "1.21.11" ]; then grep -q . versions/mapping-1.21.11-1.21.10.txt && echo "mojmap mapping 非空 ok"; fi
       - name: Compile ${{ matrix.mc }}
         run: ./gradlew ":${{ matrix.mc }}:compileJava" -Ptarget=legacy --no-daemon --stacktrace $BARITONE_ARGS 2>&1 | tee compile-${{ matrix.mc }}.log
       - name: Build ${{ matrix.mc }} (shadowJar → remapJar → replaceJar)

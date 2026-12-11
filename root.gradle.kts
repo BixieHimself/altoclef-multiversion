@@ -4,12 +4,12 @@
 // 未核实项一律 fail-fast，不使用 TBD/likely 占位串。
 
 plugins {
-    // 混淆（≤1.21.11）与非混淆（26.1+）是两个不同插件 ID，可同根共存；四个 marker 均锁正式版 1.18
-    // L 表：fabric-loom / fabric-loom-remap / fabric-loom-no-remap / loom-companion 同版本 1.18
-    id("net.fabricmc.fabric-loom-remap") version "1.18" apply false
-    id("net.fabricmc.fabric-loom") version "1.18" apply false
-    id("net.fabricmc.fabric-loom-no-remap") version "1.18" apply false
-    id("net.fabricmc.loom-companion") version "1.18" apply false
+    // Runner 实测（maven.fabricmc.net marker metadata）：
+    //   fabric-loom / fabric-loom-remap 正式版最新 1.19.7（1.20.1 亦在）；不存在裸 "1.18"
+    //   fabric-loom-no-remap 只到 1.14.0-alpha.31；loom-companion 目录 404 —— 两者均不声明
+    // 26.x 非混淆节点用 id("net.fabricmc.fabric-loom")，见 build.gradle 第 41 行
+    id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
     // ReplayMod 上游 dc13fe6d5bd7（2026-11-03，含 221276c7 的 official-mappings 同文件 bug 修复
     // 与 MixinExtras @Definition 重映射）；jitpack 可解析性待 S03 首次解析实测，失败按回退链切
     // Fallen-Breath 26.1-hack@2441400cbf43（settings 的 useModule 同步改 com.github.Fallen-Breath）

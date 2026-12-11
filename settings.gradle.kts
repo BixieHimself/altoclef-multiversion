@@ -14,8 +14,8 @@ pluginManagement {
             when (requested.id.id) {
                 "com.replaymod.preprocess" -> {
                     // 与 root.gradle.kts 同版本；回退到 Fallen-Breath 26.1-hack@2441400cbf43 时
-                    // 同步把 useModule 改为 "com.github.Fallen-Breath:preprocessor:${requested.version}"
-                    useModule("com.github.replaymod:preprocessor:${requested.version}")
+                    // 同步把 useModule 改为 "com.github.Fallen-Breath.preprocessor:preprocessor:${requested.version}"
+                    useModule("com.github.replaymod.preprocessor:preprocessor:${requested.version}")
                 }
             }
         }

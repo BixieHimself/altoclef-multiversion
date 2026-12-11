@@ -55,6 +55,21 @@ jobs:
               cd /tmp/baritone-26.3 && timeout 600 ./gradlew :fabric:tasks --all --no-daemon 2>&1 | grep -iE "remapJar|unoptimized|shadowJar|proguard|createDist|^jar " | head -40 || true
             fi
             echo
+            echo "## 8. loom plugin markers on maven.fabricmc.net"
+            for p in net.fabricmc.fabric-loom net.fabricmc.fabric-loom-remap net.fabricmc.fabric-loom-no-remap net.fabricmc.loom-companion; do
+              d=$(echo "$p" | tr . /)
+              echo "--- $p"
+              curl -fsSL --max-time 30 "https://maven.fabricmc.net/$d/$p.gradle.plugin/maven-metadata.xml" | tail -30 || echo "NO_METADATA"
+              echo "--- raw dir $p"
+              curl -fsSL --max-time 30 "https://maven.fabricmc.net/$d/" | tail -20 || true
+            done
+            echo
+            echo "## 9. FabricMC/fabric-loom tags"
+            curl -fsSL --max-time 30 -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/FabricMC/fabric-loom/tags?per_page=40" | python3 -c "import sys,json;print([t['name'] for t in json.load(sys.stdin)])" 2>&1 || true
+            echo
+            echo "## 10. preprocessor jitpack build log"
+            curl -fsSL --max-time 60 "https://jitpack.io/com/github/replaymod/preprocessor/dc13fe6d5bd7/build.log" | tail -25 || echo "NO_JITPACK_LOG"
+            echo
             echo "## END"
           } > diag/report.md 2>&1
           tail -80 diag/report.md || true

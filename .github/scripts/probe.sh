@@ -31,16 +31,18 @@ echo "write_back=$WRITE event=${GITHUB_EVENT_NAME:-local} ref=${GITHUB_REF:-loca
 # 输出：code|effective_code|content_type|size|final_url|body_file
 probe_url() {
   local id="$1" url="$2" follow="${3:-0}" args=() code ct size final eff
-  args=(-sS -o "$RAW/$id.body" -D "$RAW/$id.hdr" -w '%{http_code} %{content_type} %{size_download} %{url_effective}'
+  args=(-sS -o "$RAW/$id.body" -D "$RAW/$id.hdr" -w '%{http_code} %{size_download} %{url_effective}'
         --max-time 25 --connect-timeout 8 --retry 1)
   [ "$follow" = "1" ] && args+=(-L)
   if [ -n "$TOKEN" ] && case "$url" in "$API"/*) true;; *) false;; esac; then
     args+=(-H "Authorization: Bearer $TOKEN")
   fi
   args+=(-H "Accept: application/vnd.github+json" -H "User-Agent: altoclef-probe/1.0")
-  read -r code ct size final < <(curl "${args[@]}" "$url" 2>"$RAW/$id.err" || echo "000 - 0 $url")
+  read -r code size final < <(curl "${args[@]}" "$url" 2>"$RAW/$id.err" || echo "000 0 $url")
+  ct="$(tr -d '\r' < "$RAW/$id.hdr" 2>/dev/null | grep -i '^content-type:' | head -1 | cut -d: -f2- | cut -d';' -f1 | tr -d ' ' || true)"
+  [ -n "$ct" ] || ct="-"
   eff="$code"
-  echo "$code|$eff|${ct:-}-|${size:-0}|$final|$RAW/$id.body"
+  echo "$code|$eff|$ct|${size:-0}|$final|$RAW/$id.body"
 }
 
 record() { # id url expect role follow -> 追加一行 TSV 供 python 汇总
@@ -54,8 +56,8 @@ record() { # id url expect role follow -> 追加一行 TSV 供 python 汇总
 # ===== 阶段 0：两级对照先跑，对照失败即整批降级 =====
 record P01 "$API/repos/cabaletta/baritone" 200 control
 record P18 "$API/repos/MiranCZ/maven" 200 control
-CTL_CAB=$(awk -F'\t' '$1=="P01"{split($6,a,"|");print a[1]}' "$RAW/records.tsv")
-CTL_MIR=$(awk -F'\t' '$1=="P18"{split($6,a,"|");print a[1]}' "$RAW/records.tsv")
+CTL_CAB=$(awk -F'\t' '$1=="P01"{split($5,a,"|");print a[1]}' "$RAW/records.tsv")
+CTL_MIR=$(awk -F'\t' '$1=="P18"{split($5,a,"|");print a[1]}' "$RAW/records.tsv")
 echo "control cabaletta=$CTL_CAB mirancz=$CTL_MIR"
 
 # ===== P02–P11：10 个官方 tag 的 release 元数据（asset 按 Baritone mod_version 命名）=====

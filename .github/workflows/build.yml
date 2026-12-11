@@ -239,9 +239,12 @@ jobs:
           name: baritone-${{ matrix.mc }}
           path: local-maven
       - name: Wire same-run maven + locked +ac1 suffix
+        env:
+          MC: ${{ matrix.mc }}
         run: |
-          if [ -f local-maven/cabaletta/baritone-unoptimized-fabric/*/*.jar ]; then
-            echo "BARITONE_ARGS=-Pbaritone.repo=file://$PWD/local-maven -Pbaritone.version.suffix=$(python3 -c "import json;print(json.load(open('.github/scripts/baritone-lock.json')) and next(n['version_suffix'] for n in json.load(open('.github/scripts/baritone-lock.json'))['nodes'] if n['mc']=='${{ matrix.mc }}'))")" >> "$GITHUB_ENV"
+          if compgen -G "local-maven/cabaletta/baritone-unoptimized-fabric/*/*.jar" > /dev/null; then
+            SUFFIX=$(python3 -c 'import json,os;d=json.load(open(".github/scripts/baritone-lock.json"));print(next(n["version_suffix"] for n in d["nodes"] if n["mc"]==os.environ["MC"]))')
+            echo "BARITONE_ARGS=-Pbaritone.repo=file://$PWD/local-maven -Pbaritone.version.suffix=$SUFFIX" >> "$GITHUB_ENV"
             echo "using same-run baritone maven"
           else
             echo "::notice::无同 run baritone artifact，按 -Pbaritone.repo 走远端（probe.selected 非 available 时此路径应不存在）"
@@ -324,7 +327,7 @@ jobs:
           path: local-maven
       - name: Wire same-run maven
         run: |
-          if [ -f local-maven/cabaletta/baritone-unoptimized-fabric/*/*.jar ]; then
+          if compgen -G "local-maven/cabaletta/baritone-unoptimized-fabric/*/*.jar" > /dev/null; then
             echo "BARITONE_ARGS=-Pbaritone.repo=file://$PWD/local-maven" >> "$GITHUB_ENV"
           else
             echo "BARITONE_ARGS=" >> "$GITHUB_ENV"

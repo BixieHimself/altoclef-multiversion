@@ -61,10 +61,10 @@ preprocess {
     mc12110 = createNode("1.21.10", 12110, "yarn")
     // H 裁决冲突1：1.21.11 采方案 A 切 Mojmap；仍归 legacy（loom-remap + Java 21 + remapJar）
     mc12111 = createNode("1.21.11", 12111, "mojmap")
-    // 26.x：非混淆（Unimined 侧仅 mojmap()、无 intermediary，J 已实证），命名空间标签为空串
-    mc26010 = createNode("26.1", 26010, "")
-    mc26020 = createNode("26.2", 26020, "")
-    mc26030 = createNode("26.3", 26030, "")
+    // 26.x：非混淆，preprocess node 的 mappings 必须为 null（Runner 实测：空串会报 non-null 错）
+    mc26010 = createNode("26.1", 26010, null)
+    mc26020 = createNode("26.2", 26020, null)
+    mc26030 = createNode("26.3", 26030, null)
 
     // ---- link：方向恒为"高版本 link 低版本"，与现仓 mc12101.link(mc12100) 同向 ----
     // Runner 实测：preprocessor 要求从 mainProject(1.21.4) 起全链连通，按 -Ptarget 裁剪 link 会报

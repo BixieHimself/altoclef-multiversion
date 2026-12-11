@@ -98,10 +98,10 @@ def requireValue = { Map table, String what ->
     return v
 }
 
-def getJavaVersion() {
-    if (mcVersion >= 260000) return JavaVersion.VERSION_25   // 26.1-26.3（旧代码会误落 21 分支）
-    if (mcVersion >= 12005) return JavaVersion.VERSION_21    // 1.20.5-1.21.11
-    if (mcVersion >= 11700) return JavaVersion.VERSION_17
+def getJavaVersion(int v = mcVersion as int) {
+    if (v >= 260000) return JavaVersion.VERSION_25   // 26.1-26.3（旧代码会误落 21 分支）
+    if (v >= 12005) return JavaVersion.VERSION_21    // 1.20.5-1.21.11
+    if (v >= 11700) return JavaVersion.VERSION_17
     return JavaVersion.VERSION_1_8
 }
 

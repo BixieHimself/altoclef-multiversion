@@ -51,37 +51,20 @@ preprocess {
     val mc26020: com.replaymod.gradle.preprocess.Node
     val mc26030: com.replaymod.gradle.preprocess.Node
 
-    if (buildTarget != "modern") {
-        mc12101 = createNode("1.21.1", 12101, "yarn")
-        mc12103 = createNode("1.21.3", 12103, "yarn")
-        mc12104 = createNode("1.21.4", 12104, "yarn")   // mainProject（S05 起）
-        mc12105 = createNode("1.21.5", 12105, "yarn")
-        mc12108 = createNode("1.21.8", 12108, "yarn")
-        mc12110 = createNode("1.21.10", 12110, "yarn")
-        // H 裁决冲突1：1.21.11 采方案 A 切 Mojmap；仍归 legacy（loom-remap + Java 21 + remapJar）
-        mc12111 = createNode("1.21.11", 12111, "mojmap")
-    } else {
-        // -Ptarget=modern 时不声明 legacy 节点：N-剩余核实/J 标注"preprocessor 是否仍为未
-        // include 节点生成源码"待实测，此处按 H 第三章 S04 的退路预先裁剪，使两种 target 等价。
-        mc12101 = error("-Ptarget=modern 下不得引用 legacy 节点")
-        mc12103 = error("-Ptarget=modern 下不得引用 legacy 节点")
-        mc12104 = error("-Ptarget=modern 下不得引用 legacy 节点")
-        mc12105 = error("-Ptarget=modern 下不得引用 legacy 节点")
-        mc12108 = error("-Ptarget=modern 下不得引用 legacy 节点")
-        mc12110 = error("-Ptarget=modern 下不得引用 legacy 节点")
-        mc12111 = error("-Ptarget=modern 下不得引用 legacy 节点")
-    }
-
-    if (buildTarget != "legacy") {
-        // 26.x：非混淆（Unimined 侧仅 mojmap()、无 intermediary，J 已实证），命名空间标签为空串
-        mc26010 = createNode("26.1", 26010, "")
-        mc26020 = createNode("26.2", 26020, "")
-        mc26030 = createNode("26.3", 26030, "")
-    } else {
-        mc26010 = error("-Ptarget=legacy 下不得引用 modern 节点")
-        mc26020 = error("-Ptarget=legacy 下不得引用 modern 节点")
-        mc26030 = error("-Ptarget=legacy 下不得引用 modern 节点")
-    }
+    // 所有 10 节点一律声明：Kotlin val 必须初始化，用 error() 做"裁剪占位"会在配置期直接抛。
+    // 配置期隔离由 settings.gradle.kts 的 -Ptarget 裁剪 include 列表承担；link 仍按 target 分组。
+    mc12101 = createNode("1.21.1", 12101, "yarn")
+    mc12103 = createNode("1.21.3", 12103, "yarn")
+    mc12104 = createNode("1.21.4", 12104, "yarn")   // mainProject（S05 起）
+    mc12105 = createNode("1.21.5", 12105, "yarn")
+    mc12108 = createNode("1.21.8", 12108, "yarn")
+    mc12110 = createNode("1.21.10", 12110, "yarn")
+    // H 裁决冲突1：1.21.11 采方案 A 切 Mojmap；仍归 legacy（loom-remap + Java 21 + remapJar）
+    mc12111 = createNode("1.21.11", 12111, "mojmap")
+    // 26.x：非混淆（Unimined 侧仅 mojmap()、无 intermediary，J 已实证），命名空间标签为空串
+    mc26010 = createNode("26.1", 26010, "")
+    mc26020 = createNode("26.2", 26020, "")
+    mc26030 = createNode("26.3", 26030, "")
 
     // ---- link：方向恒为"高版本 link 低版本"，与现仓 mc12101.link(mc12100) 同向 ----
     if (buildTarget != "modern") {

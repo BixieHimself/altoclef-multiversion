@@ -113,8 +113,11 @@ def expectedNodeVersion = [
         "1.21.8": 12108, "1.21.10": 12110, "1.21.11": 12111,
         "26.1": 26010, "26.2": 26020, "26.3": 26030,
 ]
-assert nodeVersion == (expectedNodeVersion[project.name]
-        ?: throw new GradleException("未知节点 ${project.name}，请同步 root/settings/build 三处"))
+def nv = expectedNodeVersion[project.name]
+if (nv == null) {
+    throw new GradleException("未知节点 ${project.name}，请同步 root/settings/build 三处")
+}
+assert nodeVersion == nv
         : "断言1失败：nodeVersion(${project.name}) != root.gradle.kts createNode"
 assert mcVersion == (mcMajor * 10000 + mcMinor * 100 + mcPatch)
         : "断言1b失败：mcVersion 语义解析错误（${project.name} -> ${mcVersion}）"

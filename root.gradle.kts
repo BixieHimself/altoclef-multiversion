@@ -63,8 +63,13 @@ preprocess {
     } else {
         // -Ptarget=modern 时不声明 legacy 节点：N-剩余核实/J 标注"preprocessor 是否仍为未
         // include 节点生成源码"待实测，此处按 H 第三章 S04 的退路预先裁剪，使两种 target 等价。
-        mc12101 = mc12103 = mc12104 = mc12105 = mc12108 = mc12110 = mc12111 =
-            error("-Ptarget=modern 下不得引用 legacy 节点")
+        mc12101 = error("-Ptarget=modern 下不得引用 legacy 节点")
+        mc12103 = error("-Ptarget=modern 下不得引用 legacy 节点")
+        mc12104 = error("-Ptarget=modern 下不得引用 legacy 节点")
+        mc12105 = error("-Ptarget=modern 下不得引用 legacy 节点")
+        mc12108 = error("-Ptarget=modern 下不得引用 legacy 节点")
+        mc12110 = error("-Ptarget=modern 下不得引用 legacy 节点")
+        mc12111 = error("-Ptarget=modern 下不得引用 legacy 节点")
     }
 
     if (buildTarget != "legacy") {
@@ -73,7 +78,9 @@ preprocess {
         mc26020 = createNode("26.2", 26020, "")
         mc26030 = createNode("26.3", 26030, "")
     } else {
-        mc26010 = mc26020 = mc26030 = error("-Ptarget=legacy 下不得引用 modern 节点")
+        mc26010 = error("-Ptarget=legacy 下不得引用 modern 节点")
+        mc26020 = error("-Ptarget=legacy 下不得引用 modern 节点")
+        mc26030 = error("-Ptarget=legacy 下不得引用 modern 节点")
     }
 
     // ---- link：方向恒为"高版本 link 低版本"，与现仓 mc12101.link(mc12100) 同向 ----

@@ -42,6 +42,7 @@ if (unobfuscated) {
 } else {
     apply plugin: 'net.fabricmc.fabric-loom-remap'   // ≤1.21.11（含 1.21.11 的 officialMojangMappings）
 }
+apply plugin: 'java'
 apply plugin: 'com.replaymod.preprocess'
 
 preprocess {
@@ -132,9 +133,8 @@ assert unobfuscated == (mappingsVersions[nodeVersion] == null && !useMojmap)
 assert (!unobfuscated || mappingsVersions[nodeVersion] == null)
         : "断言5失败：26.x 不得解析出任何 net.fabricmc:yarn: 依赖"
 assert (!project.hasProperty("target") ||
-        (project.property("target") == "legacy") == !unobfuscated ||
-        project.property("target") == "all")
-        : "断言6失败：-Ptarget=${project.findProperty('target')} 与节点 ${project.name} 分组冲突"
+        project.property("target") in ["all", "legacy", "modern"])
+        : "断言6失败：-Ptarget=${project.findProperty('target')} 非法（10 节点始终 include，target 仅用于 CI 分组）"
 assert fabricApiVersions.containsKey(nodeVersion) && loaderVersions.containsKey(nodeVersion)
         : "版本表缺 key ${nodeVersion}（${project.name}）"
 

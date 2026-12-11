@@ -34,11 +34,9 @@ val target = providers.gradleProperty("target").orNull ?: "all"
 require(target in setOf("all", "legacy", "modern")) {
     "-Ptarget 只接受 all|legacy|modern，收到：$target"
 }
-val included = when (target) {
-    "legacy" -> legacyNodes
-    "modern" -> modernNodes
-    else -> legacyNodes + modernNodes
-}
+// Runner 实测：裁剪 include 会让 preprocessor 报 "Configured main project 1.21.4 does not exist"。
+// 10 节点始终 include；两组 CI 的 Gradle JVM 均为 25，-Ptarget 只作为 CI 分组参数。
+val included = legacyNodes + modernNodes
 
 included.forEach { version ->
     include(":$version")
@@ -50,7 +48,7 @@ included.forEach { version ->
     }
 }
 
-// 配置期断言 H-表2 第 6 条：-Ptarget 指定时，实际 include 必须严格等于对应组
-check(target == "all" || included.toSet() == (if (target == "legacy") legacyNodes else modernNodes).toSet()) {
-    "include 列表与 -Ptarget=$target 不一致"
+// 配置期断言：include 列表恒等于 10 节点全集
+check(included.toSet() == (legacyNodes + modernNodes).toSet()) {
+    "include 列表不等于 10 节点全集"
 }

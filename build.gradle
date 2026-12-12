@@ -249,14 +249,35 @@ dependencies {
         // 26.x：不写 mappings 依赖（J：cabaletta 26.x Unimined 仅 mojmap()，无 intermediary）；
         // 也完全不触碰 loom 扩展，避免非 remap 变体扩展缺失导致配置期 NoSuchMethodError。
     } else if (useMojmap) {
-        // 1.21.11 方案 A：officialMojangMappings() 是 LoomGradleExtension 的方法（loom-remap 提供）。
-        // 只在 remap 分支、且扩展确实响应该方法时调用；否则退回 named mojmap 依赖，不让配置期崩。
+        // 1.21.11 方案 A（卡点修复，静态推断 + diag17 栈实证）：
+        // officialMojangMappings() 返回的不是 String 坐标，而是 loom 内部的 LayeredMappingsDependency
+        // （group=loom / name=mappings / version=layered+hash.<n>）。该 artifact 由 loom 自己在
+        // $GRADLE_USER_HOME/caches/fabric-loom/minecraftMaven 与 .gradle/loom-cache/minecraftMaven
+        // 生成并注册仓库，loom 还会在 afterEvaluate 里把同一个 Dependency 对象加进 mappings 配置。
+        // 旧代码 `addMappings(loomExt.officialMojangMappings().toString())` 把对象 stringify 成
+        // "loom:mappings:layered+hash.2198" 再用 project.dependencies.create(String) 重建，
+        // 于是变成一条"外部模块依赖"，在 loom 的生成任务跑之前就被解析 → diag17:931
+        //   Could not find loom:mappings:layered+hash.2198（搜索路径全是远程 maven）
+        //   Cannot get MappingsProvider before it has been setup
+        // 修复：直接把 loom 返回的 Dependency 实例原样加入 mappings 配置（与官方
+        // `mappings loom.officialMojangMappings()` 等价），不再 toString / create(String)。
+        // 不动 repositories、不动 strictExtraMappings、不动任何断言，其他 9 节点分支完全不变。
         def loomExt = project.extensions.findByName('loom')
-        if (loomExt != null && loomExt.metaClass.respondsTo(loomExt, 'officialMojangMappings')) {
-            addMappings(loomExt.officialMojangMappings().toString())
+        def mojmapDep = (loomExt != null && loomExt.metaClass.respondsTo(loomExt, 'officialMojangMappings'))
+                ? loomExt.officialMojangMappings() : null
+        if (mojmapDep instanceof org.gradle.api.artifacts.Dependency) {
+            def mappingsCfg = configurations.findByName('mappings')
+            if (mappingsCfg == null) {
+                throw new GradleException("${project.name}: loom-remap 未创建 mappings 配置，无法挂载 officialMojangMappings()")
+            }
+            mappingsCfg.dependencies.add(mojmapDep)
+            logger.lifecycle("[T] ${project.name}: mappings ← loom 原生 Dependency ${mojmapDep.group}:${mojmapDep.name}:${mojmapDep.version}（由 loom 本地 maven 生成，不走远程）")
+        } else if (mojmapDep != null) {
+            // loom 换版本后返回类型变了：宁可 fail-closed，也不再 stringify 成假坐标。
+            throw new GradleException("${project.name}: officialMojangMappings() 返回 ${mojmapDep.class.name}，非 Dependency；拒绝 toString 伪装成外部坐标")
         } else {
-            logger.lifecycle("[T] ${project.name}: loom 扩展无 officialMojangMappings()，回落 named mojmap")
-            addMappings("net.fabricmc:yarn:${requireValue(mappingsVersions, 'Yarn mapping')}:v2")
+            // 扩展/方法缺失属loom 插件异常，不再静默回落 yarn:null（12111 的 Yarn 表值为 null）。
+            throw new GradleException("${project.name}: loom-remap 扩展无 officialMojangMappings()，1.21.11 不得回落 Yarn（禁止 yarn:null）")
         }
     } else {
         addMappings("net.fabricmc:yarn:${requireValue(mappingsVersions, 'Yarn mapping')}:v2")

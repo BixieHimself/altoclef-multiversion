@@ -1,0 +1,163 @@
+{
+  "schema": "altoclef.universal.adapters/1",
+  "note": "10 节点 -> 内嵌分片。sha256 全部为占位『待构建回填』，由 universal:collectAdapters 产出 build/adapters/sha256.csv 后回填，未回填时 AdapterLoader 拒绝装载（fail-closed）。baritone.version/source 取自 .github/scripts/baritone-lock.json 与 docs/version-data/（2026-12-12 实值），未编造。",
+  "adapterEntryPattern": "adapters/altoclef-adapter-<node>.jar",
+  "extractRoot": ".altoclef/adapters/<node>/",
+  "nodes": {
+    "1.21.1": {
+      "file": "altoclef-adapter-1.21.1.jar",
+      "sha256": "待构建回填",
+      "group": "legacy",
+      "javaTarget": 21,
+      "mapping": "intermediary（loom remap）",
+      "upstreamTask": ":fabric:remapJar",
+      "baritone": {
+        "version": "1.11.3",
+        "source": "MiranCZ maven（cabaletta/baritone@1.21.1 分支产物，Release v1.11.3 声明 MC 1.21 and 1.21.1；lock sha 11ea66cd11c3bdf2eb7a8dfdbdec97b964fda6c7）",
+        "branch": "1.21.1",
+        "lockSha": "11ea66cd11c3bdf2eb7a8dfdbdec97b964fda6c7",
+        "probeVerdict": "remote"
+      }
+    },
+    "1.21.3": {
+      "file": "altoclef-adapter-1.21.3.jar",
+      "sha256": "待构建回填",
+      "group": "legacy",
+      "javaTarget": 21,
+      "mapping": "intermediary（loom remap）",
+      "upstreamTask": ":fabric:remapJar",
+      "baritone": {
+        "version": "1.12.0",
+        "source": "cabaletta/baritone Release v1.12.0（声明 MC 1.21.2 and 1.21.3；lock sha 5e087e1f1a539fac0692a07b3a3e9ecf71787bf3）",
+        "branch": "1.21.3",
+        "lockSha": "5e087e1f1a539fac0692a07b3a3e9ecf71787bf3",
+        "probeVerdict": "remote"
+      }
+    },
+    "1.21.4": {
+      "file": "altoclef-adapter-1.21.4.jar",
+      "sha256": "待构建回填",
+      "group": "legacy",
+      "javaTarget": 21,
+      "mapping": "intermediary（loom remap）",
+      "upstreamTask": ":fabric:remapJar",
+      "baritone": {
+        "version": "1.13.1+ac1",
+        "source": "self_build：MiranCZ/baritone_altoclef@1.21.4 补丁（4 份 patch），补丁基准 c630969aa5803af5e17a7ab2b9ab9cb31d8526c3，补丁仓分支头 daddf21733b043d19d9a99600e44bab4618317b0",
+        "branch": "1.21.4",
+        "lockSha": "eb8894d660a440b1a8e1dd39263bcac475656ed0",
+        "patchesBase": "c630969aa5803af5e17a7ab2b9ab9cb31d8526c3",
+        "probeVerdict": "self_build"
+      }
+    },
+    "1.21.5": {
+      "file": "altoclef-adapter-1.21.5.jar",
+      "sha256": "待构建回填",
+      "group": "legacy",
+      "javaTarget": 21,
+      "mapping": "intermediary（loom remap）",
+      "upstreamTask": ":fabric:remapJar",
+      "baritone": {
+        "version": "1.14.0",
+        "source": "cabaletta/baritone@1.21.5 分支产物（lock 实值 1.14.0，非任务描述中的 1.12.0；lock sha d5159713a80edc1ac016d439d7079f059c8a324d）",
+        "branch": "1.21.5",
+        "lockSha": "d5159713a80edc1ac016d439d7079f059c8a324d",
+        "probeVerdict": "remote"
+      }
+    },
+    "1.21.8": {
+      "file": "altoclef-adapter-1.21.8.jar",
+      "sha256": "待构建回填",
+      "group": "legacy",
+      "javaTarget": 21,
+      "mapping": "intermediary（loom remap）",
+      "upstreamTask": ":fabric:remapJar",
+      "baritone": {
+        "version": "1.15.0",
+        "source": "cabaletta/baritone@1.21.8 分支产物（lock 实值 1.15.0；lock sha e3d2f3b6fa95d00004a9843ec17455c017a8281f）",
+        "branch": "1.21.8",
+        "lockSha": "e3d2f3b6fa95d00004a9843ec17455c017a8281f",
+        "probeVerdict": "remote"
+      }
+    },
+    "1.21.10": {
+      "file": "altoclef-adapter-1.21.10.jar",
+      "sha256": "待构建回填",
+      "group": "legacy",
+      "javaTarget": 21,
+      "mapping": "intermediary（loom remap）",
+      "upstreamTask": ":fabric:remapJar",
+      "baritone": {
+        "version": "1.16.0",
+        "source": "cabaletta/baritone@1.21.10 分支产物（lock 实值 1.16.0；lock sha fc27736dd626793a7c1070c54a3d3f1cf0146c7e）",
+        "branch": "1.21.10",
+        "lockSha": "fc27736dd626793a7c1070c54a3d3f1cf0146c7e",
+        "probeVerdict": "remote"
+      }
+    },
+    "1.21.11": {
+      "file": "altoclef-adapter-1.21.11.jar",
+      "sha256": "待构建回填",
+      "group": "legacy",
+      "javaTarget": 21,
+      "mapping": "mojmap（loom-remap + remapJar，仍属 legacy，严禁按 mapping 误判 modern）",
+      "upstreamTask": ":fabric:remapJar",
+      "baritone": {
+        "version": "1.17.0",
+        "source": "cabaletta/baritone@1.21.11 分支产物（lock 实值 1.17.0；lock sha d0a86df40e88b1d7ee108abeae25390bf340a867）",
+        "branch": "1.21.11",
+        "lockSha": "d0a86df40e88b1d7ee108abeae25390bf340a867",
+        "probeVerdict": "remote"
+      }
+    },
+    "26.1": {
+      "file": "altoclef-adapter-26.1.jar",
+      "sha256": "待构建回填",
+      "group": "modern",
+      "javaTarget": 25,
+      "mapping": "mojmap（非 remap loom，无 remapJar 任务，取 fabric jar 产物）",
+      "upstreamTask": null,
+      "upstreamTaskNote": "lock task=null，静态指向 :fabric:remapJar 但未实证；根工程 26.1 为非 remap loom，待 Runner :fabric:tasks --all 判定后回填",
+      "baritone": {
+        "version": "1.18.0",
+        "source": "self_build：cabaletta/baritone@26.1 自建（expected_mc=26.1.2；lock sha ea39f87a8dd3fc48a77e22311e677a5e236f4d5e）",
+        "branch": "26.1",
+        "lockSha": "ea39f87a8dd3fc48a77e22311e677a5e236f4d5e",
+        "probeVerdict": "self_build"
+      }
+    },
+    "26.2": {
+      "file": "altoclef-adapter-26.2.jar",
+      "sha256": "待构建回填",
+      "group": "modern",
+      "javaTarget": 25,
+      "mapping": "mojmap（非 remap loom，无 remapJar 任务，取 fabric jar 产物）",
+      "upstreamTask": null,
+      "upstreamTaskNote": "lock task=null，待 Runner :fabric:tasks --all 判定后回填",
+      "baritone": {
+        "version": "1.19.0",
+        "source": "self_build：cabaletta/baritone@26.2 自建（lock sha 8503cbfe81c6d0f70945ac307e474088f25b550e）",
+        "branch": "26.2",
+        "lockSha": "8503cbfe81c6d0f70945ac307e474088f25b550e",
+        "probeVerdict": "self_build"
+      }
+    },
+    "26.3": {
+      "file": "altoclef-adapter-26.3.jar",
+      "sha256": "待构建回填",
+      "group": "modern",
+      "javaTarget": 25,
+      "mapping": "mojmap（非 remap loom，无 remapJar 任务，取 fabric jar 产物）",
+      "upstreamTask": null,
+      "upstreamTaskNote": "lock task=null；fabric/build.gradle?ref=26.3 已确认 remapJar 无 classifier 且 proguard 在其后，待 Runner :fabric:tasks --all 判定后回填",
+      "baritone": {
+        "version": "1.20.0",
+        "source": "self_build：cabaletta/baritone@26.3 自建，上游自带 AltoClef hooks（lock sha 5bb372eff0cf0da68f7c29f3917ed8d4828e5288）",
+        "branch": "26.3",
+        "lockSha": "5bb372eff0cf0da68f7c29f3917ed8d4828e5288",
+        "probeVerdict": "self_build",
+        "upstreamHooks": true
+      }
+    }
+  }
+}

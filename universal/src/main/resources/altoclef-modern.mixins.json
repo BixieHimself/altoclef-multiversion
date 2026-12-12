@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "adris.altoclef.compat.modern",
+  "plugin": "adris.altoclef.universal.VersionMixinPlugin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [],
+  "client": [
+    "AltoClefModernMixin",
+    "BaritoneModernBridgeMixin",
+    "v26_1.Minecraft261Mixin",
+    "v26_2.Minecraft262Mixin",
+    "v26_3.Minecraft263Mixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1,
+    "maxShiftBy": 3
+  },
+  "overwrites": {
+    "requireMod": 0
+  }
+}

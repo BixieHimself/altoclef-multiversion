@@ -1,0 +1,19 @@
+gradle.projectsEvaluated {
+  def p = gradle.rootProject.findProject(':1.21.11')
+  if (p == null) { println "[PROBE-MAP] :1.21.11 not included"; return }
+  def mc = p.configurations.findByName('mappings')
+  println "[PROBE-MAP] mappings cfg=${mc?.name} deps=${mc?.dependencies?.size()}"
+  mc?.dependencies?.each { d ->
+    println "[PROBE-MAP]   dep class=${d.class.name} g=${d.group} n=${d.name} v=${d.version} str=${d.toString()}"
+  }
+  def loom = p.extensions.findByName('loom')
+  println "[PROBE-MAP] loom ext=${loom?.class?.name}"
+  ['officialMojangMappings','layered','migrateMappings','getMappingsProvider'].each { m ->
+    println "[PROBE-MAP]   loom.${m} responds=${loom != null && loom.metaClass.respondsTo(loom, m)}"
+  }
+  if (loom != null && loom.metaClass.respondsTo(loom, 'officialMojangMappings')) {
+    def d = loom.officialMojangMappings()
+    println "[PROBE-MAP] fresh officialMojangMappings() -> class=${d.class.name} isDependency=${d instanceof org.gradle.api.artifacts.Dependency} coord=${d.group}:${d.name}:${d.version}"
+  }
+  p.repositories.each { r -> println "[PROBE-MAP] repo ${r.name} ${r.hasProperty('url') ? r.url : ''}" }
+}

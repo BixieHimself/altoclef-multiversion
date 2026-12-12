@@ -1,0 +1,313 @@
+package adris.altoclef.universal;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
+
+/**
+ * 分片装载器：只把「匹配当前节点的那一份」解压、校验、用子 ClassLoader 隔离加载。
+ *
+ * 隔离策略：
+ *  - 子 ClassLoader 的 parent 是壳的 ClassLoader（能看到 JDK + 壳的门面接口/自建 DTO），
+ *    但 {@link #loadClass} 对 adapter 私有包（adris.altoclef.<node>.** 与 baritone.**）优先子加载，
+ *    防止不同节点的同名类串味；门面包 adris.altoclef.universal.facade.** 与 compat.** 强制走 parent，
+ *    保证壳与分片持有同一个接口 Class 对象（否则 ClassCastException）。
+ *  - 进程内全局只允许一个 AdapterHandle；第二次 load 直接抛错（明确拒绝同时加载两族 / 两节点）。
+ *
+ * 待 Runner 实测：
+ *  - 分片内 Baritone 是否自带 fabric.mod.json（若自带，子 ClassLoader 只取 class，不把其
+ *    fabric.mod.json 当 mod 注册，避免 Loader 重复识别；当前实现只读 class/资源，不交给 Loader）；
+ *  - 26.x 分片为 Java 25（major 69），在 Java 21 JVM 上必然 UnsupportedClassVersionError，
+ *    此处转成「请用 Java 25 启动 26.x」的人话错误；26.x 实际由 Java 25 JVM 启动壳（壳 major 65 可向下兼容）。
+ */
+public final class AdapterLoader {
+
+    /** 门面与 Mixin 桥接包必须由壳（parent）提供，分片不得自带副本。 */
+    private static final String[] PARENT_FIRST_PREFIXES = {
+            "adris.altoclef.universal.",
+            "java.",
+            "javax.",
+            "jdk.",
+            "sun."
+    };
+
+    private static final AtomicBoolean LOADED = new AtomicBoolean(false);
+    private static volatile AdapterHandle CURRENT;
+
+    private AdapterLoader() {
+    }
+
+    public static final class AdapterHandle {
+        public final RuntimeVersion runtime;
+        public final AdapterManifest.Entry entry;
+        public final Path extractDir;
+        public final AdapterClassLoader classLoader;
+        public final Object adapterInstance;
+
+        AdapterHandle(RuntimeVersion runtime, AdapterManifest.Entry entry, Path extractDir,
+                      AdapterClassLoader classLoader, Object adapterInstance) {
+            this.runtime = runtime;
+            this.entry = entry;
+            this.extractDir = extractDir;
+            this.classLoader = classLoader;
+            this.adapterInstance = adapterInstance;
+        }
+
+        /** 由入口反射调用分片适配器的 onInitialize；返回分片自己抛出的原始异常供上层包装。 */
+        public void initialize() throws ReflectiveOperationException {
+            java.lang.reflect.Method m = adapterInstance.getClass()
+                    .getMethod("onInitialize", RuntimeVersion.class);
+            m.invoke(adapterInstance, runtime);
+        }
+    }
+
+    /**
+     * 装载匹配节点的分片。任何一步失败都抛带上下文的 IllegalStateException，绝不静默降级。
+     *
+     * @param gameDir  Minecraft 实例目录（FabricLoader.getInstance().getGameDir() 的绝对路径）
+     * @param rv       已探测的运行期版本
+     * @param manifest 已解析并 requireCompatible 过的清单
+     */
+    public static AdapterHandle load(Path gameDir, RuntimeVersion rv, AdapterManifest manifest) {
+        if (!LOADED.compareAndSet(false, true)) {
+            AdapterHandle cur = CURRENT;
+            throw new IllegalStateException("AltoClef 通用壳拒绝加载第二个分片：当前已加载 "
+                    + (cur == null ? "<未知>" : cur.runtime.node().id() + "(" + cur.runtime.group().id() + ")")
+                    + "，本次请求 " + rv.node().id() + "(" + rv.group().id()
+                    + ")。legacy 与 modern 分片不得同时存在，也不得在同一 JVM 内切换。");
+        }
+        try {
+            AdapterManifest.Entry entry = manifest.requireCompatible(rv);
+            Path extractDir = gameDir.resolve(".altoclef").resolve("adapters").resolve(rv.node().extractDirName())
+                    .normalize();
+            Path jar = extractAndVerify(rv, entry, extractDir);
+
+            AdapterClassLoader cl = new AdapterClassLoader(
+                    new URL[]{urlOf(jar)}, AdapterLoader.class.getClassLoader(), rv);
+            Object instance = instantiate(cl, rv, entry);
+
+            AdapterHandle h = new AdapterHandle(rv, entry, extractDir, cl, instance);
+            CURRENT = h;
+            return h;
+        } catch (RuntimeException e) {
+            LOADED.set(false);
+            throw e;
+        } catch (Throwable t) {
+            LOADED.set(false);
+            throw new IllegalStateException("装载 AltoClef 分片 " + rv.node().id() + " 失败", t);
+        }
+    }
+
+    public static AdapterHandle current() {
+        return CURRENT;
+    }
+
+    /** 从壳 jar 内 adapters/ 解压到 .altoclef/adapters/<node>/，并校验 sha256。 */
+    private static Path extractAndVerify(RuntimeVersion rv, AdapterManifest.Entry entry, Path extractDir) {
+        ClassLoader shell = AdapterLoader.class.getClassLoader();
+        String resource = rv.node().adapterEntry();
+        byte[] bytes;
+        try (InputStream in = shell.getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new IllegalStateException("壳 jar 内找不到分片 " + resource
+                        + "（节点 " + rv.node().id() + "）。若 manifest 标记该节点为 self_build，"
+                        + "请先在 Runner 产出 :fabric:remapJar 后执行 :collectAdapters 并回填 sha256 再重新打包壳。");
+            }
+            bytes = in.readAllBytes();
+        } catch (IOException e) {
+            throw new IllegalStateException("读取内嵌分片 " + resource + " 失败", e);
+        }
+        if (bytes.length == 0) {
+            throw new IllegalStateException("内嵌分片 " + resource + " 为空文件，拒绝装载。");
+        }
+        // 基本完整性：必须是 zip/jar
+        try (ZipFile ignored = new ZipFile(writeTemp(bytes, rv))) {
+            // no-op，仅验证容器可打开
+        } catch (ZipException e) {
+            throw new IllegalStateException("分片 " + resource + " 不是合法 jar（可能下载到 HTML/截断产物）", e);
+        } catch (IOException e) {
+            throw new IllegalStateException("分片 " + resource + " 无法打开", e);
+        }
+
+        String actual = sha256(bytes);
+        if (!entry.hasRealSha()) {
+            throw new IllegalStateException("manifest 中节点 " + rv.node().id() + " 的 sha256 仍为『"
+                    + AdapterManifest.SHA_PLACEHOLDER + "』（待构建回填），实测 sha256=" + actual
+                    + "。生产包必须回填后才可发布；拒绝以未校验分片启动。");
+        }
+        if (!MessageDigest.isEqual(actual.getBytes(Locale.ROOT), entry.sha256.toLowerCase(Locale.ROOT).getBytes(Locale.ROOT))) {
+            throw new IllegalStateException("分片 " + resource + " sha256 校验失败：manifest="
+                    + entry.sha256 + "，实际=" + actual + "。产物与清单不匹配，拒绝装载。");
+        }
+
+        try {
+            Files.createDirectories(extractDir);
+            Path target = extractDir.resolve(entry.file);
+            Path tmp = extractDir.resolve(entry.file + ".part");
+            Files.write(tmp, bytes);
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            // 清掉历史残留的其他节点 jar，避免「同时存在两族分片」的磁盘状态误导排查。
+            Path root = extractDir.getParent();
+            if (root != null && Files.isDirectory(root)) {
+                try (var s = Files.list(root)) {
+                    for (Path p : s.filter(Files::isDirectory)
+                            .filter(p -> !p.getFileName().toString().equals(rv.node().extractDirName()))
+                            .sorted(Comparator.reverseOrder()).toList()) {
+                        // 只删 .altoclef/adapters/<其他节点>/altoclef-adapter-*.jar，不动用户文件。
+                        try (var inner = Files.list(p)) {
+                            for (Path j : inner.filter(x -> x.getFileName().toString().startsWith("altoclef-adapter-"))
+                                    .toList()) {
+                                Files.deleteIfExists(j);
+                            }
+                        }
+                    }
+                }
+            }
+            writeMeta(extractDir, rv, entry, actual);
+            return target;
+        } catch (IOException e) {
+            throw new IllegalStateException("解压分片到 " + extractDir + " 失败", e);
+        }
+    }
+
+    private static Path writeTemp(byte[] bytes, RuntimeVersion rv) throws IOException {
+        Path t = Files.createTempFile("altoclef-adapter-" + rv.node().id() + "-", ".jar");
+        Files.write(t, bytes);
+        t.toFile().deleteOnExit();
+        return t;
+    }
+
+    private static void writeMeta(Path dir, RuntimeVersion rv, AdapterManifest.Entry e, String sha) throws IOException {
+        String text = "node=" + rv.node().id() + "\n"
+                + "group=" + rv.node().group().id() + "\n"
+                + "javaTarget=" + rv.javaTarget() + "\n"
+                + "sourceMinecraft=" + rv.rawVersion() + "\n"
+                + "reusedNeighbor=" + rv.reusedNeighbor() + "\n"
+                + "file=" + e.file + "\n"
+                + "sha256=" + sha + "\n"
+                + "baritone=" + e.baritoneVersion + "\n"
+                + "baritoneSource=" + e.baritoneSource + "\n";
+        Files.writeString(dir.resolve("adapter.meta"), text);
+    }
+
+    private static URL urlOf(Path p) {
+        try {
+            return p.toUri().toURL();
+        } catch (Exception e) {
+            throw new IllegalStateException("分片路径转 URL 失败: " + p, e);
+        }
+    }
+
+    /** 约定：分片入口类 adris.altoclef.adapter.<NodeClass>.Adapter，实现壳门面 Adapter（反射避免编译期耦合）。 */
+    private static Object instantiate(AdapterClassLoader cl, RuntimeVersion rv, AdapterManifest.Entry entry) {
+        String name = "adris.altoclef.adapter." + rv.node().name() + ".Adapter";
+        Class<?> c;
+        try {
+            c = Class.forName(name, true, cl);
+        } catch (UnsupportedClassVersionError e) {
+            int major = -1;
+            try (ZipFile zf = new ZipFile(cl.getAdapterJar().toFile())) {
+                var en = zf.entries();
+                if (en.hasMoreElements()) {
+                    // major 从字节码读，失败不影响人话错误
+                    major = readMajor(zf, name.replace('.', '/') + ".class");
+                }
+            } catch (IOException ignored) {
+                // 保持 major=-1
+            }
+            throw new IllegalStateException("分片 " + entry.file + "（节点 " + rv.node().id()
+                    + "，族 " + rv.group().id() + "）是用 Java " + rv.javaTarget()
+                    + " 编译的（class major 期望 " + rv.javaTargetMajor() + "，实测 "
+                    + (major < 0 ? "未知" : major) + "），当前 JVM 是 Java "
+                    + Runtime.version().feature() + "，无法加载。请：26.x 用 Java 25 启动；1.21.x 用 Java 21+ 启动，"
+                    + "且不要把 26.x 分片装到 Java 21 环境。", e);
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("分片 " + entry.file + " 中找不到约定入口类 " + name
+                    + "。分片需提供 public 无参构造，并实现壳门面 adris.altoclef.universal.facade.Adapter。", e);
+        } catch (LinkageError e) {
+            throw new IllegalStateException("分片 " + entry.file + " 链接失败（多为与 MC/Baritone 内部类 ABI 不符，"
+                    + "常见于『复用邻近产物』场景：" + rv.note() + "）：" + e, e);
+        }
+        try {
+            return c.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("实例化分片入口 " + name + " 失败", e);
+        }
+    }
+
+    private static int readMajor(ZipFile zf, String entryName) {
+        ZipEntry ze = zf.getEntry(entryName);
+        if (ze == null) {
+            return -1;
+        }
+        try (InputStream in = zf.getInputStream(ze)) {
+            byte[] b = in.readNBytes(8);
+            return b.length >= 8 ? ((b[6] & 0xFF) << 8) | (b[7] & 0xFF) : -1;
+        } catch (IOException e) {
+            return -1;
+        }
+    }
+
+    /** 子 ClassLoader：门面/壳类父优先，分片私有类与 Baritone 子优先，实现节点间隔离。 */
+    public static final class AdapterClassLoader extends URLClassLoader {
+        private final RuntimeVersion rv;
+        private final Path adapterJar;
+
+        AdapterClassLoader(URL[] urls, ClassLoader parent, RuntimeVersion rv) {
+            super("altoclef-adapter-" + rv.node().id(), urls, parent);
+            this.rv = rv;
+            this.adapterJar = Path.of(urls[0].getPath());
+        }
+
+        public Path getAdapterJar() {
+            return adapterJar;
+        }
+
+        private static boolean isParentFirst(String name) {
+            for (String p : PARENT_FIRST_PREFIXES) {
+                if (name.equals(p) || name.startsWith(p)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> loaded = findLoadedClass(name);
+                if (loaded == null) {
+                    if (isParentFirst(name)) {
+                        loaded = super.loadClass(name, false);
+                    } else {
+                        try {
+                            loaded = findClass(name);
+                        } catch (ClassNotFoundException e) {
+                            loaded = super.loadClass(name, false);
+                        }
+                    }
+                }
+                if (resolve) {
+                    resolveClass(loaded);
+                }
+                return loaded;
+            }
+        }
+
+        @Override
+        public String toString() {
+            return "AdapterClassLoader[" + rv.node().id() + "/" + rv.group().id() + "]";
+        }
+    }
+}

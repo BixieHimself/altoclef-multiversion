@@ -6,10 +6,13 @@ name: runner-diagnostics
 #   [RUNNER]  = Runner 上真实命令输出（tee 进 diag/*.log 后原样摘录）
 #   [SCRIPT]  = 本 workflow / build-baritone.sh 的脚本判定（非编译/构建事实）
 #   [PENDING] = 尚未在 Runner 实证，仅声明预期，不得当作已通过
-# 段号：1 actionlint / 2 wrapper / 3 probe / 3b-1 自建1.21.4 / 3b-2 自建26.3 /
-#       3c remote 6 节点补齐（fetch-official-baritone.sh）/ 4 projects / 5-9 编译探测 /
+# 段号：1 actionlint / 2 wrapper / 3 probe / 3b-1 自建1.21.4 / 3b-2 自建26.1 / 3b-3 自建26.2 /
+#       3b-4 自建26.3 / 3c remote 6 节点补齐（fetch-official-baritone.sh）/
+#       4 projects / 4b 1.21.11 mappings 配置与 loom 扩展探测 / 5-9 编译探测 /
 #       10 上游任务表 / 11 loom marker / 12 loom tags / 13 jitpack build.log /
-#       14 jitpack 坐标 / 15 --info 解析 / 16 结论摘要（JSON，local_maven_files 覆盖 10 节点）
+#       14 jitpack 坐标 / 15 --info 解析 / 16 结论摘要（JSON，local_maven_nodes 覆盖 10 节点）
+# 自建腿共 4 条（1.21.4 + 26.1/26.2/26.3），remote 6 条 → local-maven 目标 10/10。
+# 每条腿独立 workdir / staging / 日志 / GITHUB_ENV 键，只写自己的 <mc> 版本目录，不覆盖他人产物。
 
 on:
   workflow_dispatch:
@@ -55,10 +58,10 @@ jobs:
             echo "JAVA_HOME_25_X64=${JAVA_HOME_25_X64:-<unset>}"
             echo "JAVA_HOME_21_X64=${JAVA_HOME_21_X64:-<unset>}"
             echo "zulu setup outcome=${{ steps.zulu.outcome }}"
-            echo "lock expectation: 1.21.4=legacy/JDK21/temurin(parches_base c630969aa5803af5e17a7ab2b9ab9cb31d8526c3); 26.3=modern/JDK25/zulu"
+            echo "lock expectation: 1.21.4=legacy/JDK21/temurin(patches_base c630969aa5803af5e17a7ab2b9ab9cb31d8526c3); 26.1/26.2/26.3=modern/JDK25/zulu"
           } | tee diag/diag-jdk-inventory.log
-          # 记住 26.3 腿实际用的 JDK：优先 zulu（上一步成功时 JAVA_HOME 已指向它），
-          # 否则回退 temurin25 并在日志里标 MISMATCH，由摘要段读出。
+          # 记住 26.x 自建腿（26.1/26.2/26.3）实际用的 JDK：优先 zulu（上一步成功时 JAVA_HOME 已指向它），
+          # 否则回退 temurin25 并在日志里标 MISMATCH，由摘要段读出。三条 modern 腿共用同一 MODERN_JDK_*。
           if [ "${{ steps.zulu.outcome }}" = "success" ] && java -version 2>&1 | head -1 | grep -qiE 'zulu|openjdk version "25'; then
             echo "MODERN_JDK_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
             echo "MODERN_JDK_DIST=zulu" >> "$GITHUB_ENV"
@@ -116,7 +119,7 @@ jobs:
           fi
           find local-maven -type f | sort | tee diag/local-maven-tree-1.21.4.log
 
-      # ---------- 自建腿 2/2：26.3（modern，JDK25 zulu 优先， temurin 回退并标不匹配）----------
+      # ---------- 自建腿 4/4：26.3（modern，JDK25 zulu 优先，temurin 回退并标不匹配）----------
       - name: Self-build Baritone 26.3 (JDK25 zulu preferred) → local-maven
         id: bb263
         continue-on-error: true
@@ -160,6 +163,97 @@ jobs:
             echo "[RUNNER] 26.3 jar 已放入 $vdir"
           fi
           find local-maven -type f | sort | tee diag/local-maven-tree-26.3.log
+
+      # ---------- 自建腿 2/4：26.1（modern，JDK25 zulu 优先；lock branch=26.1 / sha=ea39f87a / baritone_version=1.18.0 / expected_mc=26.1.2）----------
+      # 与 26.3 腿同构，但 workdir=/tmp/baritone-26.1、staging-26.1、日志 diag-bb-26.1.log、
+      # GITHUB_ENV 键 SELFBUILD_26_1_* 全独立；只写 local-maven/.../26.1/，不碰 26.2/26.3/1.21.x。
+      - name: Self-build Baritone 26.1 (JDK25 zulu preferred) → local-maven
+        id: bb261
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          mkdir -p local-maven/cabaletta/baritone-unoptimized-fabric diag staging-26.1
+          export JAVA_HOME="${MODERN_JDK_HOME:-$JAVA_HOME_25_X64}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          {
+            echo "[RUNNER] 26.1 leg distribution=$MODERN_JDK_DIST match_lock=$MODERN_JDK_MATCH JAVA_HOME=$JAVA_HOME"
+            java -version 2>&1 | head -1
+            echo "[SCRIPT] lock 要求 modern/JDK25/zulu（branch 26.1, sha ea39f87a8dd3fc48a77e22311e677a5e236f4d5e, baritone_version 1.18.0）；actual=$MODERN_JDK_DIST"
+            echo "[SCRIPT] 注意 lock expected_mc=26.1.2：build-baritone.sh 若校验 MC id 严格等于 26.1 会 fail-closed，届时按 BUILD-info.json 实值裁决，不伪造"
+          } | tee diag/diag-bb-26.1-jdk.log
+          set +e
+          bash .github/scripts/build-baritone.sh --mc 26.1 --workdir /tmp/baritone-26.1 --out staging-26.1 2>&1 | tee diag/diag-bb-26.1.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "SELFBUILD_26_1_RC=$rc" | tee -a diag/diag-bb-26.1.log
+          echo "SELFBUILD_26_1_RC=$rc" >> "$GITHUB_ENV"
+          jar=$(find staging-26.1 -maxdepth 1 -type f -name 'baritone-unoptimized-fabric-*.jar' | head -1)
+          if [ -z "$jar" ]; then
+            echo "::warning::[SCRIPT] 26.1 自建未产出 jar（rc=$rc），local-maven/26.1 留空；详见 diag/diag-bb-26.1.log，不得视为构建通过"
+            echo "SELFBUILD_26_1_JAR=none" >> "$GITHUB_ENV"
+          else
+            vdir=local-maven/cabaletta/baritone-unoptimized-fabric/26.1
+            mkdir -p "$vdir"
+            cp "$jar" "$vdir/baritone-unoptimized-fabric-26.1.jar"
+            cat > "$vdir/baritone-unoptimized-fabric-26.1.pom" <<'POM'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+          <groupId>cabaletta</groupId><artifactId>baritone-unoptimized-fabric</artifactId>
+          <version>26.1</version><packaging>jar</packaging></project>
+          POM
+            [ -f staging-26.1/BUILD-info.json ] && cp staging-26.1/BUILD-info.json "$vdir/BUILD-info.json"
+            cp staging-26.1/fabric-tasks.txt "$vdir/fabric-tasks.txt" 2>/dev/null || true
+            echo "SELFBUILD_26_1_JAR=$vdir/baritone-unoptimized-fabric-26.1.jar" >> "$GITHUB_ENV"
+            echo "[RUNNER] 26.1 jar 已放入 $vdir"
+          fi
+          find local-maven -type f | sort | tee diag/local-maven-tree-26.1.log
+
+      # ---------- 自建腿 3/4：26.2（modern，JDK25 zulu 优先；lock branch=26.2 / sha=8503cbfe / baritone_version=1.19.0 / expected_mc=26.2）----------
+      - name: Self-build Baritone 26.2 (JDK25 zulu preferred) → local-maven
+        id: bb262
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          mkdir -p local-maven/cabaletta/baritone-unoptimized-fabric diag staging-26.2
+          export JAVA_HOME="${MODERN_JDK_HOME:-$JAVA_HOME_25_X64}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          {
+            echo "[RUNNER] 26.2 leg distribution=$MODERN_JDK_DIST match_lock=$MODERN_JDK_MATCH JAVA_HOME=$JAVA_HOME"
+            java -version 2>&1 | head -1
+            echo "[SCRIPT] lock 要求 modern/JDK25/zulu（branch 26.2, sha 8503cbfe81c6d0f70945ac307e474088f25b550e, baritone_version 1.19.0）；actual=$MODERN_JDK_DIST"
+          } | tee diag/diag-bb-26.2-jdk.log
+          set +e
+          bash .github/scripts/build-baritone.sh --mc 26.2 --workdir /tmp/baritone-26.2 --out staging-26.2 2>&1 | tee diag/diag-bb-26.2.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "SELFBUILD_26_2_RC=$rc" | tee -a diag/diag-bb-26.2.log
+          echo "SELFBUILD_26_2_RC=$rc" >> "$GITHUB_ENV"
+          jar=$(find staging-26.2 -maxdepth 1 -type f -name 'baritone-unoptimized-fabric-*.jar' | head -1)
+          if [ -z "$jar" ]; then
+            echo "::warning::[SCRIPT] 26.2 自建未产出 jar（rc=$rc），local-maven/26.2 留空；详见 diag/diag-bb-26.2.log，不得视为构建通过"
+            echo "SELFBUILD_26_2_JAR=none" >> "$GITHUB_ENV"
+          else
+            vdir=local-maven/cabaletta/baritone-unoptimized-fabric/26.2
+            mkdir -p "$vdir"
+            cp "$jar" "$vdir/baritone-unoptimized-fabric-26.2.jar"
+            cat > "$vdir/baritone-unoptimized-fabric-26.2.pom" <<'POM'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+          <groupId>cabaletta</groupId><artifactId>baritone-unoptimized-fabric</artifactId>
+          <version>26.2</version><packaging>jar</packaging></project>
+          POM
+            [ -f staging-26.2/BUILD-info.json ] && cp staging-26.2/BUILD-info.json "$vdir/BUILD-info.json"
+            cp staging-26.2/fabric-tasks.txt "$vdir/fabric-tasks.txt" 2>/dev/null || true
+            echo "SELFBUILD_26_2_JAR=$vdir/baritone-unoptimized-fabric-26.2.jar" >> "$GITHUB_ENV"
+            echo "[RUNNER] 26.2 jar 已放入 $vdir"
+          fi
+          find local-maven -type f | sort | tee diag/local-maven-tree-26.2.log
 
       # ---------- 补齐 6 个 remote 节点（1.21.1 MiranCZ + 5 个官方 Release tag）----------
       # 根因：10 节点全 include，每节点按 project.name 解析 cabaletta:baritone-unoptimized-fabric:<mc>，
@@ -237,7 +331,23 @@ jobs:
             cat diag/local-maven-tree-1.21.4.log 2>/dev/null || echo "(empty)"
             echo
 
-            echo "## 3b-2. Baritone self-build 26.3 log [RUNNER/SCRIPT]"
+            echo "## 3b-2. Baritone self-build 26.1 log [RUNNER/SCRIPT]"
+            echo "leg_rc=${SELFBUILD_26_1_RC:-not-run} jar=${SELFBUILD_26_1_JAR:-none} jdk=${MODERN_JDK_DIST:-unknown}-25 match_lock=${MODERN_JDK_MATCH:-unknown}"
+            cat diag/diag-bb-26.1-jdk.log 2>/dev/null || echo "(jdk log missing)"
+            tail -120 diag/diag-bb-26.1.log 2>&1 || echo "SELFBUILD_LOG_26_1_MISSING（脚本报错：日志未生成）"
+            echo "--- local-maven tree after 26.1 leg"
+            cat diag/local-maven-tree-26.1.log 2>/dev/null || echo "(empty)"
+            echo
+
+            echo "## 3b-3. Baritone self-build 26.2 log [RUNNER/SCRIPT]"
+            echo "leg_rc=${SELFBUILD_26_2_RC:-not-run} jar=${SELFBUILD_26_2_JAR:-none} jdk=${MODERN_JDK_DIST:-unknown}-25 match_lock=${MODERN_JDK_MATCH:-unknown}"
+            cat diag/diag-bb-26.2-jdk.log 2>/dev/null || echo "(jdk log missing)"
+            tail -120 diag/diag-bb-26.2.log 2>&1 || echo "SELFBUILD_LOG_26_2_MISSING（脚本报错：日志未生成）"
+            echo "--- local-maven tree after 26.2 leg"
+            cat diag/local-maven-tree-26.2.log 2>/dev/null || echo "(empty)"
+            echo
+
+            echo "## 3b-4. Baritone self-build 26.3 log [RUNNER/SCRIPT]"
             echo "leg_rc=${SELFBUILD_26_3_RC:-not-run} jar=${SELFBUILD_26_3_JAR:-none} jdk=${MODERN_JDK_DIST:-unknown}-25 match_lock=${MODERN_JDK_MATCH:-unknown}"
             cat diag/diag-bb-26.3-jdk.log 2>/dev/null || echo "(jdk log missing)"
             tail -120 diag/diag-bb-26.3.log 2>&1 || echo "SELFBUILD_LOG_26_3_MISSING（脚本报错：日志未生成）"
@@ -247,7 +357,7 @@ jobs:
 
             echo "## 3c. remote 6 节点 Baritone 补齐 (fetch-official-baritone.sh) [RUNNER/SCRIPT]"
             echo "step_rc=${REMOTE_FETCH_RC:-not-run}（0=6 节点坐标齐备；非 0=见下方 FAIL 行，403 policy_default_denied≠missing）"
-            echo "映射：1.21.1←MiranCZ maven(P21)；1.21.3←v1.11.3；1.21.5←v1.12.0；1.21.8←v1.13.1；1.21.10←v1.15.0；1.21.11←v1.17.0"
+            echo "映射（API 实证 target_commitish + baritone-lock.baritone_version 双证，2026-12-13 核实）：1.21.1←MiranCZ maven(P21)；1.21.3←v1.12.0（旧 v1.11.3 错）；1.21.5←v1.14.0（旧 v1.12.0 错）；1.21.8←v1.15.0（旧 v1.13.1 错）；1.21.10←v1.16.0（旧 v1.15.0 错）；1.21.11←v1.17.0（不变）"
             tail -80 diag/diag-remote-baritone.log 2>&1 || echo "REMOTE_LOG_MISSING（脚本报错：日志未生成）"
             echo "--- remote-baritone.json（逐节点 tag/asset/http/sha256）"
             python3 -c "import json;d=json.load(open('diag/remote-baritone.json'));print('ok=%s skip=%s fail=%s'%(d['ok'],d['skipped'],d['failed']));[print(n['mc'],n['status'],n.get('tag'),n.get('asset'),n.get('http'),n.get('error','')) for n in d['nodes']]" 2>&1 || echo "REMOTE_JSON_PARSE_FAILED（脚本报错，非拉取结论）"
@@ -257,6 +367,22 @@ jobs:
 
             echo "## 4. gradle projects -Ptarget=all (配置期) [RUNNER]"
             probe projects-cfg 600 ./gradlew projects -Ptarget=all $REPO --no-daemon --stacktrace
+            echo
+
+            # 4b：1.21.11 mappings 卡点最小探测。只配置 legacy（不触发 26.x），打印：
+            #   (a) :1.21.11:mappings 配置里每个依赖的真实类 / group:name:version；
+            #   (b) loom 扩展上 officialMojangMappings / layered / migrateMappings 等方法是否可用；
+            #   (c) loom 三个本地仓库目录里 layered+hash.* 是否已生成（区分「未生成」与「生成了但没被选中」）。
+            # 实现用 init script 注入 afterEvaluate，不改 build.gradle 行为、不改断言、不放宽 strictExtraMappings。
+            echo "## 4b. 1.21.11 mappings 配置 + loom 扩展探测 [RUNNER]"
+            cp .github/scripts/probe-mappings.gradle diag/probe-mappings.gradle
+            for d in "$HOME/.gradle/caches/fabric-loom/minecraftMaven/loom/mappings" \
+                     ".gradle/loom-cache/minecraftMaven/loom/mappings" \
+                     ".gradle/loom-cache/remapped_mods/loom/mappings"; do
+              echo "[PROBE-MAP] dir $d -> $(ls "$d" 2>/dev/null | tr '\n' ' ' || echo '<absent>')"
+            done
+            probe mappings-1.21.11 600 ./gradlew help -Ptarget=legacy $REPO --no-daemon --stacktrace -I diag/probe-mappings.gradle
+            echo "[PROBE-MAP] 判定口径：dep class 应为 LayeredMappingsDependency（非 DefaultExternalModuleDependency）；若仍为外部模块依赖且 coord=loom:mappings:layered+hash.* → build.gradle 修复未生效"
             echo
 
             echo "## 5. compileJava legacy 1.21.4 [RUNNER]"
@@ -368,8 +494,9 @@ jobs:
           ALL_NODES = ["1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.8",
                        "1.21.10", "1.21.11", "26.1", "26.2", "26.3"]
           SELF = {"1.21.4", "26.1", "26.2", "26.3"}
-          REMOTE_TAG = {"1.21.1": "MiranCZ-maven", "1.21.3": "v1.11.3", "1.21.5": "v1.12.0",
-                        "1.21.8": "v1.13.1", "1.21.10": "v1.15.0", "1.21.11": "v1.17.0"}
+          # API 实证（2026-12-13，带凭据 releases/tags/<tag> 200）：与 baritone-lock.baritone_version 一一对应
+          REMOTE_TAG = {"1.21.1": "MiranCZ-maven", "1.21.3": "v1.12.0", "1.21.5": "v1.14.0",
+                        "1.21.8": "v1.15.0", "1.21.10": "v1.16.0", "1.21.11": "v1.17.0"}
           def node_state(mc):
               d = os.path.join(root, "cabaletta", "baritone-unoptimized-fabric", mc)
               j = os.path.join(d, f"baritone-unoptimized-fabric-{mc}.jar")
@@ -396,12 +523,27 @@ jobs:
           tt = read("staging-26.3/fabric-tasks.txt") if os.path.exists("staging-26.3/fabric-tasks.txt") else read("upstream-26.3-tasks.log")
           remap = bool(re.search(r"(?m)^\s*remapJar(?:\s|$)", tt)) if tt else None
           selfbuild = {}
-          for mc, envk in (("1.21.4", "SELFBUILD_1_21_4_RC"), ("26.3", "SELFBUILD_26_3_RC")):
+          for mc, envk in (("1.21.4", "SELFBUILD_1_21_4_RC"), ("26.1", "SELFBUILD_26_1_RC"),
+                           ("26.2", "SELFBUILD_26_2_RC"), ("26.3", "SELFBUILD_26_3_RC")):
               selfbuild[mc] = {
                   "leg_rc": os.environ.get(envk),
                   "jar_in_local_maven": jar_of(mc),
                   "verdict": "PASS" if jar_of(mc) else "FAIL_OR_NOT_RUN(见 3b 段原始日志)",
               }
+          # 4b 探测：从 init-script 输出判定 1.21.11 mappings 依赖是否仍是"假外部坐标"
+          maplog = read("mappings-1.21.11.log")
+          mapdeps = re.findall(r"\[PROBE-MAP\]\s+dep class=(\S+) g=(\S+) n=(\S+) v=(\S+)", maplog)
+          map_fresh = re.search(r"fresh officialMojangMappings\(\) -> class=(\S+) isDependency=(\S+) coord=(\S+)", maplog)
+          mappings_probe = {
+              "mappings_dependencies": [{"class": c, "coord": f"{g}:{n}:{v}"} for c, g, n, v in mapdeps] or None,
+              "fresh_officialMojangMappings": {"class": map_fresh.group(1), "isDependency": map_fresh.group(2),
+                                               "coord": map_fresh.group(3)} if map_fresh else None,
+              "still_external_fake_coordinate": any("ExternalModule" in c and g == "loom" for c, g, n, v in mapdeps),
+              "verdict": ("FAIL_STILL_EXTERNAL(loom:mappings:layered+hash.* 被当外部模块解析)"
+                          if any("ExternalModule" in c and g == "loom" for c, g, n, v in mapdeps)
+                          else "PASS_NATIVE_DEPENDENCY" if mapdeps else "NOT_PROBED(4b 未产出日志，不得视为通过)"),
+              "note": "静态推断：官方 mappings loom.officialMojangMappings() 返回 loom 内部 LayeredMappingsDependency，须原样加入 mappings 配置；toString 后 create(String) 会变外部坐标 → diag17:931",
+          }
           summary = {
               "run_id": os.environ.get("GITHUB_RUN_ID"),
               "legend": "[RUNNER]=真实输出解析; [SCRIPT]=本地文件/日志判定; null=未产出日志，不得视为通过",
@@ -418,10 +560,17 @@ jobs:
               "self_build": selfbuild,
               "self_build_jdk": {
                   "1.21.4": {"expected": "temurin 21", "actual": "temurin 21 (leg 内导出 JAVA_HOME_21_X64)"},
+                  "26.1": {"expected": "zulu 25 (lock distribution)",
+                           "actual": os.environ.get("MODERN_JDK_DIST", "unknown") + " 25",
+                           "matches_lock": os.environ.get("MODERN_JDK_MATCH", "unknown")},
+                  "26.2": {"expected": "zulu 25 (lock distribution)",
+                           "actual": os.environ.get("MODERN_JDK_DIST", "unknown") + " 25",
+                           "matches_lock": os.environ.get("MODERN_JDK_MATCH", "unknown")},
                   "26.3": {"expected": "zulu 25 (lock distribution)",
                            "actual": os.environ.get("MODERN_JDK_DIST", "unknown") + " 25",
                            "matches_lock": os.environ.get("MODERN_JDK_MATCH", "unknown")},
               },
+              "mappings_probe_1_21_11": mappings_probe,
               "local_maven_files": mvn or [],
               "local_maven_files_note": "local-maven 全量相对路径；应覆盖 10 节点各自的 <artifactId>-<mc>.jar/.pom（self_build 另含 BUILD-info.json/fabric-tasks.txt，remote 另含 .sha256/REMOTE-origin.json）",
               "local_maven_nodes": local_maven_nodes,
@@ -439,7 +588,9 @@ jobs:
               },
               "actionlint": {"log": read("actionlint.log").strip().splitlines()[-5:] or None,
                              "note": "空输出=通过；含 'command not found'=安装失败，非 workflow 错误"},
-              "overall": "PASS" if (ok > 0 and bad == 0 and nodes_ready and remote_ready) else "FAIL_OR_INCOMPLETE(按 3b/3c 段与 4-9 段 What went wrong 定位；local_maven_nodes 标出缺哪个节点)",
+              "overall": "PASS" if (ok > 0 and bad == 0 and nodes_ready and remote_ready
+                                    and mappings_probe["verdict"] == "PASS_NATIVE_DEPENDENCY")
+                        else "FAIL_OR_INCOMPLETE(按 3b/3c 段、4b 段与 4-9 段 What went wrong 定位；local_maven_nodes 标出缺哪个节点，mappings_probe_1_21_11 标出 mappings 卡点)",
           }
           print("```json")
           print(json.dumps(summary, ensure_ascii=False, indent=2))

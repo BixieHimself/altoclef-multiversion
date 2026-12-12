@@ -1,0 +1,129 @@
+package adris.altoclef.universal;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+
+/**
+ * 通用壳入口（fabric.mod.json entrypoints.main 指向本类）。
+ *
+ * 实现 Fabric 的 {@code net.fabricmc.api.ModInitializer} 语义（public 无参构造 + public void onInitialize()），
+ * 但**不 implements 该接口、不 import fabric-loader**：壳 jar 因此不需要 fabric-loader 在编译期可见，
+ * 也不会因 Loader API 在 0.15.11 ~ 0.19.5 之间的包移动而链接失败。Fabric 按名反射调用 onInitialize()，
+ * 契约与实现接口等价（待 Runner 实机验证：各 Loader 档位是否都接受「duck-typed」ModInitializer；
+ * 若某档位拒绝，退路是加 compileOnly fabric-loader 并 implements ModInitializer，壳逻辑不变）。
+ *
+ * 启动链（任一步失败都抛异常终止，绝不静默降级、绝不加载第二个分片）：
+ *   FabricLoader -> minecraft 版本串 -> RuntimeVersion.detect()（节点/族/Java）
+ *     -> AdapterManifest.loadDefault() + requireCompatible()
+ *     -> AdapterLoader.load(gameDir, rv, manifest)
+ *     -> handle.initialize()（反射调分片 Adapter.onInitialize(RuntimeVersion)）
+ */
+public final class UniversalEntrypoint {
+
+    public UniversalEntrypoint() {
+    }
+
+    /** Fabric 调用的入口，签名与 ModInitializer#onInitialize 一致。 */
+    public void onInitialize() {
+        RuntimeVersion rv;
+        try {
+            rv = RuntimeVersion.detect();
+        } catch (RuntimeException e) {
+            throw bootFailure("步骤 1/4 版本探测失败", e);
+        }
+        System.out.println("[AltoClef][shell] " + rv);
+        if (rv.reusedNeighbor()) {
+            // 明确告知「复用邻近产物」，不静默
+            System.err.println("[AltoClef][shell] 警告：" + rv.note());
+        }
+        checkRuntimeJava(rv);
+
+        AdapterManifest manifest;
+        AdapterManifest.Entry entry;
+        try {
+            manifest = AdapterManifest.loadDefault();
+            entry = manifest.requireCompatible(rv);
+        } catch (RuntimeException e) {
+            throw bootFailure("步骤 2/4 解析 adapters/manifest.json 或校验节点 " + rv.node().id() + " 失败", e);
+        }
+        System.out.println("[AltoClef][shell] 选中分片 " + entry
+                + (entry.hasRealSha() ? "" : "（sha256 未回填，装载阶段会拒绝）"));
+
+        Path gameDir = readGameDir();
+        AdapterLoader.AdapterHandle handle;
+        try {
+            handle = AdapterLoader.load(gameDir, rv, manifest);
+        } catch (RuntimeException e) {
+            throw bootFailure("步骤 3/4 装载分片 " + rv.node().id() + " 失败", e);
+        }
+        System.out.println("[AltoClef][shell] 分片已隔离加载：" + handle.classLoader
+                + "，解压目录=" + handle.extractDir);
+
+        try {
+            handle.initialize();
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            throw bootFailure("步骤 4/4 分片 " + rv.node().id() + " 的 onInitialize 抛出异常", cause);
+        } catch (ReflectiveOperationException e) {
+            throw bootFailure("步骤 4/4 调用分片 onInitialize(RuntimeVersion) 失败（分片入口契约："
+                    + "public 无参构造 + public void onInitialize(RuntimeVersion)）", e);
+        }
+        System.out.println("[AltoClef][shell] 初始化完成，族=" + rv.group().id()
+                + "，节点=" + rv.node().id() + "，javaTarget=" + rv.javaTarget());
+    }
+
+    /** 启动前置检查：26.x 分片是 Java 25 class，Java 21 JVM 跑必然炸，提前给人话错误。 */
+    private static void checkRuntimeJava(RuntimeVersion rv) {
+        int current = Runtime.version().feature();
+        if (rv.node().javaTarget() > current) {
+            throw bootFailure("Java 版本不匹配：节点 " + rv.node().id() + "（族 " + rv.group().id()
+                    + "）的分片编译目标为 Java " + rv.node().javaTarget() + "（class major "
+                    + rv.javaTargetMajor() + "），当前 JVM 为 Java " + current
+                    + "。26.1/26.2/26.3 请用 Java 25 启动；1.21.x 用 Java 21+ 即可。", null);
+        }
+    }
+
+    /** 反射取 gameDir：FabricLoader.getInstance().getGameDir() -> Path。 */
+    private static Path readGameDir() {
+        try {
+            Class<?> loader = Class.forName("net.fabricmc.loader.api.FabricLoader");
+            Object instance = loader.getMethod("getInstance").invoke(null);
+            Object p = loader.getMethod("getGameDir").invoke(instance);
+            if (p instanceof Path path) {
+                return path;
+            }
+            // 兜底：老版本返回 File
+            return Path.of(String.valueOf(p));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw bootFailure("无法通过 FabricLoader.getGameDir() 取得实例目录（分片解压根目录 "
+                    + ".altoclef/adapters/<node>/ 需要它）", e);
+        }
+    }
+
+    private static IllegalStateException bootFailure(String stage, Throwable cause) {
+        String msg = "[AltoClef][通用壳] 启动失败 —— " + stage
+                + "。不会降级到其他节点、不会加载第二份分片。"
+                + (cause == null ? "" : " 原因: " + cause);
+        System.err.println(msg);
+        return cause == null ? new IllegalStateException(msg) : new IllegalStateException(msg, cause);
+    }
+
+    /** 供诊断 mod（/altoclef shell diag）调用，返回当前装载状态，不触发装载。 */
+    public static String diagnose() {
+        RuntimeVersion rv;
+        try {
+            rv = RuntimeVersion.detect();
+        } catch (RuntimeException e) {
+            return "版本探测失败: " + e;
+        }
+        AdapterLoader.AdapterHandle h = AdapterLoader.current();
+        return rv + "\n已装载分片: " + (h == null ? "无" : h.entry + " @ " + h.extractDir);
+    }
+
+    /** 仅用于本地单测（无 Fabric 环境）：传入版本串走完整解析，不装载。 */
+    public static RuntimeVersion parseForTest(String mcVersion) {
+        Method unused = null; // 保持 JDK-only，无反射依赖
+        return RuntimeVersion.parse(mcVersion);
+    }
+}

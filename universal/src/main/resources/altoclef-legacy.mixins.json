@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "adris.altoclef.compat.legacy",
+  "plugin": "adris.altoclef.universal.VersionMixinPlugin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "altoclef-legacy.refmap.json",
+  "mixins": [],
+  "client": [
+    "AltoClefLegacyMixin",
+    "BaritoneLegacyBridgeMixin",
+    "v1_21_1.Minecraft1211Mixin",
+    "v1_21_3.Minecraft1213Mixin",
+    "v1_21_4.Minecraft1214Mixin",
+    "v1_21_5.Minecraft1215Mixin",
+    "v1_21_8.Minecraft1218Mixin",
+    "v1_21_10.Minecraft12110Mixin",
+    "v1_21_11.Minecraft12111Mixin"
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1,
+    "maxShiftBy": 3
+  },
+  "overwrites": {
+    "requireMod": 0
+  }
+}

@@ -1,0 +1,243 @@
+name: universal
+
+# 通用壳（单 jar 覆盖 1.21.1 ~ 26.3）构建 + 云端静态冒烟。
+# 触发：手动 dispatch；或 build.yml 全绿（10 节点 gate success）后 workflow_run 自动接棒。
+# 分片来源优先级：同 run / 触发 run 的 build.yml artifact altoclef-<node>（build.yml 现有出口，
+#   .github/scripts/collect-jar.sh 产物）→ 缺失时 --build 调现有 :<node>:build + collect-jar.sh 兜底。
+# 绝不改根 10 节点链、不改 universal/ 源文件；只产 build/universal-dist 下的单一交付 jar。
+# 门禁边界：本 workflow 只做静态冒烟（jar 内 JSON/class/清单结构），不调用 mc-runtime-test
+#   （编译链未全绿，游戏内测试门槛未到）；实机装载仍为待 Runner 实测。
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: '复用哪个 build.yml run 的 altoclef-* artifact（留空=用 workflow_run 触发 run 或本 run 现构建）'
+        required: false
+        default: ''
+      allow_incomplete:
+        description: '分片不齐时仍产出带 INCOMPLETE 标记的包（仅供诊断，job 仍失败）'
+        required: false
+        default: false
+        type: boolean
+  workflow_run:
+    workflows: ['build']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: universal-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GRADLE_OPTS: '-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false'
+
+jobs:
+  assemble-smoke:
+    # workflow_run 仅在 build 成功时接棒；dispatch 恒跑。
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Gradle JVM 25 + toolchain JDK 21 (壳 release=21)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            25
+            21
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-key: universal-shell
+
+      - name: Resolve source run id
+        id: src
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_RUN: ${{ inputs.source_run }}
+          WR_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -e
+          rid="${INPUT_RUN:-$WR_RUN}"
+          if [ -z "$rid" ]; then
+            repo="${GITHUB_REPOSITORY}"
+            rid="$(gh api "repos/$repo/actions/workflows/build.yml/runs?status=success&per_page=1" \
+              --jq '.workflow_runs[0].id' || true)"
+            [ -n "$rid" ] && [ "$rid" != "null" ] || rid=""
+          fi
+          echo "source build run id=${rid:-<none>}"
+          echo "run_id=$rid" >> "$GITHUB_OUTPUT"
+
+      - name: Download 10 node artifacts from build.yml (复用现有产物)
+        if: steps.src.outputs.run_id != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ steps.src.outputs.run_id }}
+        run: |
+          set -e
+          mkdir -p node-dist diag
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'altoclef-*' --dir node-dist 2>&1 | tee diag/download-nodes.log || {
+            echo "::warning::artifact 下载失败/部分缺失，交由 build-adapters.sh --build 兜底" >&2
+          }
+          find node-dist -type f | sort | tee diag/node-dist-tree.log
+
+      - name: 1/3 build-adapters.sh（收集 10 分片 + 实值 manifest）
+        id: collect
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          args=(--root "$PWD" --staging "$PWD/build/universal-staging" --dist "$PWD/node-dist")
+          if [ ! -s node-dist-tree.log ] || [ "$(find node-dist -name '*.jar' 2>/dev/null | wc -l)" -lt 10 ]; then
+            args+=(--build)   # 只调现有 :<node>:build + collect-jar.sh，不新写构建逻辑
+          fi
+          [ "${{ inputs.allow_incomplete }}" = "true" ] || args+=(--require-all)
+          bash tools/build-adapters.sh "${args[@]}" 2>&1 | tee diag/build-adapters.log
+          echo "rc=${PIPESTATUS[0]}"
+      - name: 2/3 verify-adapter.sh（逐分片硬校验）
+        id: verify
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          extra=""
+          [ "${{ inputs.allow_incomplete }}" = "true" ] && extra="--allow-missing"
+          bash tools/verify-adapter.sh --staging "$PWD/build/universal-staging" \
+            --json diag/verify-adapter.json $extra 2>&1 | tee diag/verify-adapter.log
+          echo "rc=${PIPESTATUS[0]}"
+      - name: 3/3 assemble-universal.sh（产单一交付 jar）
+        id: assemble
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          extra=""
+          [ "${{ inputs.allow_incomplete }}" = "true" ] && extra="--allow-incomplete"
+          bash tools/assemble-universal.sh --root "$PWD" --staging "$PWD/build/universal-staging" \
+            --dist "$PWD/build/universal-dist" $extra 2>&1 | tee diag/assemble-universal.log
+          echo "rc=${PIPESTATUS[0]}"
+
+      # ---------------- 云端冒烟：只静态校验壳内结构，不启动游戏 ----------------
+      - name: Smoke 通用壳 jar（fabric.mod.json / mixin configs / manifest / 无 MC-Baritone class）
+        id: smoke
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          jar="$(find build/universal-dist -maxdepth 1 -name 'altoclef-universal-*.jar' | sort | tail -1)"
+          if [ -z "$jar" ]; then echo "::error::无交付 jar，冒烟无法进行" >&2; exit 1; fi
+          echo "smoke target: $jar"
+          unzip -tqq "$jar" || { echo "::error::交付 jar zip 损坏" >&2; exit 1; }
+          python3 - "$jar" <<'PY' 2>&1 | tee diag/smoke-static.log
+          import json, sys, zipfile, re, hashlib
+          z = zipfile.ZipFile(sys.argv[1])
+          names = z.namelist()
+          fails = []
+          def need(cond, msg):
+              (print("PASS " + msg) if cond else (fails.append(msg), print("FAIL " + msg)))
+          def load(n):
+              return json.loads(z.read(n).decode("utf-8"))
+          # A. fabric.mod.json：depends.minecraft / depends.java 必须是 OR 数组且覆盖 10 节点
+          fm = load("fabric.mod.json")
+          dep = fm.get("depends", {})
+          mc = dep.get("minecraft"); jv = dep.get("java")
+          need(isinstance(mc, list) and len(mc) > 1, "depends.minecraft 为 OR 数组")
+          need(isinstance(jv, list) and len(jv) > 1, "depends.java 为 OR 数组（>=21 / >=25）")
+          nodes = ["1.21.1","1.21.3","1.21.4","1.21.5","1.21.8","1.21.10","1.21.11","26.1","26.2","26.3"]
+          blob = " ".join(mc) if isinstance(mc, list) else str(mc)
+          need(all(n in blob for n in nodes), "depends.minecraft OR 覆盖 10 节点（含 1.21.11 与 26.1~26.3）")
+          need(any(x.strip() == ">=21" for x in jv) and any(x.strip() == ">=25" for x in jv),
+               "depends.java 同时含 >=21 与 >=25")
+          cfgs = [c.get("config") for c in fm.get("mixins", [])]
+          need(sorted(cfgs) == ["altoclef-legacy.mixins.json", "altoclef-modern.mixins.json"],
+               "fabric.mod.json mixins 指向 legacy+modern 两个 config")
+          # B. 两个 mixin config：plugin 与 compatibilityLevel
+          want = {"altoclef-legacy.mixins.json": "JAVA_21", "altoclef-modern.mixins.json": "JAVA_25"}
+          for cfg, lvl in want.items():
+              need(cfg in names, f"壳内含 {cfg}")
+              if cfg not in names: continue
+              d = load(cfg)
+              need(d.get("plugin") == "adris.altoclef.universal.VersionMixinPlugin",
+                   f"{cfg} plugin=VersionMixinPlugin")
+              need(d.get("compatibilityLevel") == lvl, f"{cfg} compatibilityLevel={lvl}")
+          # C. manifest：10 节点 + file/sha256/group/javaTarget 自洽，且与壳内分片逐字节一致
+          man = load("adapters/manifest.json")
+          need(len(man.get("nodes", {})) == 10, "manifest 节点数=10")
+          need(set(man["nodes"]) == set(nodes), "manifest 节点集合与 lock 一致")
+          for n, e in man["nodes"].items():
+              p = "adapters/" + e["file"]
+              need(p in names, f"壳内嵌分片 {p}（节点 {n}）")
+              if p in names:
+                  need(re.fullmatch(r"[0-9a-f]{64}", str(e.get("sha256", ""))) is not None,
+                       f"节点 {n} sha256 为 64 位实值")
+                  need(hashlib.sha256(z.read(p)).hexdigest() == e.get("sha256"), f"节点 {n} 壳内分片 sha256 匹配")
+              need(e.get("group") == ("legacy" if n.startswith("1.21") else "modern"), f"节点 {n} group 正确")
+              need(e.get("javaTarget") == (21 if n.startswith("1.21") else 25), f"节点 {n} javaTarget 正确")
+          need(man.get("complete") is True, "manifest.complete=true（10/10 分片齐备）")
+          # D. 壳自身 class：不得含 net.minecraft / baritone 类；入口与插件类在场；major=65
+          bad = [n for n in names if n.endswith(".class") and
+                 (n.startswith("net/minecraft/") or n.startswith("baritone/") or "/baritone/" in n)]
+          need(not bad, "壳内无 net.minecraft/** 与 baritone/** class" + (f"（发现 {bad[:5]}）" if bad else ""))
+          need("adris/altoclef/universal/UniversalEntrypoint.class" in names, "壳内含 UniversalEntrypoint")
+          need("adris/altoclef/universal/VersionMixinPlugin.class" in names, "壳内含 VersionMixinPlugin")
+          b = z.read("adris/altoclef/universal/UniversalEntrypoint.class")
+          major = (b[6] << 8) | b[7]
+          need(major == 65, f"壳 class major=65（实测 {major}）")
+          print("SMOKE_RESULT=" + ("PASS" if not fails else "FAIL:" + ";".join(fails)))
+          sys.exit(1 if fails else 0)
+          PY
+          echo "rc=${PIPESTATUS[0]}"
+
+      - name: Gate（三步 + 冒烟全绿且包完整才放行）
+        id: gate
+        run: |
+          set -e
+          for s in collect verify assemble smoke; do
+            v="$(grep -m1 '^rc=' "diag/$s.log" 2>/dev/null || echo 'rc=1')"
+            echo "$s: $v"
+            [ "$v" = "rc=0" ] || { echo "::error::$s 未通过（$v）" >&2; exit 1; }
+          done
+          grep -q 'SMOKE_RESULT=PASS' diag/smoke-static.log || { echo "::error::静态冒烟未全 PASS" >&2; exit 1; }
+          test ! -e build/universal-dist/INCOMPLETE.flag || { echo "::error::产物带 INCOMPLETE 标记" >&2; exit 1; }
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Summary + job summary
+        if: always()
+        run: |
+          {
+            echo "## Universal 通用包"
+            echo "collect=${{ steps.collect.outcome }} verify=${{ steps.verify.outcome }} assemble=${{ steps.assemble.outcome }} smoke=${{ steps.smoke.outcome }}"
+            echo "gate=${{ steps.gate.outcome }}"
+            cat build/universal-staging/build-adapters.report 2>/dev/null || true
+            cat build/universal-dist/BUILD-info.json 2>/dev/null || true
+            tail -5 diag/smoke-static.log 2>/dev/null || true
+            echo "边界：仅静态冒烟；未调用 mc-runtime-test，实机装载待 Runner 实测。"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload universal jar + diag（失败也归档）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-diag
+          path: |
+            build/universal-dist/
+            build/universal-staging/manifest.json
+            diag/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload deliverable jar（仅完整包）
+        if: steps.gate.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: altoclef-universal
+          path: build/universal-dist/altoclef-universal-*.jar
+          retention-days: 30
+          if-no-files-found: error

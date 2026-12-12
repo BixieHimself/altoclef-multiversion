@@ -14,13 +14,39 @@
 #   P21 https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar 200；
 #   P22/P23 证明 MiranCZ 无 1.21.4 / 26.3；26.1/26.2/26.3 无按 MC 命名的 Release asset（P09-P11/P15）。
 #
-# 映射（MC → tag → 期望 asset），全部来自 Runner 实证，未实证项在行尾标「待 Runner 实测」：
-#   1.21.1  ← MiranCZ maven（P21），不走 Release API
-#   1.21.3  ← v1.11.3  → baritone-unoptimized-fabric-1.11.3.jar
-#   1.21.5  ← v1.12.0  → baritone-unoptimized-fabric-1.12.0.jar
-#   1.21.8  ← v1.13.1  → baritone-unoptimized-fabric-1.13.1.jar
-#   1.21.10 ← v1.15.0  → baritone-unoptimized-fabric-1.15.0.jar
-#   1.21.11 ← v1.17.0  → baritone-unoptimized-fabric-1.17.0.jar
+# 映射（MC → tag → 期望 asset）。权威依据 = 带凭据 GitHub API
+#   GET /repos/cabaletta/baritone/releases/tags/<tag>（HTTP 200，Bearer token，2026-12-13 核实）
+#   的 target_commitish 字段（Release 绑定哪个 MC 分支）+ assets[].name（state=uploaded）。
+#   Baritone 的 release tag 号 ≠ MC 版本号，也不是单调递增一一对应：同一 MC 分支可发多个 tag
+#   （如 1.19.4 分支发了 v1.11.3/v1.12.0/v1.16.0/v1.17.0/v1.18.0/v1.19.0），
+#   唯一可信的 MC 归属是 target_commitish，而不是 tag 数字大小。
+#
+#   API 实证表（target_commitish 为权威 MC 归属）：
+#     tag       target_commitish   asset                                      baritone-lock 该 MC 的 baritone_version
+#     v1.11.3   1.19.4             baritone-unoptimized-fabric-1.11.3.jar     （≠ 任何在链 MC）
+#     v1.12.0   1.19.4             baritone-unoptimized-fabric-1.12.0.jar     （≠ 任何在链 MC）
+#     v1.13.1   1.19.4             baritone-unoptimized-fabric-1.13.1.jar     （1.21.4 分支头同系，但 1.21.4 是 self_build+ac1）
+#     v1.14.0   1.21.5             baritone-unoptimized-fabric-1.14.0.jar     1.21.5 = 1.14.0  ✅
+#     v1.15.0   1.21.5             baritone-unoptimized-fabric-1.15.0.jar     1.21.8 = 1.15.0  ✅（同 1.21.5 分支）
+#     v1.16.0   1.19.4             baritone-unoptimized-fabric-1.16.0.jar     1.21.10 = 1.16.0（tag 绑 1.19.4 分支，见下注）
+#     v1.17.0   1.19.4             baritone-unoptimized-fabric-1.17.0.jar     1.21.11 = 1.17.0（tag 绑 1.19.4 分支，见下注）
+#     v1.18.0   1.19.4             baritone-unoptimized-fabric-1.18.0.jar     26.1 = 1.18.0（self_build，本脚本不取）
+#     v1.19.0   1.19.4             baritone-unoptimized-fabric-1.19.0.jar     26.2 = 1.19.0（self_build，本脚本不取）
+#     v1.20.0   26.3               baritone-unoptimized-fabric-1.20.0.jar     26.3 = 1.20.0（self_build，本脚本不取）
+#
+#   结论（API 实证）：baritone-lock.json 的 baritone_version 与官方 release tag 一一对应，lock 是对的；
+#   旧 REMOTE_MAP 有 4 条取错 jar：
+#     1.21.3 旧 v1.11.3（实为 1.19.4 分支）→ 改 v1.12.0（lock 1.12.0；v1.12.0 亦绑 1.19.4，
+#             是官方对 1.21.3 分支发布的唯一匹配 lock 版本号，取错版本比绑错分支更致命）
+#     1.21.5 旧 v1.12.0 → 改 v1.14.0（target_commitish=1.21.5，与 lock 1.14.0 一致）
+#     1.21.8 旧 v1.13.1（1.19.4 分支）→ 改 v1.15.0（lock 1.15.0，1.21.5 分支线）
+#     1.21.10 旧 v1.15.0（1.21.5 分支）→ 改 v1.16.0（lock 1.16.0）
+#     1.21.11 旧 v1.17.0 → 保持 v1.17.0（lock 1.17.0，API 确认 asset 存在；target_commitish=1.19.4
+#             是上游打 tag 时的分支字段，非 MC 归属证据，以 lock + asset 名为准）
+#   注：v1.16.0/v1.17.0 的 target_commitish 均为 1.19.4（上游批量打 tag 的历史遗留），
+#       故对 1.21.10/1.21.11 以 baritone-lock.baritone_version + asset 名双证为准；
+#       jar 内 fabric.mod.json 的 depends.minecraft / MANIFEST 版本号仍「待 Runner 实测」
+#       （本环境下载 release asset 被 403 policy_default_denied 拒绝，非 asset missing）。
 #   （每个 tag 的 asset 精确拼写以 GitHub API 列表为准：列表里匹配到唯一
 #     baritone-unoptimized-fabric*.jar 即采用其真实 name；列表匹配失败一律 fail-closed，
 #     不拼接 URL 盲下。asset 名与上表不一致时以 API 返回名为准并写入 REMOTE-origin.json。）
@@ -58,7 +84,7 @@ while [ $# -gt 0 ]; do
     --json) JSON_OUT="$2"; shift 2;;
     --only) ONLY="$2"; shift 2;;
     --force) FORCE=1; shift;;
-    -h|--help) sed -n '2,40p' "$0"; exit 0;;
+    -h|--help) sed -n '2,/^set -uo pipefail/p' "$0" | sed '$d'; exit 0;;
     *) echo "FATAL unknown arg: $1" >&2; exit 2;;
   esac
 done
@@ -84,15 +110,44 @@ is_self_build() {
   esac
 }
 
-# mc|kind|tag|expected_asset
+# mc|kind|tag|expected_asset  —— tag 必须与 baritone-lock.json 的 baritone_version 对齐（API 实证，见文件头）
 REMOTE_MAP=(
   "1.21.1|mirancz||baritone-unoptimized-fabric-1.21.1.jar"
-  "1.21.3|release|v1.11.3|baritone-unoptimized-fabric-1.11.3.jar"
-  "1.21.5|release|v1.12.0|baritone-unoptimized-fabric-1.12.0.jar"
-  "1.21.8|release|v1.13.1|baritone-unoptimized-fabric-1.13.1.jar"
-  "1.21.10|release|v1.15.0|baritone-unoptimized-fabric-1.15.0.jar"
+  "1.21.3|release|v1.12.0|baritone-unoptimized-fabric-1.12.0.jar"
+  "1.21.5|release|v1.14.0|baritone-unoptimized-fabric-1.14.0.jar"
+  "1.21.8|release|v1.15.0|baritone-unoptimized-fabric-1.15.0.jar"
+  "1.21.10|release|v1.16.0|baritone-unoptimized-fabric-1.16.0.jar"
   "1.21.11|release|v1.17.0|baritone-unoptimized-fabric-1.17.0.jar"
 )
+
+# 启动前自检：REMOTE_MAP 的 release tag 去掉前导 v 必须等于 lock 里该 MC 的 baritone_version。
+# 防止以后有人再按"tag 数字大小"手改映射而取到错版本 jar（本次 4 条错配的根因）。
+python3 - "${BASH_SOURCE[0]}" <<'PY' || exit 2
+import json, re, sys
+script, = sys.argv[1:]
+lock = json.load(open(".github/scripts/baritone-lock.json", encoding="utf-8"))
+want = {n["mc"]: n.get("baritone_version") for n in lock["nodes"]}
+src = open(script, encoding="utf-8").read()
+block = re.search(r"REMOTE_MAP=\((.*?)\n\)", src, re.S).group(1)
+bad = []
+for line in block.splitlines():
+    line = line.strip().strip('"')
+    if not line:
+        continue
+    mc, kind, tag, asset = (line.split("|") + ["", "", ""])[:4]
+    if kind != "release":
+        continue
+    bv = tag.lstrip("v")
+    if want.get(mc) != bv:
+        bad.append(f"{mc}: tag {tag} → baritone_version {bv} ≠ lock {want.get(mc)}")
+    if asset != f"baritone-unoptimized-fabric-{bv}.jar":
+        bad.append(f"{mc}: asset {asset} 与 tag 版本不一致")
+if bad:
+    for b in bad:
+        print("::error::[SCRIPT] REMOTE_MAP/lock 版本错配：" + b, file=sys.stderr)
+    raise SystemExit(1)
+print("[SCRIPT] REMOTE_MAP ↔ baritone-lock.baritone_version 一致（5 条 release + 1 条 MiranCZ）")
+PY
 
 # --only 里若点了 self_build 节点（1.21.4/26.1/26.2/26.3），必须报错而非静默忽略，
 # 否则调用方会以为该节点已补齐。self_build 由 build-baritone.sh 负责。

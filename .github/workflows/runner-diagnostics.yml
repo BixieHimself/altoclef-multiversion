@@ -18,12 +18,44 @@ jobs:
           java-version: '25'
           cache: gradle
 
+      - name: Setup JDK 21 (Baritone self-build leg)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build local Baritone maven for 1.21.4
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p local-maven/cabaletta/baritone-unoptimized-fabric
+          bash .github/scripts/build-baritone.sh --mc 1.21.4 --workdir /tmp/baritone-1.21.4 --out staging-1.21.4 2>&1 | tee diag-bb-1.21.4.log || true
+          jar=$(find staging-1.21.4 -maxdepth 1 -type f -name 'baritone-unoptimized-fabric-*.jar' | head -1)
+          if [ -z "$jar" ]; then echo "::warning::1.21.4 自建未产出 jar，本地 maven 留空（诊断如实记录）"; else
+            vdir=local-maven/cabaletta/baritone-unoptimized-fabric/1.21.4
+            mkdir -p "$vdir"
+            cp "$jar" "$vdir/baritone-unoptimized-fabric-1.21.4.jar"
+            cat > "$vdir/baritone-unoptimized-fabric-1.21.4.pom" <<'POM'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+          <groupId>cabaletta</groupId><artifactId>baritone-unoptimized-fabric</artifactId>
+          <version>1.21.4</version><packaging>jar</packaging></project>
+          POM
+            [ -f staging-1.21.4/BUILD-info.json ] && cp staging-1.21.4/BUILD-info.json "$vdir/BUILD-info.json"
+            echo "--- local maven tree"; find local-maven -type f
+          fi
+
       - name: Run full diagnostics on the Runner
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p diag
+          # setup-java 把 JAVA_HOME 指向 21（Baritone 自建 leg）；Gradle 9.8 + loom 1.19.7 需要 25 启动
+          export JAVA_HOME="$JAVA_HOME_25_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          REPO="-Pbaritone.repo=file://$PWD/local-maven"
           {
             echo "# Runner diagnostics"
             echo "run_id=${GITHUB_RUN_ID} sha=${GITHUB_SHA} at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -41,13 +73,13 @@ jobs:
             python3 -c "import json;d=json.load(open('diag/probe.json'));print('result',d.get('result'));print('controls',d.get('controls'));print('nodes',{k:v.get('selected') for k,v in d.get('nodes',{}).items()});print('problems',d.get('problems'))" 2>&1 || true
             echo
             echo "## 4. gradle projects / tasks (配置期断言)"
-            timeout 600 ./gradlew projects -Ptarget=all --no-daemon --stacktrace 2>&1 || echo "PROJECTS_FAILED"
+            timeout 600 ./gradlew projects -Ptarget=all $REPO --no-daemon --stacktrace 2>&1 || echo "PROJECTS_FAILED"
             echo
             echo "## 5. compileJava legacy (1.21.4)"
-            timeout 900 ./gradlew :1.21.4:compileJava -Ptarget=legacy --no-daemon --stacktrace 2>&1 || echo "LEGACY_COMPILE_FAILED"
+            timeout 900 ./gradlew :1.21.4:compileJava -Ptarget=legacy $REPO --no-daemon --stacktrace 2>&1 || echo "LEGACY_COMPILE_FAILED"
             echo
             echo "## 6. compileJava modern (26.3)"
-            timeout 900 ./gradlew :26.3:compileJava -Ptarget=modern --no-daemon --stacktrace 2>&1 || echo "MODERN_COMPILE_FAILED"
+            timeout 900 ./gradlew :26.3:compileJava -Ptarget=modern $REPO --no-daemon --stacktrace 2>&1 || echo "MODERN_COMPILE_FAILED"
             echo
             echo "## 7. cabaletta 26.3 fabric tasks (task 名判死)"
             git clone --depth 1 --branch 26.3 https://github.com/cabaletta/baritone.git /tmp/baritone-26.3 2>&1 || true

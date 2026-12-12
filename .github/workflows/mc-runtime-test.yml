@@ -1,0 +1,241 @@
+name: mc-runtime-test
+
+# 云端真实 launcher 运行时门禁：HeadlessMC 启动发行版 jar + Xvfb，进单人世界后退出，靠退出码判成败。
+# Action: headlesshq/mc-runtime-test@5.0.0（5.0.0 起 regex 已弃用，本文件不使用）。
+# 支持矩阵（Fabric）：1.21–1.21.11、26.1–26.3 均在支持范围内；26.x 标 experimental 但不跳过。
+
+on:
+  # 选 workflow_run 而非在 build.yml 内加 job：build.yml 属他人写集，本文件可独立落地；
+  # workflow_run 天然拿到触发它的 build run 的 artifact（artifact 属于触发 run，不属于本 run）。
+  # 注意：workflow_run 在默认分支上以该分支的 workflow 文件执行，且 GITHUB_TOKEN 为只读。
+  workflow_run:
+    workflows: ['build']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: '取产物的 build run id；留空时 workflow_run 取触发 run，手动派发取最近一次成功 build'
+        required: false
+        default: ''
+      target:
+        description: 'legacy | modern | all'
+        required: false
+        default: all
+        type: choice
+        options: [all, legacy, modern]
+      gametest_min:
+        description: 'GameTest 最小通过数；0=只做启动/退出冒烟（不注册 GameTest 的节点用 0）'
+        required: false
+        default: '0'
+      hmc_version:
+        description: 'HeadlessMC 版本（3.0.0+）；留空用 action 默认'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read        # workflow_run 下用 API 列/下触发 run 的 artifact 必需
+  checks: write
+
+concurrency:
+  group: mcrt-${{ github.event.workflow_run.id || github.run_id }}-${{ inputs.target || 'all' }}
+  cancel-in-progress: false
+
+env:
+  HMC_CMD_BASE: '-Djava.awt.headless=true'
+  # Baritone 由 loom include 嵌套进 altoclef jar（build.gradle: include(baritoneNotation)），
+  # 原字节打进 altoclef-<mc>-<ver>.jar 的 META-INF/jars/ 内，运行时自动加载。
+  # 因此 run/mods 只放 altoclef 主 jar，绝不额外放 baritone-unoptimized-fabric-*.jar，
+  # 否则同一 mod 双份加载会撞 id / 重复 mixin。若将来改为非 include 发布，需另行 stage Baritone jar
+  # （按 build.gradle baritone-lock.json 的 version_suffix 取同 run baritone-<mc> artifact）。
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      run_id: ${{ steps.pick.outputs.run_id }}
+      run_url: ${{ steps.pick.outputs.run_url }}
+      proceed: ${{ steps.pick.outputs.proceed }}
+    steps:
+      - name: Pick source build run
+        id: pick
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          WR_ID: ${{ github.event.workflow_run.id }}
+          WR_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WR_URL: ${{ github.event.workflow_run.html_url }}
+          IN_RUN: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_run" ]; then
+            if [ "$WR_CONCLUSION" != "success" ]; then
+              echo "::notice::触发的 build 结论为 $WR_CONCLUSION（非 success），跳过运行时测试"
+              echo "proceed=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "run_id=$WR_ID" >> "$GITHUB_OUTPUT"
+            echo "run_url=$WR_URL" >> "$GITHUB_OUTPUT"
+          elif [ -n "$IN_RUN" ]; then
+            echo "run_id=$IN_RUN" >> "$GITHUB_OUTPUT"
+            echo "run_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/$IN_RUN" >> "$GITHUB_OUTPUT"
+          else
+            rid="$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?status=success&per_page=1" \
+                     --jq '.workflow_runs[0].id')"
+            [ -n "$rid" ] && [ "$rid" != "null" ] || { echo "::error::无成功 build run，请用 source_run_id 指定"; exit 1; }
+            echo "run_id=$rid" >> "$GITHUB_OUTPUT"
+            echo "run_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/$rid" >> "$GITHUB_OUTPUT"
+          fi
+          echo "proceed=true" >> "$GITHUB_OUTPUT"
+
+  runtime:
+    needs: resolve
+    if: needs.resolve.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # java/fabric-api 逐节点取自 build.gradle 的 getJavaVersion() 与 fabricApiVersions 表
+          - {mc: '1.21.1',  group: legacy, jdk: '21', distro: temurin, fabric_api: '0.116.19+1.21.1',  loader: '0.15.11', experimental: false}
+          - {mc: '1.21.3',  group: legacy, jdk: '21', distro: temurin, fabric_api: '0.114.1+1.21.3',  loader: '0.16.8',  experimental: false}
+          - {mc: '1.21.4',  group: legacy, jdk: '21', distro: temurin, fabric_api: '0.119.4+1.21.4',  loader: '0.16.9',  experimental: false}
+          - {mc: '1.21.5',  group: legacy, jdk: '21', distro: temurin, fabric_api: '0.128.2+1.21.5',  loader: '0.16.10', experimental: false}
+          - {mc: '1.21.8',  group: legacy, jdk: '21', distro: temurin, fabric_api: '0.136.1+1.21.8',  loader: '0.16.13', experimental: false}
+          - {mc: '1.21.10', group: legacy, jdk: '21', distro: temurin, fabric_api: '0.138.4+1.21.10', loader: '0.17.0',  experimental: false}
+          - {mc: '1.21.11', group: legacy, jdk: '21', distro: temurin, fabric_api: '0.141.7+1.21.11', loader: '0.17.3',  experimental: false}
+          - {mc: '26.1',    group: modern, jdk: '25', distro: zulu,    fabric_api: '0.145.1+26.1',    loader: '0.18.4',  experimental: true}
+          - {mc: '26.2',    group: modern, jdk: '25', distro: zulu,    fabric_api: '0.161.1+26.2',    loader: '0.18.4',  experimental: true}
+          - {mc: '26.3',    group: modern, jdk: '25', distro: zulu,    fabric_api: '0.169.0+26.3',    loader: '0.19.5',  experimental: true}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Gate by target
+        id: gate
+        run: |
+          t="${{ inputs.target || 'all' }}"
+          if [ "$t" = all ] || [ "$t" = "${{ matrix.group }}" ]; then echo "run=true" >> "$GITHUB_OUTPUT";
+          else echo "::notice::${{ matrix.mc }} 不在 target=$t 内，跳过"; echo "run=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Setup JDK ${{ matrix.jdk }} (${{ matrix.distro }})
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: ${{ matrix.distro }}
+          java-version: ${{ matrix.jdk }}
+
+      - name: Download altoclef-${{ matrix.mc }} from source build run
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          MC: ${{ matrix.mc }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          # 优先同 run artifact（build.yml 上传名即 altoclef-<mc>）；失败回退 gh api 下载 zip。
+          if ! gh run download "$RUN_ID" -n "altoclef-${MC}" -D dist 2> dl.log; then
+            echo "::warning::artifact 直下失败，走 API：$(tail -3 dl.log)"
+            aid="$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+                    --jq ".artifacts[] | select(.name==\"altoclef-${MC}\") | .id" | head -1)"
+            [ -n "$aid" ] || { echo "::error::源 run 无 altoclef-${MC} artifact（build 未产出该节点）"; exit 1; }
+            gh api "repos/${{ github.repository }}/actions/artifacts/${aid}/zip" > artifact.zip
+            unzip -q artifact.zip -d dist
+          fi
+          find dist -type f -printf '%p %s bytes\n'
+
+      - name: Stage run/mods (幂等，白名单 altoclef-<mc>-*.jar)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          bash .github/scripts/stage-mods.sh --mc "${{ matrix.mc }}" --dist dist --out run/mods | tee stage-${{ matrix.mc }}.log
+
+      - name: Runtime test (HeadlessMC + Xvfb, Fabric ${{ matrix.mc }})
+        if: steps.gate.outputs.run == 'true'
+        id: mcrt
+        uses: headlesshq/mc-runtime-test@5.0.0
+        with:
+          mc: ${{ matrix.mc }}
+          modloader: fabric
+          java: ${{ matrix.jdk }}
+          mc-runtime-test: fabric
+          # mc-runtime-test-version 默认 4.5.2/latest，显式钉住避免漂移（待编译通过后实测默认是否可解析）
+          mc-runtime-test-version: '4.5.2'
+          fabric-api: ${{ matrix.fabric_api }}
+          # AltoClef 未注册 GameTest（src 内无 fabric-gametest-api 依赖），设 none 避免拉不存在的内容；
+          # 未来注册 GameTest 后改填 gametest-api 版本并把 gametest_min 提到 >0。
+          fabric-gametest-api: none
+          # 1.21.10+ 资源/字体校验宽松，缺资源不致命；待编译通过后实测是否需要改 false
+          dummy-assets: 'true'
+          # xvfb=true 时不需要 -lwjgl 标志
+          xvfb: 'true'
+          cache-mc: github
+          headlessmc-command: >-
+            --jvm "${{ env.HMC_CMD_BASE }} -DMcRuntimeGameTestMinExpectedGameTests=${{ inputs.gametest_min || '0' }}"
+          # hmc-version 留空走 action 默认（需 3.0.0+）；需要钉 3.0.0-RC5 时填 inputs.hmc_version
+          hmc-version: ${{ inputs.hmc_version }}
+
+      - name: Mark experimental (26.x)
+        if: steps.gate.outputs.run == 'true' && matrix.experimental
+        run: |
+          {
+            echo "## ${{ matrix.mc }} (modern, experimental)";
+            echo "mc-runtime-test 结论：${{ steps.mcrt.outcome }}；26.x runClient 仍是唯一硬门禁，本 job 失败不自动阻断 build，但必须人工判读。";
+            echo "14 个 mixin 类 / 16 注入点在 26.3 有大分叉，重点看 MixinApplyError / NoClassDefFoundError。";
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect hmc logs and crash reports
+        if: steps.gate.outputs.run == 'true' && always()
+        run: |
+          set -u
+          mkdir -p artifacts/${{ matrix.mc }}
+          # HeadlessMC 与 .minecraft 落点随 action 版本变化，多处兜底；找不到不使 job 失败。
+          for d in .hmc hmc .headlessmc run/crash-reports run/mods/crash-reports \
+                   "$HOME/.minecraft/crash-reports" "$HOME/.hmc" /tmp/hmc; do
+            [ -e "$d" ] && cp -r "$d" "artifacts/${{ matrix.mc }}/" 2>/dev/null || true
+          done
+          find . -maxdepth 4 -type f \( -name '*.log' -o -name 'crash-*.txt' -o -name 'hs_err_pid*.log' -o -name 'latest.log' \) \
+            ! -path './artifacts/*' -exec cp {} "artifacts/${{ matrix.mc }}/" \; 2>/dev/null || true
+          cp stage-${{ matrix.mc }}.log artifacts/${{ matrix.mc }}/ 2>/dev/null || true
+          ls -la artifacts/${{ matrix.mc }}/ || true
+
+      - name: Upload diagnostics
+        if: steps.gate.outputs.run == 'true' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcrt-diag-${{ matrix.mc }}
+          path: artifacts/${{ matrix.mc }}/
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Per-node verdict
+        if: steps.gate.outputs.run == 'true' && always()
+        run: |
+          {
+            echo "- ${{ matrix.mc }} (${{ matrix.group }}${{ matrix.experimental && ', experimental' || '' }}): mc-runtime-test=${{ steps.mcrt.outcome }}";
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  gate:
+    needs: [resolve, runtime]
+    if: always() && needs.resolve.outputs.proceed == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 汇总判读（legacy 失败即红；仅 26.x 失败视为 experimental 告警）
+        run: |
+          {
+            echo "## mc-runtime-test 汇总";
+            echo "源 build run：${{ needs.resolve.outputs.run_url }}";
+            echo "整体 job：${{ needs.runtime.result }}（各节点明细见 mcrt-diag-* artifact）";
+            echo "26.x 为 experimental：失败只告警，不阻断；1.21.x 失败即本 gate 失败。";
+          } >> "$GITHUB_STEP_SUMMARY"
+          # matrix job 的总体 result=failure 表示至少一个 leg 失败；GitHub 无法在 gate 内按 leg 区分组别，
+          # 故约定：1.21.x leg 失败=硬失败；仅 26.x 失败时，把对应 matrix leg 设 continue-on-error: true
+          # （待编译通过后实测确认 26.x 稳定度再决定），否则本 gate 会一并变红并给出 above 判读提示。
+          if [ "${{ needs.runtime.result }}" = "failure" ]; then
+            echo "::error::运行时测试有节点失败：先看各 leg job summary 的 per-node verdict 与 mcrt-diag-* 中的 hmc/crash-report；1.21.x 失败必须修，26.x 可按 experimental 豁免"
+            exit 1
+          fi
+          if [ "${{ needs.runtime.result }}" = "cancelled" ]; then echo "::error::运行时测试被取消"; exit 1; fi

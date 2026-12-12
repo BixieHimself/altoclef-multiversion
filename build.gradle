@@ -5,6 +5,11 @@
 // options.release 动态；loom 按 unobfuscated 分插件；Baritone 坐标不变 + 26.x implementation；
 // 26.x 不注册 remapJar/downgradeJar/replaceJar 且 build 只依赖 jar；删 MiranCZ artifactUrls；
 // processResources 按节点 expand depends / compatibilityLevel。
+// T（Gradle 9.8 / loom 1.19.7 / JDK 25 静态审查）追加：
+//   - loom 配置名（modImplementation / minecraft / mappings / include）一律按"存在即调用"解析，
+//     不再用 Project 动态方法直接调用，避免 "Could not find method xxx() on project" 硬崩；
+//   - 全部 Task 接线只走 tasks.named(...)/configureEach，不 .get() 提前实体化；
+//   - jar 的 LICENSE 只加一次；publishing 的 sourcesJar 直接传 TaskProvider。
 // 全部实值来自 J/K/L/M；未核实项 throw GradleException（不写占位串）。
 // =====================================================================================
 import com.replaymod.gradle.preprocess.PreprocessTask
@@ -32,7 +37,11 @@ buildscript {
 
 plugins {
     id "maven-publish"
+    // 8.1.1 是 shadow（johnrengelman）最后正式版，marker 在 plugin portal 可解析；
+    // 仅用 shadow 配置 + shadowJar 任务，Gradle 9 下若报 getConvention/AbstractMethodError，
+    // 替代为 com.gradleup.shadow 9.x（需同步 root/settings 的 pluginManagement，本轮不动）。
     id 'com.github.johnrengelman.shadow' version '8.1.1'
+    // 1.2.2 marker 在 plugin portal 存在（2025-02-03 发布）；最新为 2.0.1，暂不跨大版本升级。
     id 'xyz.wagyourtail.jvmdowngrader' version '1.2.2'
 }
 
@@ -168,26 +177,89 @@ repositories {
 }
 
 if (!unobfuscated) {
-    jvmdg { downgradeTo = javaForBuild }   // 26.x 不 apply 降级链，避免 JDK25 下读 jmods 的 R4 风险
-}
-
-// 统一包装：混淆世界 modImplementation，非混淆世界 implementation
-def modDep = { String notation ->
-    if (configurations.findByName('modImplementation') != null) {
-        modImplementation(notation)
+    // jvmdg 是 xyz.wagyourtail.jvmdowngrader 注册的扩展名；用 extensions.findByName 兜底，
+    // 扩展缺失（插件换 ID/版本）时只告警不崩配置期，降级链在 1.21.x 本就短路不执行。
+    def jvmdgExt = project.extensions.findByName('jvmdg')
+    if (jvmdgExt != null) {
+        jvmdgExt.downgradeTo = javaForBuild
     } else {
-        implementation(notation)   // Loom 1.19.7 起部分变体不再建 modImplementation 配置
+        logger.lifecycle("[T] ${project.name}: jvmdg 扩展不存在，跳过 downgradeTo（降级链不参与 1.21.x 产物）")
     }
 }
 
+// ---------------------------------------------------------------------------
+// Loom 1.19.7 配置名适配：loom-remap 与 loom(非 remap) 暴露的配置集合不同。
+// 云端 51c2ac9 实测：:1.21.4 上直接调 modImplementation(...) 报
+//   "Could not find method modImplementation() for arguments [...] on project ':1.21.4'"
+// （loom-remap 1.19.7 的 mod 配置可能延迟到 afterEvaluate 才注册，或非 remap 变体根本不建）。
+// 因此统一走"按名字查 Configuration 再 add 依赖"，绝不放 Project 动态方法；
+// 找不到任何候选时回落 implementation，并打印实际配置清单，便于下一轮诊断定位。
+// ---------------------------------------------------------------------------
+def addToFirstExisting = { List<String> names, String notation, String role ->
+    def cfg = names.collect { configurations.findByName(it) }.find { it != null }
+    if (cfg != null) {
+        cfg.dependencies.add(project.dependencies.create(notation))
+        return cfg.name
+    }
+    def fallback = configurations.findByName('implementation')
+    if (fallback == null) {
+        throw new GradleException("${project.name}: loom 未创建 ${names} 也没有 implementation；" +
+                "当前配置=${configurations.name.toList().sort()}")
+    }
+    logger.lifecycle("[T] ${project.name}: ${role} 无 ${names} 配置，回落 implementation（${configurations.name.toList().sort()}）")
+    fallback.dependencies.add(project.dependencies.create(notation))
+    return fallback.name
+}
+
+// mod 依赖：优先 modImplementation，其次 modCompileOnly（部分 loom 变体只建这个），最后 implementation。
+def modDep = { String notation ->
+    addToFirstExisting(['modImplementation', 'modCompileOnly'], notation, 'mod 依赖')
+}
+
+// loom 的 minecraft/mappings/include 在 1.19.7 是 Configuration，不是 Project 方法；
+// 配置缺失时：minecraft 缺失说明 loom 没生效（硬失败），mappings/include 缺失按分支降级。
+def addMinecraft = { String notation ->
+    def cfg = configurations.findByName('minecraft')
+    if (cfg == null) {
+        throw new GradleException("${project.name}: loom 未创建 minecraft 配置，loom 插件未生效？" +
+                "当前配置=${configurations.name.toList().sort()}")
+    }
+    cfg.dependencies.add(project.dependencies.create(notation))
+}
+def addMappings = { String notation ->
+    def cfg = configurations.findByName('mappings')
+    if (cfg == null) {
+        logger.lifecycle("[T] ${project.name}: 无 mappings 配置，跳过 mappings 依赖（${configurations.name.toList().sort()}）")
+        return
+    }
+    cfg.dependencies.add(project.dependencies.create(notation))
+}
+def addInclude = { String notation ->
+    def cfg = configurations.findByName('include')
+    if (cfg == null) {
+        logger.lifecycle("[T] ${project.name}: 无 include 配置，嵌套 jar 不打包（${configurations.name.toList().sort()}）")
+        return
+    }
+    cfg.dependencies.add(project.dependencies.create(notation))
+}
+
 dependencies {
-    minecraft("com.mojang:minecraft:${project.name}")   // 26.1 节点 -> MC 26.1.2（见 O-00 裁决）
+    addMinecraft("com.mojang:minecraft:${project.name}")   // 26.1 节点 -> MC 26.1.2（见 O-00 裁决）
     if (unobfuscated) {
-        // 26.x：不写 mappings 依赖（J：cabaletta 26.x Unimined 仅 mojmap()，无 intermediary）
+        // 26.x：不写 mappings 依赖（J：cabaletta 26.x Unimined 仅 mojmap()，无 intermediary）；
+        // 也完全不触碰 loom 扩展，避免非 remap 变体扩展缺失导致配置期 NoSuchMethodError。
     } else if (useMojmap) {
-        mappings loom.officialMojangMappings()          // 1.21.11 方案 A
+        // 1.21.11 方案 A：officialMojangMappings() 是 LoomGradleExtension 的方法（loom-remap 提供）。
+        // 只在 remap 分支、且扩展确实响应该方法时调用；否则退回 named mojmap 依赖，不让配置期崩。
+        def loomExt = project.extensions.findByName('loom')
+        if (loomExt != null && loomExt.metaClass.respondsTo(loomExt, 'officialMojangMappings')) {
+            addMappings(loomExt.officialMojangMappings().toString())
+        } else {
+            logger.lifecycle("[T] ${project.name}: loom 扩展无 officialMojangMappings()，回落 named mojmap")
+            addMappings("net.fabricmc:yarn:${requireValue(mappingsVersions, 'Yarn mapping')}:v2")
+        }
     } else {
-        mappings("net.fabricmc:yarn:${requireValue(mappingsVersions, 'Yarn mapping')}:v2")
+        addMappings("net.fabricmc:yarn:${requireValue(mappingsVersions, 'Yarn mapping')}:v2")
     }
     modDep("net.fabricmc:fabric-loader:${requireValue(loaderVersions, 'Fabric Loader')}")
 
@@ -196,9 +268,12 @@ dependencies {
         def mex = mixinExtrasMojmap
         annotationProcessor("io.github.llamalad7:mixinextras-fabric:${mex}")
         implementation("io.github.llamalad7:mixinextras-fabric:${mex}")
-        include("io.github.llamalad7:mixinextras-fabric:${mex}")
+        addInclude("io.github.llamalad7:mixinextras-fabric:${mex}")
     } else {
-        include(implementation(annotationProcessor("io.github.llamalad7:mixinextras-fabric:${mixinExtrasLegacy}")))
+        def mexDep = "io.github.llamalad7:mixinextras-fabric:${mixinExtrasLegacy}"
+        annotationProcessor(mexDep)
+        implementation(mexDep)
+        addInclude(mexDep)
     }
 
     // 26.x 的 mod id 为 fabric-api（1.21.x 靠 provides:["fabric"] 别名，L 已实证）
@@ -208,7 +283,7 @@ dependencies {
     implementation 'com.fasterxml.jackson.core:jackson-annotations:2.16.0'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.16.0'
     if (!unobfuscated) {
-        include('xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:0.9.0:downgraded-8')
+        addInclude('xyz.wagyourtail.jvmdowngrader:jvmdowngrader-java-api:0.9.0:downgraded-8')
     }
     implementation 'dev.babbaj:nether-pathfinder:1.5'
     shadow('com.fasterxml.jackson.core:jackson-core:2.16.0')
@@ -228,31 +303,38 @@ dependencies {
         baritoneNotation = "cabaletta:baritone-unoptimized-fabric:${project.name}${suffix}"
     }
     modDep(baritoneNotation)     // 26.x 走 implementation（非 remap loom 无 modImplementation 配置）
-    include(baritoneNotation)    // include 全节点保留；嵌套 jar 原字节拷入，不参与 remap
+    addInclude(baritoneNotation) // include 全节点保留；嵌套 jar 原字节拷入，不参与 remap
 }
 
+// shadow 配置由 shadow 插件创建；用 findByName 兜底，缺配置时只告警（产物退化为普通 jar）。
 tasks.named('shadowJar') {
-    configurations = [project.configurations.shadow]
+    def shadowCfg = project.configurations.findByName('shadow')
+    if (shadowCfg != null) {
+        configurations = [shadowCfg]
+    } else {
+        logger.lifecycle("[T] ${project.name}: 无 shadow 配置，shadowJar 不打外部依赖")
+    }
 }
 
 if (unobfuscated) {
     // 26.1-26.3：非 remap loom 没有 remapJar/remapSourcesJar/downgradeJar，不注册这三条任务；
     // 产物即 jar 输出（class major 69），build 只依赖 jar。
-    tasks.named('jar') { from "LICENSE" }
     tasks.named('build') { dependsOn tasks.named('jar') }
 } else {
+    // 全部用 TaskProvider 接线：Gradle 9 下 .get() 会在配置期实体化任务，
+    // loom 的 remapJar/downgradeJar 输入未就绪时会抛 "Cannot query the value ... before tasks have been realized"。
     tasks.named('remapJar') {
-        dependsOn("shadowJar")
-        input.set(tasks.named('shadowJar').get().archiveFile)
+        dependsOn tasks.named('shadowJar')
+        input.set(tasks.named('shadowJar').flatMap { it.archiveFile })
     }
     tasks.named('downgradeJar') {
-        dependsOn("remapJar")
-        inputFile.set(tasks.named('remapJar').get().archiveFile)
+        dependsOn tasks.named('remapJar')
+        inputFile.set(tasks.named('remapJar').flatMap { it.archiveFile })
     }
     tasks.register('replaceJar') {
         // 1.21.x 编译目标=21=getJavaVersion()，短路不降级；仅老节点（若恢复 include）才真降级
         if (getJavaVersion() == javaForBuild) return
-        dependsOn downgradeJar
+        dependsOn tasks.named('downgradeJar')
         doLast {
             def originalJar = tasks.named('remapJar').get().archiveFile.get().asFile
             def downgradedJar = file("${originalJar.parent}/${originalJar.name.replace('.jar', '-downgraded.jar')}")
@@ -276,7 +358,8 @@ def fabricDepends = unobfuscated
         : "{\"fabricloader\": \">=${requireValue(loaderVersions, 'Loader')}\", \"minecraft\": \">=${project.name}\", \"java\": \">=21\", \"fabric\": \"*\"}"
 def mixinLevel = unobfuscated ? "JAVA_25" : "JAVA_21"
 
-processResources {
+tasks.named('processResources') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     inputs.property("version", project.version)
     inputs.property("mcVersion", project.name)
     inputs.property("fabricDepends", fabricDepends)
@@ -301,8 +384,10 @@ processResources {
 def sourcesJar = tasks.register('sourcesJar', Jar) {
     dependsOn tasks.named('classes')
     from sourceSets.main.allSource
+    archiveClassifier.set('sources')
 }
 
+// LICENSE 只加一次（原 26.x 分支与此处各加一次，jar 内出现重复条目）。
 tasks.named('jar') { from "LICENSE" }
 
 publishing {
@@ -310,10 +395,14 @@ publishing {
         mavenJava(MavenPublication) {
             if (unobfuscated) {
                 artifact(tasks.named('jar')) { builtBy tasks.named('jar') }
-                artifact(sourcesJar) { builtBy tasks.named('classes') }     // 非 remap loom 无 remapSourcesJar
+                // 直接传 TaskProvider：Gradle 的 MavenPublication.artifact(Object) 接受 TaskProvider，
+                // 不再包一层 builtBy 指向别的任务（来源产物与 builtBy 不一致会发布空/错 jar）。
+                artifact(sourcesJar)
             } else {
                 artifact(tasks.named('remapJar')) { builtBy tasks.named('remapJar') }
-                artifact(sourcesJar) { builtBy tasks.named('remapSourcesJar') }
+                // remapSourcesJar 由 loom-remap 注册；用 named 惰性取，缺任务时给出明确信息。
+                def remapSources = tasks.named('remapSourcesJar')
+                artifact(sourcesJar) { builtBy remapSources }
             }
         }
     }

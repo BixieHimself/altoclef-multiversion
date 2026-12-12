@@ -30,7 +30,7 @@ jobs:
             echo
             echo "## 1. actionlint (workflow 校验)"
             curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash || echo "actionlint install failed"
-            ./actionlint -color .github/workflows/build.yml .github/workflows/javadoc-publish.yml .github/workflows/runner-diagnostics.yml 2>&1 || true
+            ./actionlint -color .github/workflows/build.yml .github/workflows/javadoc-publish.yml .github/workflows/mc-runtime-test.yml .github/workflows/runner-diagnostics.yml 2>&1 || true
             echo
             echo "## 2. gradle wrapper"
             timeout 600 ./gradlew --version --no-daemon 2>&1 || echo "GRADLE_VERSION_FAILED"

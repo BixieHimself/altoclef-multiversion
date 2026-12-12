@@ -134,7 +134,7 @@ jobs:
   # ---------- 1. 自建 Baritone：10 条 leg 全量声明，非 self_build 的 leg 早退 ----------
   baritone-build:
     needs: probe
-    if: needs.probe.outputs.result != '{}' && (inputs.baritone_mode != 'force-build' || inputs.baritone_mode == 'force-build')
+    if: needs.probe.outputs.result != '{}'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     permissions:
@@ -182,7 +182,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-key: baritone-${{ matrix.mc }}-${{ matrix.jdk }}
-      - name: Build unoptimized only (locked commit, :fabric:remapJar|jar)
+      - name: Build unoptimized only (locked commit, :fabric:remapJar only)
         if: steps.decide.outputs.build == 'true'
         run: bash .github/scripts/build-baritone.sh --mc "${{ matrix.mc }}" --workdir baritone-src --out staging
       - name: Pack maven layout (.pom + maven-metadata.xml + SHA256SUMS + BUILD-info.json)

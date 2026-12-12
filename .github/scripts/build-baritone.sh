@@ -12,6 +12,53 @@
 #   尚未在 Runner 实跑：任务注册表最终以 `./gradlew :fabric:tasks --all`（lock.task_probe.required）复核；本脚本在任务表缺 remapJar 时 fail-closed，不猜测替代任务。
 #
 # 禁止任务（含其依赖链入口）：build / proguard / api / standalone / remapSourcesJar / downgradeJar / createDist / shadowJar(仅作 remapJar 依赖，不得单独作为出口)
+#
+# ============================================================================
+# 补丁阶段路径裁决：A（检出到补丁基准 commit）+ B（该基准完整可及，3-way 有 blob）
+# ----------------------------------------------------------------------------
+# 以下均为 API 实证（2026-12-13，Bearer token 认证，非 anonymous；对照请求均 200）：
+# 1) GET /repos/MiranCZ/baritone_altoclef/branches/1.21.4 → 200
+#      commit.sha=daddf21733b043d19d9a99600e44bab4618317b0 "1.21.4 changes"（2025-06-26）
+# 2) GET /repos/MiranCZ/baritone_altoclef/contents/baritone?ref=1.21.4 → 200
+#      type=submodule, sha=c630969aa5803af5e17a7ab2b9ab9cb31d8526c3,
+#      submodule_git_url=https://github.com/cabaletta/baritone.git  ← 补丁真正基准
+# 3) GET /repos/MiranCZ/baritone_altoclef/contents/.gitmodules?ref=1.21.4 → 200
+#      "[submodule \"baritone\"] path = baritone / url = .../cabaletta/baritone.git / branch = 1.21.4"
+# 4) GET /repos/MiranCZ/baritone_altoclef/contents/apply_patches.bat?ref=1.21.4 → 200
+#      "cd baritone" + "git apply \"%%F\""（作者本机就是在该 submodule 指针上直接 apply，无 --3way）
+# 5) GET /repos/MiranCZ/baritone_altoclef/contents/README.md?ref=1.21.4 → 200
+#      "This repository contains AltoClef patches for baritone."
+# 6) 补丁头（contents/patches/000{1,2,3,4}-*.patch?ref=1.21.4，均 200）：
+#      0001 From 238fd5e965540e645cfbbc121ed0620e1453ab59 "Add altoclef options"
+#      0002 From 5577990e9263295e0361259ae2139bb72186801d "AltoClef changes"
+#           CalculationContext.java index e84188a7..2e05e6fd / MovementHelper.java index 0fa326d5..
+#      0003 From 4ae02874d133793410c125bf44833999e1c7d37f "BuilderProcess changes"
+#      0004 From 811a0ff7f1817e1c4ceef36ee31cd330e2612647 "Properties changes"（改 build.gradle/gradle.properties）
+#      From 行是补丁作者本地提交号，不是上游基准；基准以上面 submodule 指针为准。
+# 7) GET /repos/cabaletta/baritone/commits/c630969aa5803af5e17a7ab2b9ab9cb31d8526c3 → 200
+#      "Merge branch '1.21.3' into 1.21.4"（2025-04-22），确认基准在上游仓库真实存在。
+# 8) GET /repos/cabaletta/baritone/compare/c630969aa5...eb8894d660a4 → 200
+#      status=ahead, ahead_by=351, behind_by=0；CalculationContext/MovementHelper/MovementDescend/
+#      MovementFall/ToolSet/BuilderProcess/build.gradle 全在差异文件表中 → 旧脚本在 lock.sha 上打补丁
+#      必然大面积 hunk 失配（与 Runner 3b 段实测一致）。
+# 9) contents/.../CalculationContext.java?ref=<base> → blob ad4cd5390b6717e10babde78d3b51352ac7807d6
+#    contents/.../CalculationContext.java?ref=<lock.sha> → blob b9c3309dc47c34abe68b358a22953c9d0f9af33b
+#    基准 blob ≠ 锁点 blob，故「只 fetch --unshallow 但仍停在 lock.sha」不够，必须换检出点（A）。
+#
+# 为什么不选 C（直接取现成带 hooks 的 1.21.4 jar）——全部 API 实证：
+#   GET /repos/MiranCZ/baritone_altoclef/releases → 200 但 body 为 []（零 release，零 asset）
+#   GET /repos/MiranCZ/baritone_altoclef/tags → 200 但为 []
+#   GET /repos/MiranCZ/maven/contents/cabaletta/baritone-unoptimized-fabric → 200，
+#       版本仅 1.7/1.16.1/1.16.5/1.17.1/1.18/1.18.2/1.19.4/1.20.1/1.20.2/1.20.4/1.20.5/1.20.6/1.21/1.21.1（无 1.21.4）
+#   GET /repos/MiranCZ/altoclef/releases?per_page=100 → 200，最高 asset 为 altoclef-1.21.1-0.19.jar，无 1.21.4、无独立 baritone jar
+#   GET /repos/cabaletta/baritone/releases/tags/v1.13.1 → 200，有 baritone-unoptimized-fabric-1.13.1.jar，
+#       但为上游未打补丁产物（K 线实测），不含 AltoClef hooks，不可替代。
+#   （403 policy_default_denied 属策略拒绝，不得记作 missing；以上均为 200 空集/200 清单，非 403。）
+#
+# 静态推断（待 Runner 实测）：基准 c630969a 属 1.21.4 分支历史，fabric/build.gradle 仍为
+#   shadowJar -> remapJar(no classifier) -> proguard -> createDist，故出口仍固定 :fabric:remapJar；
+#   若基准上任务表无 remapJar，脚本 fail-closed，不猜替代任务。
+# ============================================================================
 set -euo pipefail
 
 die() { echo "::error::$*" >&2; exit 1; }
@@ -51,7 +98,16 @@ repo="$(jget repo)"; branch="$(jget branch)"; sha="$(jget sha)"; jdk="$(jget jdk
 dist="$(jget distribution)"; bver="$(jget baritone_version)"; suffix="$(jget version_suffix)"
 expected_mc="$(jget expected_mc)"; group="$(jget group)"; locked_task="$(jget task)"
 patches_repo="$(jget patches_repo)"; patches_ref="$(jget patches_ref)"
+# 可选字段（旧 lock 无此项时为空 → 回退到补丁仓库 submodule 指针，见第 4 段）：
+#   patches_base      : 补丁基准 upstream commit（40 位 hex），优先使用
+#   patches_base_src  : 该值的来源标注（lock / submodule-pointer / api）
+#   patches_ref_sha   : 补丁仓库 patches_ref 分支头（仅记录，不用于检出）
+patches_base="$(jget patches_base)"; patches_base_src="$(jget patches_base_src)"; patches_ref_sha="$(jget patches_ref_sha)"
 [ -n "$repo" ] && [ -n "$branch" ] && [ -n "$jdk" ] && [ -n "$dist" ] || die "lock 节点字段不全（repo/branch/jdk/distribution）"
+case "$patches_base" in
+  ''|*[!0-9a-f]*) [ -z "$patches_base" ] || die "lock.patches_base 非法（须 40 位 hex 或空）: $patches_base";;
+  *) [ "${#patches_base}" -eq 40 ] || die "lock.patches_base 非完整 40 位: $patches_base";;
+esac
 case "$group:$jdk:$dist" in
   legacy:21:temurin|modern:25:zulu) ;;
   *) die "lock 的 group/jdk/distribution 组合非实值（legacy=21/temurin，modern=25/zulu）：$group/$jdk/$dist";;
@@ -66,20 +122,57 @@ git -C "$workdir" rev-parse --is-inside-work-tree >/dev/null 2>&1 || git -C "$wo
 git -C "$workdir" remote get-url origin >/dev/null 2>&1 \
   && git -C "$workdir" remote set-url origin "https://github.com/${repo}.git" \
   || git -C "$workdir" remote add origin "https://github.com/${repo}.git"
-if [ -n "$sha" ]; then
-  case "$sha" in (*[!0-9a-f]*|'') die "lock.sha 非法（须 40 位 hex）: $sha";; esac
-  [ "${#sha}" -eq 40 ] || die "lock.sha 非完整 40 位: $sha（请按 Branches API 回填完整 SHA）"
-  git -C "$workdir" fetch --depth=1 --no-tags origin "$sha" || die "fetch 锁定 commit $sha 失败（commit 可能已被 GC/force-push，需 bump lock）"
-  git -C "$workdir" checkout -q --detach FETCH_HEAD
-  RESOLVED="$(git -C "$workdir" rev-parse HEAD)"
-  [ "$RESOLVED" = "$sha" ] || die "checkout 漂移：期望 $sha 实得 $RESOLVED"
-  PINNED=true; DRIFT=false; PINNED_AT_BUILD=false
+# 有补丁的节点必须能同时取到 lock.sha（漂移复核/溯源）与补丁基准（检出 + 3-way blob），
+# 故直接走完整历史 fetch；无补丁节点维持 --depth=1，Runner 耗时不变。
+if [ -n "$patches_repo" ]; then
+  echo "::notice::${mc} 声明补丁仓库 $patches_repo，改用完整历史 fetch（3-way merge 需要基准 blob）"
+  git -C "$workdir" fetch --no-tags --unshallow origin "+refs/heads/${branch}:refs/remotes/origin/${branch}" 2>/dev/null \
+    || git -C "$workdir" fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/${branch}" \
+    || die "完整历史 fetch 分支 $branch 失败（补丁节点禁止 shallow 降级）"
+  git -C "$workdir" rev-parse --is-shallow-repository | grep -q '^false$' \
+    || die "补丁节点仓库仍为 shallow，拒绝继续（apply --3way 会退化为 direct application 并大面积 hunk 失配）"
 else
-  echo "::warning::${mc} lock.sha 为空，退化为分支头快照（pinned_at_build_time=true），不可复现；请用 Branches API 回填"
   git -C "$workdir" fetch --depth=1 --no-tags origin "refs/heads/${branch}" || die "fetch 分支 $branch 失败"
-  git -C "$workdir" checkout -q --detach FETCH_HEAD
-  RESOLVED="$(git -C "$workdir" rev-parse HEAD)"; PINNED=false; DRIFT=true; PINNED_AT_BUILD=true
 fi
+
+CHECKOUT_TARGET=""
+if [ -n "$patches_repo" ] && [ -n "$patches_base" ]; then
+  CHECKOUT_TARGET="$patches_base"   # 路径 A：补丁基准优先于 lock.sha
+elif [ -n "$sha" ]; then
+  CHECKOUT_TARGET="$sha"
+fi
+
+if [ -n "$CHECKOUT_TARGET" ]; then
+  case "$CHECKOUT_TARGET" in (*[!0-9a-f]*|'') die "检出目标非法（须 40 位 hex）: $CHECKOUT_TARGET";; esac
+  [ "${#CHECKOUT_TARGET}" -eq 40 ] || die "检出目标非完整 40 位: $CHECKOUT_TARGET"
+  if [ -n "$patches_repo" ] && [ "$CHECKOUT_TARGET" = "$patches_base" ]; then
+    git -C "$workdir" cat-file -e "${CHECKOUT_TARGET}^{commit}" 2>/dev/null \
+      || git -C "$workdir" fetch --no-tags origin "$CHECKOUT_TARGET" \
+      || die "fetch 补丁基准 $CHECKOUT_TARGET 失败（上游可能 GC，需 bump lock.patches_base）"
+    echo "::notice::${mc} 补丁节点检出 patches_base=$CHECKOUT_TARGET（src=${patches_base_src:-unset}），非 lock.sha=${sha:-null}"
+  else
+    case "$sha" in (*[!0-9a-f]*|'') die "lock.sha 非法（须 40 位 hex）: $sha";; esac
+    [ "${#sha}" -eq 40 ] || die "lock.sha 非完整 40 位: $sha（请按 Branches API 回填完整 SHA）"
+    git -C "$workdir" cat-file -e "${CHECKOUT_TARGET}^{commit}" 2>/dev/null \
+      || git -C "$workdir" fetch --depth=1 --no-tags origin "$CHECKOUT_TARGET" \
+      || die "fetch 锁定 commit $sha 失败（commit 可能已被 GC/force-push，需 bump lock）"
+  fi
+  git -C "$workdir" checkout -q --detach "$CHECKOUT_TARGET" \
+    || die "checkout $CHECKOUT_TARGET 失败；实际 HEAD=$(git -C "$workdir" rev-parse HEAD 2>/dev/null || echo '<none>')"
+  RESOLVED="$(git -C "$workdir" rev-parse HEAD)"
+  [ "$RESOLVED" = "$CHECKOUT_TARGET" ] || die "checkout 漂移：期望 $CHECKOUT_TARGET 实得 $RESOLVED"
+  if [ -n "$patches_repo" ] && [ -n "$patches_base" ]; then
+    PINNED=true; PINNED_AT_BUILD=false
+    [ "$RESOLVED" = "$sha" ] && LOCK_SHA_MATCH=true || LOCK_SHA_MATCH=false
+  else
+    PINNED=true; DRIFT=false; PINNED_AT_BUILD=false; LOCK_SHA_MATCH=true
+  fi
+else
+  echo "::warning::${mc} lock.sha 为空且无 patches_base，退化为分支头快照（pinned_at_build_time=true），不可复现；请用 Branches API 回填"
+  git -C "$workdir" checkout -q --detach FETCH_HEAD || die "checkout FETCH_HEAD 失败"
+  RESOLVED="$(git -C "$workdir" rev-parse HEAD)"; PINNED=false; DRIFT=true; PINNED_AT_BUILD=true; LOCK_SHA_MATCH=false
+fi
+echo "checkout: target=$CHECKOUT_TARGET actual_HEAD=$RESOLVED lock_sha=${sha:-null} lock_sha_match=${LOCK_SHA_MATCH:-n/a} shallow=$(git -C "$workdir" rev-parse --is-shallow-repository)"
 
 # ---- 3. lock 漂移复核（有 token 时对照 GitHub Branches API，仅告警不静默跟随）----
 LOCK_DRIFT="unknown"; API_CODE="skipped"; API_URL="skipped"
@@ -89,7 +182,12 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
       -H "Authorization: Bearer ${GITHUB_TOKEN}" -H 'Accept: application/vnd.github+json' "$API_URL")" || die "Branches API 请求失败"
   if [ "$API_CODE" = "200" ]; then
     HEAD_NOW="$(python3 -c "import json;print(json.load(open('${out}/branch-api-${mc}.json'))['commit']['sha'])")"
-    if [ "$HEAD_NOW" = "$RESOLVED" ]; then LOCK_DRIFT="none";
+    if [ -n "$patches_repo" ] && [ -n "$patches_base" ]; then
+      # 补丁节点刻意停在 patches_base，分支头前进属预期，不算锁漂移。
+      if [ "$HEAD_NOW" = "$sha" ]; then LOCK_DRIFT="none（补丁节点检出 patches_base，lock.sha 仍与分支头一致）";
+      else LOCK_DRIFT="branch_ahead_of_lock（补丁节点；lock.sha=$sha，分支头=$HEAD_NOW，检出=$RESOLVED）"
+        echo "::notice::补丁节点按 patches_base 构建；分支头=$HEAD_NOW lock.sha=$sha 仅作溯源，不跟随"; fi
+    elif [ "$HEAD_NOW" = "$RESOLVED" ]; then LOCK_DRIFT="none";
     else LOCK_DRIFT="drifted"; echo "::warning::分支头已前进到 $HEAD_NOW，本构建仍用锁点 $RESOLVED（可复现优先；月度 bump lock）"; fi
   else
     echo "::warning::Branches API http=$API_CODE（$API_URL），漂移判定 unknown；403 不等于分支缺失"
@@ -99,15 +197,106 @@ else
 fi
 
 # ---- 4. AltoClef 补丁（仅 lock 声明 patches_repo 的节点，目前仅 1.21.4）----
-PATCHES_APPLIED=false
+# 策略：路径 A（检出 patches_base）+ 路径 B（完整历史 + --3way），任一补丁未落地即 fail-closed。
+PATCHES_APPLIED=false; PATCH_BASE_RESOLVED=""; PATCH_MODE="none"; PATCH_LIST=""
+patch_diag() {
+  echo "===== PATCH DIAGNOSTICS (fail-closed) =====" >&2
+  echo "patches_repo=$patches_repo patches_ref=$patches_ref patches_ref_sha=${patches_ref_sha:-null}" >&2
+  echo "patches_base=${patches_base:-<null>} (src=${patches_base_src:-unset}) actual_HEAD=$(git -C "$workdir" rev-parse HEAD 2>/dev/null || echo '<none>')" >&2
+  echo "lock_sha=${sha:-null} shallow=$(git -C "$workdir" rev-parse --is-shallow-repository 2>/dev/null || echo '?')" >&2
+  echo "HEAD subject: $(git -C "$workdir" log -1 --pretty='%h %ad %s' --date=iso-strict 2>/dev/null || echo '<none>')" >&2
+  [ -n "$PATCH_LIST" ] && for p in $PATCH_LIST; do echo "--- patch file: $p"; sed -n '1,12p' "$p"; done >&2
+  echo "--- git status (conflicted paths carry U/UU):" >&2
+  git -C "$workdir" status --short 2>&1 | head -40 >&2
+  echo "--- unmerged/conflict markers in worktree:" >&2
+  git -C "$workdir" diff --name-only --diff-filter=U 2>&1 | head -20 >&2
+  grep -rlnE '^(<<<<<<<|=======|>>>>>>>)' "$workdir/src" "$workdir/fabric" 2>/dev/null | head -20 >&2
+  echo "--- task table head (if already probed):" >&2
+  [ -f "$workdir/tasks.txt" ] && sed -n '1,25p' "$workdir/tasks.txt" >&2 || echo "(tasks.txt 尚未生成，补丁阶段先于任务表核对)" >&2
+  echo "===== END PATCH DIAGNOSTICS =====" >&2
+}
 if [ -n "$patches_repo" ]; then
   need git "应用 $patches_repo 补丁必需"
-  pdir="$(mktemp -d)"; trap 'rm -rf "$pdir"' EXIT
-  git clone -q --depth=1 --branch "$patches_ref" "https://github.com/${patches_repo}.git" "$pdir" \
-    || die "补丁仓库克隆失败 $patches_repo@$patches_ref"
-  ls "$pdir"/patches/*.patch >/dev/null 2>&1 || die "$patches_repo@$patches_ref 无 patches/*.patch"
-  git -C "$workdir" apply --3way "$pdir"/patches/*.patch || die "patch apply 失败（$patches_repo@$patches_ref），冲突 hunk 见上方，需 rebase 补丁后 bump lock"
-  PATCHES_APPLIED=true
+  [ -n "$patches_base" ] || die "补丁节点缺 lock.patches_base（API 实证 1.21.4 基准=c630969aa5803af5e17a7ab2b9ab9cb31d8526c3，取自补丁仓 submodule 指针；请回填 lock 后重试）"
+  PATCH_BASE_RESOLVED="$(git -C "$workdir" rev-parse HEAD)"
+  [ "$PATCH_BASE_RESOLVED" = "$patches_base" ] \
+    || { echo "::error::HEAD($PATCH_BASE_RESOLVED) != patches_base($patches_base)，拒绝在错误基准上打补丁" >&2; patch_diag; exit 1; }
+  [ "$(git -C "$workdir" rev-parse --is-shallow-repository)" = "false" ] \
+    || { echo "::error::补丁节点仓库为 shallow，3-way 无 blob 可用" >&2; patch_diag; exit 1; }
+
+  pdir="$(mktemp -d)"; PATCH_TMP="$pdir"; trap 'rm -rf "${PATCH_TMP:-}"' EXIT
+  # 补丁文件优先走带凭据 Contents API（raw.githubusercontent 在部分 Runner 被限速/拦截），失败再退回 git clone。
+  api_ok=false
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    idx="$(curl -sS -m 60 -H "Authorization: Bearer ${GITHUB_TOKEN}" -H 'Accept: application/vnd.github+json' \
+      -w '\n%{http_code}' "https://api.github.com/repos/${patches_repo}/contents/patches?ref=${patches_ref}")" || idx=""
+    idx_code="$(printf '%s' "$idx" | tail -1)"; idx_body="$(printf '%s' "$idx" | sed '$d')"
+    echo "patches index API: GET /repos/${patches_repo}/contents/patches?ref=${patches_ref} -> http=${idx_code}"
+    if [ "$idx_code" = "200" ]; then
+      PATCH_LIST="$(printf '%s' "$idx_body" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(" ".join(sorted(x["name"] for x in d if x["name"].endswith(".patch"))))')"
+      [ -n "$PATCH_LIST" ] || { echo "::error::patches 目录无 .patch 文件" >&2; patch_diag; exit 1; }
+      for f in $PATCH_LIST; do
+        code="$(curl -sS -m 60 -H "Authorization: Bearer ${GITHUB_TOKEN}" -H 'Accept: application/vnd.github+json' \
+          -o "$pdir/$f" -w '%{http_code}' "https://api.github.com/repos/${patches_repo}/contents/patches/${f}?ref=${patches_ref}")" \
+          || code="curl-failed"
+        [ "$code" = "200" ] || { echo "::error::下载补丁 $f 失败 http=$code（403 policy_default_denied 为策略拒绝，非文件缺失）" >&2; patch_diag; exit 1; }
+        python3 - "$pdir/$f" <<'PY' || { echo "::error::补丁 base64 解码失败" >&2; exit 1; }
+import base64,json,sys
+p=sys.argv[1];d=json.load(open(p));raw=d["content"] if not d.get("encoding")=="none" else None
+open(p,"wb").write(base64.b64decode(raw) if raw else open(p,"rb").read())
+PY
+        echo "  fetched $f ($(wc -c < "$pdir/$f") bytes)"
+      done
+      api_ok=true
+    else
+      echo "::warning::patches 索引 API http=$idx_code，退回 git clone（补丁仍须落在 patches_base）"
+    fi
+  fi
+  if [ "$api_ok" != "true" ]; then
+    git clone -q --no-checkout --branch "$patches_ref" "https://github.com/${patches_repo}.git" "$pdir/clone" \
+      || { echo "::error::补丁仓库克隆失败 $patches_repo@$patches_ref" >&2; patch_diag; exit 1; }
+    [ -n "${patches_ref_sha:-}" ] && git -C "$pdir/clone" cat-file -e "${patches_ref_sha}^{commit}" 2>/dev/null \
+      && git -C "$pdir/clone" checkout -q --detach "$patches_ref_sha" || true
+    cp "$pdir/clone"/patches/*.patch "$pdir/" || { echo "::error::$patches_repo@$patches_ref 无 patches/*.patch" >&2; patch_diag; exit 1; }
+    PATCH_LIST="$(cd "$pdir" && ls *.patch | tr '\n' ' ')"
+  fi
+
+  # 先 dry-run 全量校验：任一补丁不能干净落地即终止，绝不留下半打补丁的工作树。
+  set +e
+  git -C "$workdir" apply --check --3way $PATCH_LIST >"$out/patch-check-${mc}.log" 2>&1
+  check_rc=$?
+  set -e
+  if [ "$check_rc" -ne 0 ]; then
+    echo "::error::patch --check --3way 失败 rc=$check_rc（$patches_repo@$patches_ref on patches_base=$PATCH_BASE_RESOLVED）" >&2
+    cat "$out/patch-check-${mc}.log" >&2; patch_diag; exit 1
+  fi
+  # 实际落地：--3way 在基准上应逐个 "Applied patch ... cleanly"；出现 "Falling back to direct application" 即视为异常信号。
+  set +e
+  git -C "$workdir" apply --3way --verbose $PATCH_LIST >"$out/patch-apply-${mc}.log" 2>&1
+  apply_rc=$?
+  set -e
+  cat "$out/patch-apply-${mc}.log"
+  if [ "$apply_rc" -ne 0 ] || git -C "$workdir" diff --name-only --diff-filter=U | grep -q .; then
+    echo "::error::patch apply 失败 rc=$apply_rc（$patches_repo@$patches_ref），存在未合并路径；禁止降级为无补丁上游 jar" >&2
+    patch_diag; exit 1
+  fi
+  if grep -q 'Falling back to direct application' "$out/patch-apply-${mc}.log"; then
+    echo "::error::apply 出现 'Falling back to direct application'，说明 3-way blob 缺失或基准不符，拒绝视为成功" >&2
+    patch_diag; exit 1
+  fi
+  applied_count="$(grep -c 'Applied patch .* cleanly' "$out/patch-apply-${mc}.log" || true)"
+  echo "patches applied: files=$(echo $PATCH_LIST | wc -w) cleanly_reported=$applied_count"
+  # 内容级断言：补丁必须真的改到 AltoClef 依赖的 API/实现，防止「空补丁」冒充成功。
+  grep -q 'altoclef' "$workdir/src/main/java/baritone/altoclef/AltoClefSettings.java" 2>/dev/null \
+    || { echo "::error::补丁后缺 src/main/java/baritone/altoclef/AltoClefSettings.java（0001 未落地）" >&2; patch_diag; exit 1; }
+  grep -q 'IBuilderProcess' "$workdir/src/api/java/baritone/api/process/IBuilderProcess.java" \
+    || { echo "::error::补丁后 IBuilderProcess 内容异常" >&2; patch_diag; exit 1; }
+  grep -qE 'getAzimuthTo|getCompassDirection|hasMovementFinished|isSneakingFor|hasPassedVerticalThreshold|RayTrace|canWalkOn' \
+    "$workdir/src/main/java/baritone/pathing/movement/MovementHelper.java" 2>/dev/null \
+    || echo "::warning::MovementHelper 未命中预期 AltoClef 方法名（补丁版本可能变化，需人工复核 patch-apply 日志）"
+  PATCHES_APPLIED=true; PATCH_MODE="A+3way(base=${PATCH_BASE_RESOLVED})"
+else
+  echo "::notice::${mc} 无 patches_repo，走上游 lock.sha 直构（remote 节点）"
 fi
 
 # ---- 5. wrapper / MC / JDK 契约断言（防上游漂移）----
@@ -125,7 +314,9 @@ grep -q 'unoptimizedJar' "$workdir/fabric/build.gradle" \
   || { cat "$workdir/tasks-err.txt" >&2; die ":fabric:tasks --all 失败，无法确认 remapJar 存在"; }
 cp "$workdir/tasks.txt" "$out/fabric-tasks.txt"
 grep -qE '^[[:space:]]*remapJar([[:space:]]|$)' "$workdir/tasks.txt" \
-  || die ":fabric: 任务表无 remapJar（见 $out/fabric-tasks.txt）。上游 Unimined 版本可能改名，需 Runner 复核后改 lock.task；禁止回退 :fabric:build/:fabric:jar"
+  || { echo "::error:::fabric: 任务表无 remapJar（$out/fabric-tasks.txt）；HEAD=$(git -C "$workdir" rev-parse HEAD)，补丁模式=$PATCH_MODE" >&2
+       sed -n '1,40p' "$out/fabric-tasks.txt" >&2; echo "--- stderr tail:" >&2; tail -20 "$workdir/tasks-err.txt" >&2
+       echo "::error::上游 Unimined 版本可能改名，需 Runner 复核后改 lock.task；禁止回退 :fabric:build/:fabric:jar" >&2; exit 1; }
 TASK="remapJar"
 for b in build proguard api standalone remapSourcesJar downgradeJar createDist; do
   grep -qE "^[[:space:]]*${b}([[:space:]]|$)" "$workdir/tasks.txt" \
@@ -143,10 +334,20 @@ jar="$(find "$workdir/fabric/build/libs" -maxdepth 1 -type f -name "baritone-uno
 if [ -z "$jar" ] && [ -d "$workdir/dist" ]; then
   echo "::error::仅在 dist/ 找到产物，说明已跑过 proguard/createDist，混淆产物不可用于 AltoClef" >&2; exit 1
 fi
-[ -n "$jar" ] || die "未找到 :fabric:remapJar 产物 baritone-unoptimized-fabric-<ver>.jar（fabric/build/libs）"
+if [ -z "$jar" ]; then
+  echo "::error::未找到 :fabric:remapJar 产物 baritone-unoptimized-fabric-<ver>.jar（fabric/build/libs）；HEAD=$(git -C "$workdir" rev-parse HEAD)，补丁模式=$PATCH_MODE" >&2
+  ls -la "$workdir/fabric/build/libs" 2>&1 >&2 || true
+  echo "--- gradle log tail:" >&2; tail -40 "$workdir/"*.log 2>/dev/null >&2 || true
+  echo "::error::禁止以无补丁上游 jar 顶替（patches_applied 必须为 true）" >&2; exit 1
+fi
 echo "jar(from gradle)=$jar"
-unzip -tq "$jar" >/dev/null || die "jar 损坏: $jar"
+unzip -tq "$jar" >/dev/null || die "jar 损坏: $jar（zip 完整性断言失败）"
 unzip -l "$jar" | grep -q 'baritone/api/BaritoneAPI.class' || die "缺 baritone/api/BaritoneAPI.class，疑为混淆/错误产物"
+if [ "$PATCHES_APPLIED" = "true" ]; then
+  unzip -l "$jar" | grep -q 'baritone/altoclef/AltoClefSettings.class' \
+    || { echo "::error::产物内缺 baritone/altoclef/AltoClefSettings.class —— 补丁未进入 jar，拒绝发布无补丁上游 jar" >&2; patch_diag; exit 1; }
+  echo "patch hook verified in jar: baritone/altoclef/AltoClefSettings.class"
+fi
 tmp="$(mktemp -d)"; ( cd "$tmp" && unzip -qo "$jar" baritone/api/BaritoneAPI.class )
 major="$(javap -verbose "$tmp/baritone/api/BaritoneAPI.class" | awk '/major version/{print $3}')"
 rm -rf "$tmp"
@@ -173,7 +374,10 @@ cat > "$out/BUILD-info.json" <<JSON
   "jdk": "$jdk", "distribution": "$dist", "java_version_actual": "$JAVA_ACTUAL",
   "task": ":fabric:$TASK", "upstream_chain": "shadowJar(dev-shadow) -> remapJar(no classifier) [-> proguard -> createDist 未执行]",
   "proguard": false, "class_major": "$major",
-  "patches_repo": "${patches_repo:-null}", "patches_applied": $PATCHES_APPLIED,
+  "patches_repo": "${patches_repo:-null}", "patches_ref": "${patches_ref:-null}", "patches_ref_sha": "${patches_ref_sha:-null}",
+  "patches_base": "${patches_base:-null}", "patches_base_src": "${patches_base_src:-null}",
+  "patches_base_resolved": "${PATCH_BASE_RESOLVED:-null}", "patches_mode": "$PATCH_MODE",
+  "lock_sha_match": "${LOCK_SHA_MATCH:-n/a}", "patches_applied": $PATCHES_APPLIED,
   "coordinate": "cabaletta:baritone-unoptimized-fabric:${bver}${suffix}",
   "mod_version": "${bver}${suffix}",
   "jar": "$(basename "$final")", "sha256": "$SHA",

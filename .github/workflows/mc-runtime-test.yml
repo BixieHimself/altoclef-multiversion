@@ -3,6 +3,12 @@ name: mc-runtime-test
 # 云端真实 launcher 运行时门禁：HeadlessMC 启动发行版 jar + Xvfb，进单人世界后退出，靠退出码判成败。
 # Action: headlesshq/mc-runtime-test@5.0.0（5.0.0 起 regex 已弃用，本文件不使用）。
 # 支持矩阵（Fabric）：1.21–1.21.11、26.1–26.3 均在支持范围内；26.x 标 experimental 但不跳过。
+# 门槛分三层，任何一层失败都是该 leg 失败，绝不静默跳过：
+#   L1 workflow_run.conclusion=success（build job gate 全绿）；
+#   L2 源 run 的 altoclef-<mc> artifact 内必须恰好 1 个 altoclef-<mc>-<ver>.jar（本文件 Download+Verify 步）；
+#   L3 stage-mods.sh 再校验白名单/unzip -t，随后 HeadlessMC 真跑，退出码判成败。
+# 26.x 的 experimental 只改变「判读口径」，不改变执行与失败可见性：不设 continue-on-error，
+# 失败照样红、照样归档 hmc/crash-report/run-mods/manifest，并写进 job summary 的显式字段。
 
 on:
   # 选 workflow_run 而非在 build.yml 内加 job：build.yml 属他人写集，本文件可独立落地；
@@ -57,6 +63,7 @@ jobs:
     outputs:
       run_id: ${{ steps.pick.outputs.run_id }}
       run_url: ${{ steps.pick.outputs.run_url }}
+      run_conclusion: ${{ steps.pick.outputs.run_conclusion }}
       proceed: ${{ steps.pick.outputs.proceed }}
     steps:
       - name: Pick source build run
@@ -70,24 +77,45 @@ jobs:
           IN_RUN: ${{ inputs.source_run_id }}
         run: |
           set -euo pipefail
+          # 每条分支都写齐四个 output，避免后续 job 拿到空串导致条件误判。
+          emit_skip() {
+            echo "run_id=" >> "$GITHUB_OUTPUT"
+            echo "run_url=" >> "$GITHUB_OUTPUT"
+            echo "run_conclusion=$1" >> "$GITHUB_OUTPUT"
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+          }
+          emit_ok() {
+            echo "run_id=$1" >> "$GITHUB_OUTPUT"
+            echo "run_url=$2" >> "$GITHUB_OUTPUT"
+            echo "run_conclusion=$3" >> "$GITHUB_OUTPUT"
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          }
           if [ "$EVENT" = "workflow_run" ]; then
             if [ "$WR_CONCLUSION" != "success" ]; then
               echo "::notice::触发的 build 结论为 $WR_CONCLUSION（非 success），跳过运行时测试"
-              echo "proceed=false" >> "$GITHUB_OUTPUT"; exit 0
+              emit_skip "$WR_CONCLUSION"
+              exit 0
             fi
-            echo "run_id=$WR_ID" >> "$GITHUB_OUTPUT"
-            echo "run_url=$WR_URL" >> "$GITHUB_OUTPUT"
+            emit_ok "$WR_ID" "$WR_URL" "$WR_CONCLUSION"
           elif [ -n "$IN_RUN" ]; then
-            echo "run_id=$IN_RUN" >> "$GITHUB_OUTPUT"
-            echo "run_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/$IN_RUN" >> "$GITHUB_OUTPUT"
+            # dispatch 显式指定 run：L1 同样要核实结论，不能跳过 conclusion 检查。
+            rc="$(gh api "repos/${{ github.repository }}/actions/runs/$IN_RUN" --jq '.conclusion // "null"')"
+            if [ "$rc" != "success" ]; then
+              echo "::error::指定 source_run_id=$IN_RUN 的 conclusion=$rc（非 success），拒绝拿失败 build 的产物进游戏"
+              emit_skip "$rc"
+              exit 0
+            fi
+            emit_ok "$IN_RUN" "${{ github.server_url }}/${{ github.repository }}/actions/runs/$IN_RUN" "$rc"
           else
             rid="$(gh api "repos/${{ github.repository }}/actions/workflows/build.yml/runs?status=success&per_page=1" \
                      --jq '.workflow_runs[0].id')"
-            [ -n "$rid" ] && [ "$rid" != "null" ] || { echo "::error::无成功 build run，请用 source_run_id 指定"; exit 1; }
-            echo "run_id=$rid" >> "$GITHUB_OUTPUT"
-            echo "run_url=${{ github.server_url }}/${{ github.repository }}/actions/runs/$rid" >> "$GITHUB_OUTPUT"
+            if [ -z "$rid" ] || [ "$rid" = "null" ]; then
+              echo "::error::无成功 build run，请用 source_run_id 指定"
+              emit_skip "none"
+              exit 1
+            fi
+            emit_ok "$rid" "${{ github.server_url }}/${{ github.repository }}/actions/runs/$rid" "success"
           fi
-          echo "proceed=true" >> "$GITHUB_OUTPUT"
 
   runtime:
     needs: resolve
@@ -116,10 +144,18 @@ jobs:
 
       - name: Gate by target
         id: gate
+        env:
+          TARGET: ${{ inputs.target || 'all' }}
+          GROUP: ${{ matrix.group }}
+          MC: ${{ matrix.mc }}
         run: |
-          t="${{ inputs.target || 'all' }}"
-          if [ "$t" = all ] || [ "$t" = "${{ matrix.group }}" ]; then echo "run=true" >> "$GITHUB_OUTPUT";
-          else echo "::notice::${{ matrix.mc }} 不在 target=$t 内，跳过"; echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          # target 排除只针对手动派发的分组选择，不针对产物缺失/构建失败，绝不当作「跳过成功」。
+          if [ "$TARGET" = "all" ] || [ "$TARGET" = "$GROUP" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$MC 不在 target=$TARGET 内，按派发选择跳过（非失败）"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup JDK ${{ matrix.jdk }} (${{ matrix.distro }})
         if: steps.gate.outputs.run == 'true'
@@ -128,30 +164,71 @@ jobs:
           distribution: ${{ matrix.distro }}
           java-version: ${{ matrix.jdk }}
 
-      - name: Download altoclef-${{ matrix.mc }} from source build run
+      - name: Download + verify altoclef-${{ matrix.mc }} artifact (L2 硬门禁)
         if: steps.gate.outputs.run == 'true'
+        id: artifact
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ needs.resolve.outputs.run_id }}
+          RUN_CONCLUSION: ${{ needs.resolve.outputs.run_conclusion }}
           MC: ${{ matrix.mc }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          # 优先同 run artifact（build.yml 上传名即 altoclef-<mc>）；失败回退 gh api 下载 zip。
-          if ! gh run download "$RUN_ID" -n "altoclef-${MC}" -D dist 2> dl.log; then
-            echo "::warning::artifact 直下失败，走 API：$(tail -3 dl.log)"
+          if [ "$RUN_CONCLUSION" != "success" ]; then
+            echo "::error::源 run $RUN_ID conclusion=$RUN_CONCLUSION，拒绝进游戏"
+            exit 1
+          fi
+          mkdir -p dist diag
+          want="altoclef-${MC}"
+          # 优先同 run artifact（build.yml 上传名即 altoclef-<mc>）；失败回退 gh api 下 zip。
+          if ! gh run download "$RUN_ID" -n "$want" -D dist 2> diag/download-${MC}.log; then
+            echo "::warning::artifact 直下失败，走 API：$(tail -3 diag/download-${MC}.log)"
             aid="$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
-                    --jq ".artifacts[] | select(.name==\"altoclef-${MC}\") | .id" | head -1)"
-            [ -n "$aid" ] || { echo "::error::源 run 无 altoclef-${MC} artifact（build 未产出该节点）"; exit 1; }
+                    --jq ".artifacts[] | select(.name==\"${want}\") | .id" | head -1)"
+            if [ -z "$aid" ] || [ "$aid" = "null" ]; then
+              echo "::error::源 run $RUN_ID 无 ${want} artifact（build 未产出该节点）；可见 artifact 清单：" | tee -a diag/artifact-candidates-${MC}.txt
+              gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/artifacts?per_page=100" \
+                --jq '.artifacts[] | "  - \(.name) (id=\(.id), size=\(.size_in_bytes))"' \
+                2>/dev/null | tee -a diag/artifact-candidates-${MC}.txt || true
+              exit 1
+            fi
             gh api "repos/${{ github.repository }}/actions/artifacts/${aid}/zip" > artifact.zip
             unzip -q artifact.zip -d dist
           fi
-          find dist -type f -printf '%p %s bytes\n'
+          # 产物自检：dist 下必须恰好 1 个 altoclef-<mc>-*.jar，且排除 sources/javadoc/dev 等伪发行版。
+          # 0 个或多个都判该 leg 失败，并打印可见候选清单，绝不回退到「随便挑一个」。
+          mapfile -t hits < <(find dist -type f -name "altoclef-${MC}-*.jar" \
+                                ! -name '*sources*' ! -name '*javadoc*' ! -name '*dev*' \
+                                ! -name '*downgraded*' ! -name '*transformed*' -print | sort)
+          {
+            echo "# artifact self-check mc=${MC} run=${RUN_ID}"
+            echo "expected: exactly 1 file matching altoclef-${MC}-<ver>.jar under dist/"
+            echo "-- all files in dist --"
+            find dist -type f -printf '  %p (%s bytes)\n' | sort
+            echo "-- matching release candidates (${#hits[@]}) --"
+            if [ "${#hits[@]}" -eq 0 ]; then echo "  (none)"; else printf '  %s\n' "${hits[@]}"; fi
+          } | tee diag/artifact-check-${MC}.txt
+          if [ "${#hits[@]}" -eq 0 ]; then
+            echo "::error::${want} 内没有 altoclef-${MC}-<ver>.jar（编译产物缺失或 MC 不匹配），本 leg 失败；候选清单见 diag/artifact-check-${MC}.txt"
+            exit 1
+          fi
+          if [ "${#hits[@]}" -gt 1 ]; then
+            echo "::error::${want} 命中 ${#hits[@]} 个发行版 jar，拒绝猜测，本 leg 失败"
+            exit 1
+          fi
+          jar="${hits[0]}"
+          [ -s "$jar" ] || { echo "::error::产物为空: $jar"; exit 1; }
+          if command -v unzip >/dev/null 2>&1; then unzip -tq "$jar" >/dev/null || { echo "::error::产物 zip 结构损坏: $jar"; exit 1; }; fi
+          echo "verified_release_jar=$(basename "$jar")" >> "$GITHUB_OUTPUT"
+          sha256sum "$jar" | tee "dist/altoclef-${MC}-artifact.sha256"
+          echo "::notice::${MC} 产物自检通过：$(basename "$jar")"
 
       - name: Stage run/mods (幂等，白名单 altoclef-<mc>-*.jar)
         if: steps.gate.outputs.run == 'true'
         run: |
-          bash .github/scripts/stage-mods.sh --mc "${{ matrix.mc }}" --dist dist --out run/mods | tee stage-${{ matrix.mc }}.log
+          bash .github/scripts/stage-mods.sh --mc "${{ matrix.mc }}" --dist dist --out run/mods 2>&1 | tee "stage-${{ matrix.mc }}.log"
+          # stage-mods.sh 失败时带走它的清单/日志供归档（tee 已落盘），这里只做显式失败标记。
+          test -s "run/mods/manifest-${{ matrix.mc }}.txt" || { echo "::error::stage-mods.sh 未产出 manifest-${{ matrix.mc }}.txt"; exit 1; }
 
       - name: Runtime test (HeadlessMC + Xvfb, Fabric ${{ matrix.mc }})
         if: steps.gate.outputs.run == 'true'
@@ -162,7 +239,7 @@ jobs:
           modloader: fabric
           java: ${{ matrix.jdk }}
           mc-runtime-test: fabric
-          # mc-runtime-test-version 默认 4.5.2/latest，显式钉住避免漂移（待编译通过后实测默认是否可解析）
+          # mc-runtime-test-version 显式钉 4.5.2，避免 latest 漂移导致判读口径变化（待编译通过后实测 4.5.2 与本 action 5.0.0 组合）
           mc-runtime-test-version: '4.5.2'
           fabric-api: ${{ matrix.fabric_api }}
           # AltoClef 未注册 GameTest（src 内无 fabric-gametest-api 依赖），设 none 避免拉不存在的内容；
@@ -170,72 +247,153 @@ jobs:
           fabric-gametest-api: none
           # 1.21.10+ 资源/字体校验宽松，缺资源不致命；待编译通过后实测是否需要改 false
           dummy-assets: 'true'
-          # xvfb=true 时不需要 -lwjgl 标志
+          # xvfb: true 时 HeadlessMC 不需要 -lwjgl 标志
           xvfb: 'true'
           cache-mc: github
           headlessmc-command: >-
             --jvm "${{ env.HMC_CMD_BASE }} -DMcRuntimeGameTestMinExpectedGameTests=${{ inputs.gametest_min || '0' }}"
-          # hmc-version 留空走 action 默认（需 3.0.0+）；需要钉 3.0.0-RC5 时填 inputs.hmc_version
+          # GameTest 最小数取 0：未注册 GameTest 的节点只做「启动→进世界→等区块→退出」冒烟，
+          # /test runall 无用例时不应把退出码判死；注册 GameTest 后用 dispatch 的 gametest_min 提门槛。
+          # hmc-version 留空走 action 默认（需 3.0.0+）；需要钉版本时填 inputs.hmc_version（待编译通过后实测默认版本）
           hmc-version: ${{ inputs.hmc_version }}
 
-      - name: Mark experimental (26.x)
-        if: steps.gate.outputs.run == 'true' && matrix.experimental
+      - name: Mark experimental + explicit verdict (26.x)
+        if: always() && steps.gate.outputs.run == 'true' && matrix.experimental
+        env:
+          MC: ${{ matrix.mc }}
+          MCRT_OUTCOME: ${{ steps.mcrt.outcome }}
+          ART_OUTCOME: ${{ steps.artifact.outcome }}
         run: |
+          # experimental 不是豁免：失败照样写 FAIL 字段、红 job、归档齐全，只是汇总里单列判读。
+          verdict=PASS
+          if [ "$ART_OUTCOME" != "success" ] || [ "$MCRT_OUTCOME" != "success" ]; then verdict=FAIL; fi
           {
-            echo "## ${{ matrix.mc }} (modern, experimental)";
-            echo "mc-runtime-test 结论：${{ steps.mcrt.outcome }}；26.x runClient 仍是唯一硬门禁，本 job 失败不自动阻断 build，但必须人工判读。";
-            echo "14 个 mixin 类 / 16 注入点在 26.3 有大分叉，重点看 MixinApplyError / NoClassDefFoundError。";
+            echo "## $MC (modern, experimental)"
+            echo "| 字段 | 值 |"
+            echo "|---|---|"
+            echo "| node | $MC |"
+            echo "| group | modern |"
+            echo "| experimental | true |"
+            echo "| artifact_self_check | $ART_OUTCOME |"
+            echo "| mc-runtime-test | $MCRT_OUTCOME |"
+            echo "| verdict | $verdict |"
+            echo "| diagnostics | mcrt-diag-$MC |"
+            echo
+            echo "26.x runClient 仍是唯一硬门禁；本 job 不设 continue-on-error，失败即红并归档 hmc/crash-report/run-mods/manifest。"
+            echo "14 个 mixin 类 / 16 注入点在 26.3 有大分叉，重点看 MixinApplyError / NoClassDefFoundError。"
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "EXPERIMENTAL_VERDICT=$verdict" >> "$GITHUB_ENV"
+          if [ "$verdict" != "PASS" ]; then
+            echo "::error::$MC experimental leg 失败（artifact=$ART_OUTCOME, mcrt=$MCRT_OUTCOME）；已归档，按 experimental 口径人工判读，不自动吞掉"
+          fi
 
-      - name: Collect hmc logs and crash reports
-        if: steps.gate.outputs.run == 'true' && always()
+      - name: Collect hmc logs, crash reports, run/mods and stage manifest
+        if: always() && steps.gate.outputs.run == 'true'
+        env:
+          MC: ${{ matrix.mc }}
         run: |
           set -u
-          mkdir -p artifacts/${{ matrix.mc }}
-          # HeadlessMC 与 .minecraft 落点随 action 版本变化，多处兜底；找不到不使 job 失败。
-          for d in .hmc hmc .headlessmc run/crash-reports run/mods/crash-reports \
-                   "$HOME/.minecraft/crash-reports" "$HOME/.hmc" /tmp/hmc; do
-            [ -e "$d" ] && cp -r "$d" "artifacts/${{ matrix.mc }}/" 2>/dev/null || true
+          # 每个 matrix leg 的目录名带 MC，artifact 名也带 MC，互不覆盖。
+          dest="artifacts/${MC}"
+          mkdir -p "$dest/run-mods" "$dest/hmc" "$dest/crash-reports" "$dest/stage"
+          # 1) run/mods 全量清单（jar + *.sha256 + manifest-<mc>.txt），缺文件也留 ASCII 清单。
+          if [ -d run/mods ]; then
+            cp -r run/mods/. "$dest/run-mods/" 2>/dev/null || true
+            if ! ( cd run/mods && find . -maxdepth 1 -type f -printf '%f\t%s bytes\n' | sort ) > "$dest/run-mods-listing.txt" 2>/dev/null; then
+              echo "(run/mods 存在但清单生成失败)" > "$dest/run-mods-listing.txt"
+            fi
+          else
+            echo "(run/mods 未创建：stage 步之前已失败)" > "$dest/run-mods-listing.txt"
+          fi
+          # 2) stage-mods.sh 产出的 manifest-<mc>.txt / <jar>.sha256 与 stage 日志。
+          cp "run/mods/manifest-${MC}.txt" "$dest/stage/" 2>/dev/null || echo "(manifest-${MC}.txt 未产出)" > "$dest/stage/manifest-${MC}.missing.txt"
+          cp run/mods/*.sha256 "$dest/stage/" 2>/dev/null || true
+          cp dist/altoclef-${MC}-artifact.sha256 "$dest/stage/artifact.sha256" 2>/dev/null || true
+          cp "stage-${MC}.log" "$dest/stage/" 2>/dev/null || true
+          cp "diag/artifact-check-${MC}.txt" "diag/artifact-candidates-${MC}.txt" "diag/download-${MC}.log" "$dest/stage/" 2>/dev/null || true
+          # 3) HeadlessMC / .minecraft 落点随 action 版本变化，多处兜底；hmc 日志与 crash-report 分目录。
+          for d in .hmc hmc .headlessmc "$HOME/.hmc" /tmp/hmc; do
+            if [ -e "$d" ]; then cp -r "$d/." "$dest/hmc/" 2>/dev/null || true; fi
           done
-          find . -maxdepth 4 -type f \( -name '*.log' -o -name 'crash-*.txt' -o -name 'hs_err_pid*.log' -o -name 'latest.log' \) \
-            ! -path './artifacts/*' -exec cp {} "artifacts/${{ matrix.mc }}/" \; 2>/dev/null || true
-          cp stage-${{ matrix.mc }}.log artifacts/${{ matrix.mc }}/ 2>/dev/null || true
-          ls -la artifacts/${{ matrix.mc }}/ || true
+          for d in run/crash-reports run/mods/crash-reports "$HOME/.minecraft/crash-reports" .minecraft/crash-reports; do
+            if [ -e "$d" ]; then cp -r "$d/." "$dest/crash-reports/" 2>/dev/null || true; fi
+          done
+          # 4) 兜底扫描：hmc/mc 日志、crash-*.txt、hs_err、latest.log 归位；找不到不使 job 失败（归档完整性由下面的 manifest 记录）。
+          find . -maxdepth 5 -type f \( -name '*.log' -o -name 'crash-*.txt' -o -name 'hs_err_pid*.log' -o -name 'latest.log' \) \
+            ! -path './artifacts/*' -exec cp -n {} "$dest/hmc/" \; 2>/dev/null || true
+          {
+            echo "# mcrt diagnostics manifest mc=${MC} run=${GITHUB_RUN_ID}"
+            echo "captured_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "artifact_self_check=${{ steps.artifact.outcome }}  mc_runtime_test=${{ steps.mcrt.outcome }}"
+            echo "-- files --"
+            find "$dest" -type f -printf '%P\t%s bytes\n' | sort
+          } > "$dest/MANIFEST.txt"
+          cat "$dest/MANIFEST.txt"
 
       - name: Upload diagnostics
-        if: steps.gate.outputs.run == 'true' && always()
+        if: always() && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: mcrt-diag-${{ matrix.mc }}
           path: artifacts/${{ matrix.mc }}/
           retention-days: 14
           if-no-files-found: warn
+          overwrite: true
 
       - name: Per-node verdict
-        if: steps.gate.outputs.run == 'true' && always()
+        if: always() && steps.gate.outputs.run == 'true'
+        env:
+          MC: ${{ matrix.mc }}
+          GROUP: ${{ matrix.group }}
+          EXP: ${{ matrix.experimental }}
+          ART_OUTCOME: ${{ steps.artifact.outcome }}
+          MCRT_OUTCOME: ${{ steps.mcrt.outcome }}
+          REL_JAR: ${{ steps.artifact.outputs.verified_release_jar }}
         run: |
+          verdict=PASS
+          if [ "$ART_OUTCOME" != "success" ] || [ "$MCRT_OUTCOME" != "success" ]; then verdict=FAIL; fi
+          exp_label=none
+          if [ "$EXP" = "true" ]; then exp_label=experimental; fi
           {
-            echo "- ${{ matrix.mc }} (${{ matrix.group }}${{ matrix.experimental && ', experimental' || '' }}): mc-runtime-test=${{ steps.mcrt.outcome }}";
+            echo "| node | group | experimental | artifact_self_check | mc-runtime-test | verdict | diag |"
+            echo "|---|---|---|---|---|---|---|"
+            echo "| $MC | $GROUP | $exp_label | $ART_OUTCOME | $MCRT_OUTCOME | $verdict | mcrt-diag-$MC |"
+            echo
+            echo "release_jar=${REL_JAR:-<none>}"
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$verdict" != "PASS" ]; then
+            echo "::error::node $MC verdict=FAIL（artifact=$ART_OUTCOME, mcrt=$MCRT_OUTCOME），诊断见 mcrt-diag-$MC"
+          fi
 
   gate:
     needs: [resolve, runtime]
     if: always() && needs.resolve.outputs.proceed == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - name: 汇总判读（legacy 失败即红；仅 26.x 失败视为 experimental 告警）
+      - name: 汇总判读（任一 leg 失败即红；26.x 单列 experimental 字段，不吞失败）
+        env:
+          RUNTIME_RESULT: ${{ needs.runtime.result }}
         run: |
           {
-            echo "## mc-runtime-test 汇总";
-            echo "源 build run：${{ needs.resolve.outputs.run_url }}";
-            echo "整体 job：${{ needs.runtime.result }}（各节点明细见 mcrt-diag-* artifact）";
-            echo "26.x 为 experimental：失败只告警，不阻断；1.21.x 失败即本 gate 失败。";
+            echo "## mc-runtime-test 汇总"
+            echo "源 build run：${{ needs.resolve.outputs.run_url }}（conclusion=${{ needs.resolve.outputs.run_conclusion }}）"
+            echo "| 字段 | 值 |"
+            echo "|---|---|"
+            echo "| runtime_matrix_result | $RUNTIME_RESULT |"
+            echo "| legacy_failure | 见各 leg per-node verdict（1.21.x，硬失败） |"
+            echo "| experimental_26x_failure | 见各 leg 的 EXPERIMENTAL_VERDICT / verdict=FAIL（26.x，红但按 experimental 人工判读） |"
+            echo "| artifact_self_check | 每个 leg 的 artifact_self_check 字段，非 success 即该 leg FAIL |"
+            echo "| diagnostics | mcrt-diag-* artifact（hmc / crash-reports / run-mods / stage manifest） |"
+            echo
+            echo "无 continue-on-error：26.x 失败同样令本 gate 失败，experimental 只影响判读口径，不掩盖失败。"
           } >> "$GITHUB_STEP_SUMMARY"
-          # matrix job 的总体 result=failure 表示至少一个 leg 失败；GitHub 无法在 gate 内按 leg 区分组别，
-          # 故约定：1.21.x leg 失败=硬失败；仅 26.x 失败时，把对应 matrix leg 设 continue-on-error: true
-          # （待编译通过后实测确认 26.x 稳定度再决定），否则本 gate 会一并变红并给出 above 判读提示。
-          if [ "${{ needs.runtime.result }}" = "failure" ]; then
-            echo "::error::运行时测试有节点失败：先看各 leg job summary 的 per-node verdict 与 mcrt-diag-* 中的 hmc/crash-report；1.21.x 失败必须修，26.x 可按 experimental 豁免"
+          # matrix 总体 result=failure 即至少一个 leg 失败（含 26.x）。GitHub 无法在本 job 按 leg 读 matrix 输出，
+          # 逐节点结论以各 leg job summary 的 per-node verdict / EXPERIMENTAL_VERDICT 为准；此处统一置红，
+          # 不再用 continue-on-error 把 26.x 失败吞成绿（待编译通过后实测 26.x 稳定度，再评估是否引入显式豁免字段）。
+          if [ "$RUNTIME_RESULT" = "failure" ]; then
+            echo "::error::运行时测试有节点失败：先看各 leg 的 per-node verdict 与 mcrt-diag-* 内 hmc/crash-report/run-mods/manifest；1.21.x 必须修，26.x 按 experimental 字段人工判读"
             exit 1
           fi
-          if [ "${{ needs.runtime.result }}" = "cancelled" ]; then echo "::error::运行时测试被取消"; exit 1; fi
+          if [ "$RUNTIME_RESULT" = "cancelled" ]; then echo "::error::运行时测试被取消"; exit 1; fi
+          if [ "$RUNTIME_RESULT" != "success" ]; then echo "::error::运行时矩阵结果异常：$RUNTIME_RESULT"; exit 1; fi
+          echo "::notice::全部在跑节点通过（target 排除的节点为 skipped，不计失败）"

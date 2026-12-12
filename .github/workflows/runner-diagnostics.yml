@@ -1,5 +1,15 @@
 name: runner-diagnostics
 
+# 云端诊断（只写 runner-diagnostics 分支的 runner-diagnostics.md，不改 main）。
+# 口径：所有探测段均 continue-on-error + `... || echo XXX_FAILED`，任何单段失败都不阻断报告回传。
+# 报告中的每个结论都标注了来源：
+#   [RUNNER]  = Runner 上真实命令输出（tee 进 diag/*.log 后原样摘录）
+#   [SCRIPT]  = 本 workflow / build-baritone.sh 的脚本判定（非编译/构建事实）
+#   [PENDING] = 尚未在 Runner 实证，仅声明预期，不得当作已通过
+# 段号：1 actionlint / 2 wrapper / 3 probe / 3b-1 自建1.21.4 / 3b-2 自建26.3 /
+#       4 projects / 5-9 编译探测 / 10 上游任务表 / 11 loom marker / 12 loom tags /
+#       13 jitpack build.log / 14 jitpack 坐标 / 15 --info 解析 / 16 结论摘要（JSON）
+
 on:
   workflow_dispatch:
 
@@ -9,30 +19,86 @@ permissions:
 jobs:
   diag:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
-          cache: gradle
 
-      - name: Setup JDK 21 (Baritone self-build leg)
+      # Gradle 守护 JVM 固定 temurin 25（loom 1.19.x 拒 JDK21）；JDK21 供 legacy toolchain 发现。
+      - name: Setup Gradle JVM 25 (temurin) + toolchain JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: |
+            25
+            21
+          cache: gradle
 
-      - name: Build local Baritone maven for 1.21.4
+      # 26.x 自建腿按 lock 要求 zulu 25（BaritoneAPI.class major 69 断言依赖 JDK25）。
+      # 若 Runner/镜像只提供 temurin 25，setup-java 装不到 zulu 时本步 continue-on-error，
+      # 26.3 腿会如实记录 distribution 不匹配（JAVA_HOME_25_X64_VENDOR=actual），绝不伪装成 zulu。
+      - name: Setup JDK 25 zulu for 26.3 self-build leg (lock distribution)
+        id: zulu
         continue-on-error: true
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '25'
+
+      - name: Record JDK inventory (真实 distribution，不改 JAVA_HOME)
+        run: |
+          mkdir -p diag
+          {
+            echo "[RUNNER] JDK inventory at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            java -version 2>&1 | head -3
+            echo "JAVA_HOME=$JAVA_HOME"
+            echo "JAVA_HOME_25_X64=${JAVA_HOME_25_X64:-<unset>}"
+            echo "JAVA_HOME_21_X64=${JAVA_HOME_21_X64:-<unset>}"
+            echo "zulu setup outcome=${{ steps.zulu.outcome }}"
+            echo "lock expectation: 1.21.4=legacy/JDK21/temurin(parches_base c630969aa5803af5e17a7ab2b9ab9cb31d8526c3); 26.3=modern/JDK25/zulu"
+          } | tee diag/diag-jdk-inventory.log
+          # 记住 26.3 腿实际用的 JDK：优先 zulu（上一步成功时 JAVA_HOME 已指向它），
+          # 否则回退 temurin25 并在日志里标 MISMATCH，由摘要段读出。
+          if [ "${{ steps.zulu.outcome }}" = "success" ] && java -version 2>&1 | head -1 | grep -qiE 'zulu|openjdk version "25'; then
+            echo "MODERN_JDK_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+            echo "MODERN_JDK_DIST=zulu" >> "$GITHUB_ENV"
+            echo "MODERN_JDK_MATCH=true" >> "$GITHUB_ENV"
+          elif [ -n "${JAVA_HOME_25_X64:-}" ]; then
+            echo "MODERN_JDK_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+            echo "MODERN_JDK_DIST=temurin" >> "$GITHUB_ENV"
+            echo "MODERN_JDK_MATCH=false" >> "$GITHUB_ENV"
+            echo "::warning::26.3 自建腿使用 temurin25，与 baritone-lock.json 的 distribution=zulu 不匹配（如实记录，不伪装）；BUILD-info.json 会写实际值"
+          else
+            echo "MODERN_JDK_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+            echo "MODERN_JDK_DIST=unknown" >> "$GITHUB_ENV"
+            echo "MODERN_JDK_MATCH=false" >> "$GITHUB_ENV"
+            echo "::warning::26.3 自建腿 JDK 未知（JAVA_HOME_25_X64 未导出），按当前 JAVA_HOME 试跑并如实记录"
+          fi
+
+      # ---------- 自建腿 1/2：1.21.4（legacy，JDK21/temurin，补丁基准 c630969a）----------
+      - name: Self-build Baritone 1.21.4 (JDK21 temurin, patches_base) → local-maven
+        id: bb1214
+        continue-on-error: true
+        timeout-minutes: 40
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p local-maven/cabaletta/baritone-unoptimized-fabric diag
-          bash .github/scripts/build-baritone.sh --mc 1.21.4 --workdir /tmp/baritone-1.21.4 --out staging-1.21.4 2>&1 | tee diag/diag-bb-1.21.4.log || true
+          set -u
+          mkdir -p local-maven/cabaletta/baritone-unoptimized-fabric diag staging-1.21.4
+          # 腿内显式切 JDK21：build-baritone.sh 会断言 class major=65，串版会 fail-closed。
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          echo "[RUNNER] 1.21.4 leg JAVA_HOME=$JAVA_HOME"; java -version 2>&1 | head -1
+          set +e
+          bash .github/scripts/build-baritone.sh --mc 1.21.4 --workdir /tmp/baritone-1.21.4 --out staging-1.21.4 2>&1 | tee diag/diag-bb-1.21.4.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "SELFBUILD_1_21_4_RC=$rc" | tee -a diag/diag-bb-1.21.4.log
+          echo "SELFBUILD_1_21_4_RC=$rc" >> "$GITHUB_ENV"
           jar=$(find staging-1.21.4 -maxdepth 1 -type f -name 'baritone-unoptimized-fabric-*.jar' | head -1)
-          if [ -z "$jar" ]; then echo "::warning::1.21.4 自建未产出 jar，本地 maven 留空（诊断如实记录）"; else
+          if [ -z "$jar" ]; then
+            echo "::warning::[SCRIPT] 1.21.4 自建未产出 jar（rc=$rc），local-maven/1.21.4 留空；详见 diag/diag-bb-1.21.4.log，不得视为构建通过"
+            echo "SELFBUILD_1_21_4_JAR=none" >> "$GITHUB_ENV"
+          else
             vdir=local-maven/cabaletta/baritone-unoptimized-fabric/1.21.4
             mkdir -p "$vdir"
             cp "$jar" "$vdir/baritone-unoptimized-fabric-1.21.4.jar"
@@ -43,8 +109,56 @@ jobs:
           <version>1.21.4</version><packaging>jar</packaging></project>
           POM
             [ -f staging-1.21.4/BUILD-info.json ] && cp staging-1.21.4/BUILD-info.json "$vdir/BUILD-info.json"
-            echo "--- local maven tree"; find local-maven -type f
+            cp staging-1.21.4/fabric-tasks.txt "$vdir/fabric-tasks.txt" 2>/dev/null || true
+            echo "SELFBUILD_1_21_4_JAR=$vdir/baritone-unoptimized-fabric-1.21.4.jar" >> "$GITHUB_ENV"
+            echo "[RUNNER] 1.21.4 jar 已放入 $vdir"
           fi
+          find local-maven -type f | sort | tee diag/local-maven-tree-1.21.4.log
+
+      # ---------- 自建腿 2/2：26.3（modern，JDK25 zulu 优先， temurin 回退并标不匹配）----------
+      - name: Self-build Baritone 26.3 (JDK25 zulu preferred) → local-maven
+        id: bb263
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          mkdir -p local-maven/cabaletta/baritone-unoptimized-fabric diag staging-26.3
+          export JAVA_HOME="${MODERN_JDK_HOME:-$JAVA_HOME_25_X64}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          {
+            echo "[RUNNER] 26.3 leg distribution=$MODERN_JDK_DIST match_lock=$MODERN_JDK_MATCH JAVA_HOME=$JAVA_HOME"
+            java -version 2>&1 | head -1
+            echo "[SCRIPT] lock 要求 modern/JDK25/zulu；actual=$MODERN_JDK_DIST（不匹配时 build-baritone.sh BUILD-info.json 会写实际值，不伪装）"
+          } | tee diag/diag-bb-26.3-jdk.log
+          set +e
+          bash .github/scripts/build-baritone.sh --mc 26.3 --workdir /tmp/baritone-26.3 --out staging-26.3 2>&1 | tee diag/diag-bb-26.3.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "SELFBUILD_26_3_RC=$rc" | tee -a diag/diag-bb-26.3.log
+          echo "SELFBUILD_26_3_RC=$rc" >> "$GITHUB_ENV"
+          jar=$(find staging-26.3 -maxdepth 1 -type f -name 'baritone-unoptimized-fabric-*.jar' | head -1)
+          if [ -z "$jar" ]; then
+            echo "::warning::[SCRIPT] 26.3 自建未产出 jar（rc=$rc），local-maven/26.3 留空；详见 diag/diag-bb-26.3.log，不得视为构建通过"
+            echo "SELFBUILD_26_3_JAR=none" >> "$GITHUB_ENV"
+          else
+            # 与 build.yml 的 baritone-<mc> artifact 同布局：cabaletta/baritone-unoptimized-fabric/26.3/
+            vdir=local-maven/cabaletta/baritone-unoptimized-fabric/26.3
+            mkdir -p "$vdir"
+            cp "$jar" "$vdir/baritone-unoptimized-fabric-26.3.jar"
+            cat > "$vdir/baritone-unoptimized-fabric-26.3.pom" <<'POM'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+          <groupId>cabaletta</groupId><artifactId>baritone-unoptimized-fabric</artifactId>
+          <version>26.3</version><packaging>jar</packaging></project>
+          POM
+            [ -f staging-26.3/BUILD-info.json ] && cp staging-26.3/BUILD-info.json "$vdir/BUILD-info.json"
+            cp staging-26.3/fabric-tasks.txt "$vdir/fabric-tasks.txt" 2>/dev/null || true
+            echo "SELFBUILD_26_3_JAR=$vdir/baritone-unoptimized-fabric-26.3.jar" >> "$GITHUB_ENV"
+            echo "[RUNNER] 26.3 jar 已放入 $vdir"
+          fi
+          find local-maven -type f | sort | tee diag/local-maven-tree-26.3.log
 
       - name: Run full diagnostics on the Runner
         continue-on-error: true
@@ -52,60 +166,115 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p diag
-          # setup-java 把 JAVA_HOME 指向 21（Baritone 自建 leg）；Gradle 9.8 + loom 1.19.7 需要 25 启动
+          # 探测段统一回到 Gradle JVM 25（temurin），与 build.yml build-legacy/build-modern 一致。
           export JAVA_HOME="$JAVA_HOME_25_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           REPO="-Pbaritone.repo=file://$PWD/local-maven"
+          probe() {
+            # probe <段号> <标签> <超时秒> <命令...>；输出 tee 到 diag/<标签>.log，失败只 echo *_FAILED。
+            local tag="$1"; shift; local tmo="$1"; shift
+            echo ">>> [RUNNER] $tag :: timeout ${tmo}s :: $*"
+            set +e
+            timeout "$tmo" "$@" 2>&1 | tee "diag/${tag}.log"
+            local rc=${PIPESTATUS[0]}
+            set -e
+            if [ "$rc" -ne 0 ]; then echo "${tag}_FAILED (rc=$rc)"; else echo "${tag}_DONE (rc=0)"; fi
+            return 0
+          }
           {
             echo "# Runner diagnostics"
             echo "run_id=${GITHUB_RUN_ID} sha=${GITHUB_SHA} at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "图例：[RUNNER]=Runner 真实命令输出；[SCRIPT]=脚本判定；[PENDING]=未实证仅声明预期。"
             echo
-            echo "## 1. actionlint (workflow 校验)"
-            curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash || echo "actionlint install failed"
-            ./actionlint -color .github/workflows/build.yml .github/workflows/javadoc-publish.yml .github/workflows/mc-runtime-test.yml .github/workflows/runner-diagnostics.yml 2>&1 || true
+
+            echo "## 1. actionlint (workflow 校验) [RUNNER]"
+            curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash >/dev/null 2>&1 || echo "actionlint install failed"
+            ./actionlint -color .github/workflows/build.yml .github/workflows/javadoc-publish.yml .github/workflows/mc-runtime-test.yml .github/workflows/runner-diagnostics.yml 2>&1 \
+              | tee diag/actionlint.log || echo "ACTIONLINT_FAILED（注意：脚本报错≠workflow 异常，先看 install 是否成功）"
             echo
-            echo "## 2. gradle wrapper"
-            timeout 600 ./gradlew --version --no-daemon 2>&1 || echo "GRADLE_VERSION_FAILED"
+
+            echo "## 2. gradle wrapper [RUNNER]"
+            timeout 600 ./gradlew --version --no-daemon 2>&1 | tee diag/gradle-version.log || echo "GRADLE_VERSION_FAILED"
             echo
-            echo "## 3. probe (供应链真实状态)"
-            timeout 600 bash .github/scripts/probe.sh --json diag/probe.json --no-write 2>&1 || echo "PROBE_FAILED"
+
+            echo "## 3. probe (供应链真实状态) [RUNNER]"
+            timeout 600 bash .github/scripts/probe.sh --json diag/probe.json --no-write 2>&1 | tee diag/probe.log || echo "PROBE_FAILED"
             echo "--- probe.json ---"
-            python3 -c "import json;d=json.load(open('diag/probe.json'));print('result',d.get('result'));print('controls',d.get('controls'));print('nodes',{k:v.get('selected') for k,v in d.get('nodes',{}).items()});print('problems',d.get('problems'))" 2>&1 || true
+            python3 -c "import json;d=json.load(open('diag/probe.json'));print('result',d.get('result'));print('controls',d.get('controls'));print('nodes',{k:v.get('selected') for k,v in d.get('nodes',{}).items()});print('problems',d.get('problems'))" 2>&1 || echo "PROBE_JSON_PARSE_FAILED（脚本报错，非 probe 结论）"
             echo
-            echo "## 3b. Baritone self-build log (1.21.4)"
-            cat diag/diag-bb-1.21.4.log 2>&1 | tail -80 || true
+
+            echo "## 3b-1. Baritone self-build 1.21.4 log [RUNNER/SCRIPT]"
+            echo "leg_rc=${SELFBUILD_1_21_4_RC:-not-run} jar=${SELFBUILD_1_21_4_JAR:-none} jdk=temurin21 patches_base=c630969aa5803af5e17a7ab2b9ab9cb31d8526c3"
+            tail -120 diag/diag-bb-1.21.4.log 2>&1 || echo "SELFBUILD_LOG_1_21_4_MISSING（脚本报错：日志未生成）"
+            echo "--- local-maven tree after 1.21.4 leg"
+            cat diag/local-maven-tree-1.21.4.log 2>/dev/null || echo "(empty)"
             echo
-            echo "## 4. gradle projects / tasks (配置期断言)"
-            timeout 600 ./gradlew projects -Ptarget=all $REPO --no-daemon --stacktrace 2>&1 || echo "PROJECTS_FAILED"
+
+            echo "## 3b-2. Baritone self-build 26.3 log [RUNNER/SCRIPT]"
+            echo "leg_rc=${SELFBUILD_26_3_RC:-not-run} jar=${SELFBUILD_26_3_JAR:-none} jdk=${MODERN_JDK_DIST:-unknown}-25 match_lock=${MODERN_JDK_MATCH:-unknown}"
+            cat diag/diag-bb-26.3-jdk.log 2>/dev/null || echo "(jdk log missing)"
+            tail -120 diag/diag-bb-26.3.log 2>&1 || echo "SELFBUILD_LOG_26_3_MISSING（脚本报错：日志未生成）"
+            echo "--- local-maven tree after 26.3 leg"
+            cat diag/local-maven-tree-26.3.log 2>/dev/null || echo "(empty)"
             echo
-            echo "## 5. compileJava legacy (1.21.4)"
-            timeout 900 ./gradlew :1.21.4:compileJava -Ptarget=legacy $REPO --no-daemon --stacktrace 2>&1 || echo "LEGACY_COMPILE_FAILED"
+
+            echo "## 4. gradle projects -Ptarget=all (配置期) [RUNNER]"
+            probe projects-cfg 600 ./gradlew projects -Ptarget=all $REPO --no-daemon --stacktrace
             echo
-            echo "## 6. compileJava modern (26.3)"
-            timeout 900 ./gradlew :26.3:compileJava -Ptarget=modern $REPO --no-daemon --stacktrace 2>&1 || echo "MODERN_COMPILE_FAILED"
+
+            echo "## 5. compileJava legacy 1.21.4 [RUNNER]"
+            probe compile-1.21.4 900 ./gradlew :1.21.4:compileJava -Ptarget=legacy $REPO --no-daemon --stacktrace
             echo
-            echo "## 7. cabaletta 26.3 fabric tasks (task 名判死)"
-            git clone --depth 1 --branch 26.3 https://github.com/cabaletta/baritone.git /tmp/baritone-26.3 2>&1 || true
-            if [ -d /tmp/baritone-26.3 ]; then
-              cd /tmp/baritone-26.3 && timeout 600 ./gradlew :fabric:tasks --all --no-daemon 2>&1 | grep -iE "remapJar|unoptimized|shadowJar|proguard|createDist|^jar " | head -40 || true
+
+            echo "## 6. compileJava modern 26.3 [RUNNER]"
+            probe compile-26.3 900 ./gradlew :26.3:compileJava -Ptarget=modern $REPO --no-daemon --stacktrace
+            echo
+
+            echo "## 7. compileJava legacy 1.21.11 (Mojmap 切点上沿) [RUNNER]"
+            probe compile-1.21.11 900 ./gradlew :1.21.11:compileJava -Ptarget=legacy $REPO --no-daemon --stacktrace
+            echo
+
+            echo "## 8. compileJava legacy 1.21.1 (Mojmap 切点下沿) [RUNNER]"
+            probe compile-1.21.1 900 ./gradlew :1.21.1:compileJava -Ptarget=legacy $REPO --no-daemon --stacktrace
+            echo
+
+            echo "## 9. compileJava modern 26.1 [RUNNER]"
+            probe compile-26.1 900 ./gradlew :26.1:compileJava -Ptarget=modern $REPO --no-daemon --stacktrace
+            echo
+
+            echo "## 10. cabaletta 26.3 :fabric:tasks --all (remapJar 判死) [RUNNER]"
+            # 自建腿已产出同一份任务表时优先复用；否则现场 clone 探测（不参与构建）。
+            if [ -f staging-26.3/fabric-tasks.txt ]; then
+              echo "--- source: staging-26.3/fabric-tasks.txt（build-baritone.sh 实跑产出）"
+              grep -iE "remapJar|unoptimized|shadowJar|proguard|createDist|^jar " staging-26.3/fabric-tasks.txt | head -40 || echo "NO_REMAP_JAR_IN_TASK_TABLE"
+            else
+              git clone --depth 1 --branch 26.3 https://github.com/cabaletta/baritone.git /tmp/baritone-probe-26.3 2>&1 | tee diag/upstream-tasks-clone.log || echo "UPSTREAM_CLONE_FAILED"
+              if [ -d /tmp/baritone-probe-26.3 ]; then
+                ( cd /tmp/baritone-probe-26.3 && timeout 600 ./gradlew :fabric:tasks --all --no-daemon 2>&1 ) \
+                  | tee diag/upstream-26.3-tasks.log | grep -iE "remapJar|unoptimized|shadowJar|proguard|createDist|^jar " | head -40 || echo "NO_REMAP_JAR_IN_TASK_TABLE"
+              fi
             fi
             echo
-            echo "## 8. loom plugin markers on maven.fabricmc.net"
+
+            echo "## 11. loom plugin markers on maven.fabricmc.net [RUNNER]"
             for p in net.fabricmc.fabric-loom net.fabricmc.fabric-loom-remap net.fabricmc.fabric-loom-no-remap net.fabricmc.loom-companion; do
               d=$(echo "$p" | tr . /)
               echo "--- $p"
               curl -fsSL --max-time 30 "https://maven.fabricmc.net/$d/$p.gradle.plugin/maven-metadata.xml" | tail -30 || echo "NO_METADATA"
               echo "--- raw dir $p"
-              curl -fsSL --max-time 30 "https://maven.fabricmc.net/$d/" | tail -20 || true
+              curl -fsSL --max-time 30 "https://maven.fabricmc.net/$d/" | tail -20 || echo "RAW_DIR_FETCH_FAILED"
             done
             echo
-            echo "## 9. FabricMC/fabric-loom tags"
-            curl -fsSL --max-time 30 -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/FabricMC/fabric-loom/tags?per_page=40" | python3 -c "import sys,json;print([t['name'] for t in json.load(sys.stdin)])" 2>&1 || true
+
+            echo "## 12. FabricMC/fabric-loom tags [RUNNER]"
+            curl -fsSL --max-time 30 -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/FabricMC/fabric-loom/tags?per_page=40" | python3 -c "import sys,json;print([t['name'] for t in json.load(sys.stdin)])" 2>&1 || echo "LOOM_TAGS_FETCH_FAILED"
             echo
-            echo "## 10. preprocessor jitpack build log"
+
+            echo "## 13. preprocessor jitpack build log [RUNNER]"
             curl -fsSL --max-time 60 "https://jitpack.io/com/github/replaymod/preprocessor/dc13fe6d5bd7/build.log" | tail -25 || echo "NO_JITPACK_LOG"
             echo
-            echo "## 11. jitpack preprocessor coordinates (HTTP + pom head)"
+
+            echo "## 14. jitpack preprocessor coordinates (HTTP + pom head) [RUNNER]"
             for u in \
               https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.pom \
               https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.jar \
@@ -118,14 +287,94 @@ jobs:
               echo
             done
             echo "--- jar plugin descriptors"
-            curl -fsSL --max-time 30 https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.jar -o /tmp/pp.jar && unzip -l /tmp/pp.jar | grep -i "gradle-plugins\|META-INF" | head -20 || true
+            curl -fsSL --max-time 30 https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.jar -o /tmp/pp.jar && unzip -l /tmp/pp.jar | grep -i "gradle-plugins\|META-INF" | head -20 || echo "JITPACK_JAR_DESCRIPTOR_FAILED"
             echo
-            echo "## 12. gradle --info plugin resolution (excerpt)"
-            timeout 300 ./gradlew projects -Ptarget=legacy --no-daemon --info 2>&1 | grep -iE "jitpack|preprocessor|preprocess.gradle.plugin|Resource missing|Could not|Skipping" | head -60 || true
+
+            echo "## 15. gradle --info plugin resolution (excerpt) [RUNNER]"
+            timeout 300 ./gradlew projects -Ptarget=legacy --no-daemon --info 2>&1 | tee diag/projects-info.log | grep -iE "jitpack|preprocessor|preprocess.gradle.plugin|Resource missing|Could not|Skipping" | head -60 || echo "PROJECTS_INFO_FAILED"
+            echo
+
+            echo "## 16. 结论摘要 (结构化, 由 python 从 diag/*.log 真实解析) [RUNNER/SCRIPT]"
+            python3 - diag summary <<'PY'
+          import json, os, re, sys
+          D = "diag"
+          def read(p):
+              try:
+                  with open(os.path.join(D, p), encoding="utf-8", errors="replace") as f:
+                      return f.read()
+              except OSError:
+                  return ""
+          all_logs = "\n".join(read(p) for p in sorted(os.listdir(D)) if p.endswith(".log")) if os.path.isdir(D) else ""
+          ok = len(re.findall(r"BUILD SUCCESSFUL", all_logs))
+          bad = len(re.findall(r"BUILD FAILED", all_logs))
+          def first_wrong(tag):
+              txt = read(f"{tag}.log")
+              m = re.search(r"\* What went wrong:\s*\n\s*(.+)", txt)
+              if m: return m.group(1).strip()
+              m = re.search(r"What went wrong:\s*\n\s*(.+)", txt)
+              return m.group(1).strip() if m else None
+          cfg = first_wrong("projects-cfg")
+          comp = {t: first_wrong(f"compile-{t}") for t in ("1.21.4", "26.3", "1.21.11", "1.21.1", "26.1")}
+          def jar_of(mc):
+              p = f"local-maven/cabaletta/baritone-unoptimized-fabric/{mc}"
+              js = []
+              if os.path.isdir(p):
+                  js = sorted(f for f in os.listdir(p) if f.endswith(".jar"))
+              return js[0] if js else None
+          mvn = []
+          root = "local-maven"
+          for dp, _, fs in os.walk(root):
+              for f in sorted(fs):
+                  mvn.append(os.path.relpath(os.path.join(dp, f), root))
+          tt = read("staging-26.3/fabric-tasks.txt") if os.path.exists("staging-26.3/fabric-tasks.txt") else read("upstream-26.3-tasks.log")
+          remap = bool(re.search(r"(?m)^\s*remapJar(?:\s|$)", tt)) if tt else None
+          selfbuild = {}
+          for mc, envk in (("1.21.4", "SELFBUILD_1_21_4_RC"), ("26.3", "SELFBUILD_26_3_RC")):
+              selfbuild[mc] = {
+                  "leg_rc": os.environ.get(envk),
+                  "jar_in_local_maven": jar_of(mc),
+                  "verdict": "PASS" if jar_of(mc) else "FAIL_OR_NOT_RUN(见 3b 段原始日志)",
+              }
+          summary = {
+              "run_id": os.environ.get("GITHUB_RUN_ID"),
+              "legend": "[RUNNER]=真实输出解析; [SCRIPT]=本地文件/日志判定; null=未产出日志，不得视为通过",
+              "gradle_result_counts": {"BUILD SUCCESSFUL": ok, "BUILD FAILED": bad,
+                                       "note": "统计范围为 diag/*.log；0/0 表示日志缺失，非‘全绿’"},
+              "what_went_wrong_first_line": {
+                  "config_projects_all": cfg,
+                  "compile_1.21.4_legacy": comp["1.21.4"],
+                  "compile_26.3_modern": comp["26.3"],
+                  "compile_1.21.11_legacy": comp["1.21.11"],
+                  "compile_1.21.1_legacy": comp["1.21.1"],
+                  "compile_26.1_modern": comp["26.1"],
+              },
+              "self_build": selfbuild,
+              "self_build_jdk": {
+                  "1.21.4": {"expected": "temurin 21", "actual": "temurin 21 (leg 内导出 JAVA_HOME_21_X64)"},
+                  "26.3": {"expected": "zulu 25 (lock distribution)",
+                           "actual": os.environ.get("MODERN_JDK_DIST", "unknown") + " 25",
+                           "matches_lock": os.environ.get("MODERN_JDK_MATCH", "unknown")},
+              },
+              "local_maven_files": mvn or [],
+              "upstream_26_3_fabric_tasks": {
+                  "remapJar_present": remap,
+                  "source": "staging-26.3/fabric-tasks.txt" if os.path.exists("staging-26.3/fabric-tasks.txt") else "upstream-26.3-tasks.log",
+                  "note": "null=任务表未产出（自建腿失败且 clone 探测失败），不得推断为不存在",
+              },
+              "actionlint": {"log": read("actionlint.log").strip().splitlines()[-5:] or None,
+                             "note": "空输出=通过；含 'command not found'=安装失败，非 workflow 错误"},
+              "overall": "PASS" if (ok > 0 and bad == 0 and all(v for v in selfbuild[m]["jar_in_local_maven"] for m in selfbuild)) else "FAIL_OR_INCOMPLETE(按各段 What went wrong 定位)",
+          }
+          print("```json")
+          print(json.dumps(summary, ensure_ascii=False, indent=2))
+          print("```")
+          with open(os.path.join(D, "summary.json"), "w", encoding="utf-8") as f:
+              json.dump(summary, f, ensure_ascii=False, indent=2)
+          PY
             echo
             echo "## END"
           } > diag/report.md 2>&1
-          tail -80 diag/report.md || true
+          tail -120 diag/report.md || true
 
       - name: Publish report to runner-diagnostics branch
         if: always()
@@ -135,10 +384,9 @@ jobs:
           git checkout -B runner-diagnostics
           cp diag/report.md runner-diagnostics.md
           git add -f runner-diagnostics.md
-          if [ -f diag/probe.json ]; then
-            cp diag/probe.json runner-probe.json
-            git add -f runner-probe.json
-          fi
+          for f in diag/probe.json diag/summary.json; do
+            if [ -f "$f" ]; then b=$(basename "$f" .json); cp "$f" "runner-${b}.json"; git add -f "runner-${b}.json"; fi
+          done
           git status -s
           git commit -m "diagnostics run ${GITHUB_RUN_ID}" || echo "no changes"
           git push -f origin runner-diagnostics

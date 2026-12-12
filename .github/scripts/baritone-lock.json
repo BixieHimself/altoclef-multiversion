@@ -20,7 +20,50 @@
   "nodes": [
     {"mc": "1.21.1", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.1", "sha": "11ea66cd11c3bdf2eb7a8dfdbdec97b964fda6c7", "sha_evidence": {"endpoint": "GET /repos/cabaletta/baritone/branches/1.21.1", "http": 200, "checked_at": "2026-12-12T16:09:41Z", "commit_date": "2026-09-01T22:29:11Z", "subject": "deprecate 1.21.1", "previous": null, "state": "newly_pinned"}, "jdk": "21", "distribution": "temurin", "baritone_version": "1.11.3", "version_suffix": "", "expected_mc": "1.21", "task": ":fabric:remapJar", "must_build": false, "probe_verdict": "remote"},
     {"mc": "1.21.3", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.3", "sha": "5e087e1f1a539fac0692a07b3a3e9ecf71787bf3", "sha_evidence": {"endpoint": "GET /repos/cabaletta/baritone/branches/1.21.3", "http": 200, "checked_at": "2026-12-12T16:09:41Z", "commit_date": "2026-09-01T22:29:11Z", "subject": "deprecate 1.21.3", "previous": null, "state": "newly_pinned_from_null"}, "jdk": "21", "distribution": "temurin", "baritone_version": "1.12.0", "version_suffix": "", "expected_mc": "1.21.3", "task": ":fabric:remapJar", "must_build": false, "probe_verdict": "remote"},
-    {"mc": "1.21.4", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.4", "sha": "eb8894d660a440b1a8e1dd39263bcac475656ed0", "sha_evidence": {"endpoint": "GET /repos/cabaletta/baritone/branches/1.21.4", "http": 200, "checked_at": "2026-12-12T16:09:42Z", "commit_date": "2026-12-03T07:11:13Z", "subject": "Merge pull request #5155 from ZacSharp/pr/1.21.4/elytra/threadSafetyFi…", "previous": "eb8894d660a4", "state": "unchanged（N 线短 SHA 前缀一致，已补全为 40 位）"}, "jdk": "21", "distribution": "temurin", "baritone_version": "1.13.1", "version_suffix": "+ac1", "expected_mc": "1.21.4", "task": ":fabric:remapJar", "patches_repo": "MiranCZ/baritone_altoclef", "patches_ref": "1.21.4", "must_build": true, "probe_verdict": "self_build"},
+    {"mc": "1.21.4", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.4", "sha": "eb8894d660a440b1a8e1dd39263bcac475656ed0", "sha_evidence": {"endpoint": "GET /repos/cabaletta/baritone/branches/1.21.4", "http": 200, "checked_at": "2026-12-12T16:09:42Z", "commit_date": "2026-12-03T07:11:13Z", "subject": "Merge pull request #5155 from ZacSharp/pr/1.21.4/elytra/threadSafetyFi…", "previous": "eb8894d660a4", "state": "unchanged（N 线短 SHA 前缀一致，已补全为 40 位）"}, "jdk": "21", "distribution": "temurin", "baritone_version": "1.13.1", "version_suffix": "+ac1", "expected_mc": "1.21.4", "task": ":fabric:remapJar", "patches_repo": "MiranCZ/baritone_altoclef", "patches_ref": "1.21.4",
+      "sha_role": "branch_head（cabaletta/baritone@1.21.4 分支头，仅作溯源/漂移对照，不是补丁基准；build-baritone.sh 对补丁节点检出 patches_base，不检出本 sha）",
+      "patches_base": "c630969aa5803af5e17a7ab2b9ab9cb31d8526c3",
+      "patches_base_role": "patch_base（补丁真正基准：MiranCZ/baritone_altoclef@1.21.4 的 baritone submodule 指针，build-baritone.sh 优先检出此 commit 后 --3way 打补丁）",
+      "patches_base_src": "submodule pointer（MiranCZ/baritone_altoclef 的 baritone submodule，submodule_git_url=https://github.com/cabaletta/baritone.git）；GET /repos/MiranCZ/baritone_altoclef/contents/baritone?ref=1.21.4 → http 200，type=submodule，sha=c630969aa5803af5e17a7ab2b9ab9cb31d8526c3；checked_at=2026-12-12T16:56:06Z",
+      "patches_base_evidence": {
+        "endpoint": "GET /repos/MiranCZ/baritone_altoclef/contents/baritone?ref=1.21.4",
+        "http": 200,
+        "checked_at": "2026-12-12T16:56:06Z",
+        "auth": "Bearer token（带凭据，非 anonymous）",
+        "type": "submodule",
+        "sha": "c630969aa5803af5e17a7ab2b9ab9cb31d8526c3",
+        "submodule_git_url": "https://github.com/cabaletta/baritone.git",
+        "cross_check": {"endpoint": "GET /repos/MiranCZ/baritone_altoclef/contents/.gitmodules?ref=1.21.4", "http": 200, "checked_at": null, "note": "submodule baritone / branch = 1.21.4；http 200 引自 build-baritone.sh 头部实证注释（2026-12-13），本轮未重复请求，故 checked_at 为 null"}
+      },
+      "patches_base_upstream_check": {
+        "endpoint": "GET /repos/cabaletta/baritone/commits/c630969aa5803af5e17a7ab2b9ab9cb31d8526c3",
+        "http": 200,
+        "checked_at": "2026-12-12T16:56:06Z",
+        "auth": "Bearer token（ghp_****，带凭据）",
+        "commit_date": "2025-04-22T22:34:38Z",
+        "subject": "Merge branch '1.21.3' into 1.21.4",
+        "state": "reachable（基准 commit 在上游 cabaletta/baritone 真实可取，非 404/非 403）"
+      },
+      "patches_base_vs_lock_sha": {
+        "endpoint": "GET /repos/cabaletta/baritone/compare/c630969aa5803af5e17a7ab2b9ab9cb31d8526c3...eb8894d660a440b1a8e1dd39263bcac475656ed0",
+        "http": 200,
+        "checked_at": "2026-12-12T16:56:06Z",
+        "status": "ahead",
+        "ahead_by": 351,
+        "behind_by": 0,
+        "note": "lock.sha 比补丁基准 ahead 351，直接在 lock.sha 上打补丁必 hunk 失配（Runner 3b 段实测 patch does not apply）；故检出 patches_base"
+      },
+      "patches_ref_sha": "daddf21733b043d19d9a99600e44bab4618317b0",
+      "patches_ref_sha_evidence": {
+        "endpoint": "GET /repos/MiranCZ/baritone_altoclef/branches/1.21.4",
+        "http": 200,
+        "checked_at": "2026-12-12T16:56:06Z",
+        "commit_date": "2025-06-26T18:09:00Z",
+        "subject": "1.21.4 changes",
+        "field": "commit.sha",
+        "note": "补丁仓库分支头，仅记录/回退 clone 用，不用于 upstream 检出"
+      },
+      "must_build": true, "probe_verdict": "self_build"},
     {"mc": "1.21.5", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.5", "sha": "d5159713a80edc1ac016d439d7079f059c8a324d", "sha_evidence": {"endpoint": "GET /repos/cabaletta/baritone/branches/1.21.5", "http": 200, "checked_at": "2026-12-12T16:09:42Z", "commit_date": "2026-11-21T21:50:08Z", "previous": "d5159713a80e", "state": "unchanged（前缀一致，已补全）"}, "jdk": "21", "distribution": "temurin", "baritone_version": "1.14.0", "version_suffix": "", "expected_mc": "1.21.5", "task": ":fabric:remapJar", "must_build": false, "probe_verdict": "remote"},
     {"mc": "1.21.8", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.8", "sha": "e3d2f3b6fa95d00004a9843ec17455c017a8281f", "sha_evidence": {"endpoint": "GET /repos/cabaletta/baritone/branches/1.21.8", "http": 200, "checked_at": "2026-12-12T16:09:43Z", "commit_date": "2026-11-21T21:54:31Z", "previous": "e3d2f3b6fa95", "state": "unchanged（前缀一致，已补全）"}, "jdk": "21", "distribution": "temurin", "baritone_version": "1.15.0", "version_suffix": "", "expected_mc": "1.21.8", "task": ":fabric:remapJar", "must_build": false, "probe_verdict": "remote"},
     {"mc": "1.21.10", "group": "legacy", "repo": "cabaletta/baritone", "branch": "1.21.10", "sha": "fc27736dd626793a7c1070c54a3d3f1cf0146c7e", "sha_evidence": {"endpoint": "GET /repos/cabaletta/baritone/branches/1.21.10", "http": 200, "checked_at": "2026-12-12T16:09:44Z", "commit_date": "2026-11-22T01:03:35Z", "previous": "fc27736dd626", "state": "unchanged（前缀一致，已补全）"}, "jdk": "21", "distribution": "temurin", "baritone_version": "1.16.0", "version_suffix": "", "expected_mc": "1.21.10", "task": ":fabric:remapJar", "must_build": false, "probe_verdict": "remote"},

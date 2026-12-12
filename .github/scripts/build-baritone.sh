@@ -286,9 +286,13 @@ PY
     echo "::error::patch apply 失败 rc=$apply_rc（$patches_repo@$patches_ref），存在未合并路径；禁止降级为无补丁上游 jar" >&2
     patch_diag; exit 1
   fi
-  if grep -q 'Falling back to direct application' "$out/patch-apply-${mc}.log"; then
-    echo "::error::apply 出现 'Falling back to direct application'，说明 3-way blob 缺失或基准不符，拒绝视为成功" >&2
-    patch_diag; exit 1
+  # 3way 在个别 blob 不在本地时会回退直接应用；只要 rc=0、无 U 状态、无冲突标记且最终
+  # "Applied patch ... cleanly"，就属成功（上一轮 3b-1 实测 gradle.properties 正是这种情形，
+  # 旧逻辑一律判死过严）。冲突标记与未合并路径仍为硬失败。
+  fb_count="$(grep -c 'Falling back to direct application' "$out/patch-apply-${mc}.log" || true)"
+  [ "$fb_count" = "0" ] || echo "::notice::3way 回退直接应用 ${fb_count} 次（rc=0 且逐个 cleanly，接纳；U 状态/冲突标记另作硬校验）"
+  if grep -R -nE '^(<<<<<<<|=======|>>>>>>>)' "$workdir/src" "$workdir/build.gradle" "$workdir/gradle.properties" 2>/dev/null | grep -q .; then
+    echo "::error::补丁后工作树残留冲突标记，拒绝视为成功" >&2; patch_diag; exit 1
   fi
   applied_count="$(grep -c 'Applied patch .* cleanly' "$out/patch-apply-${mc}.log" || true)"
   echo "patches applied: files=${#PATCH_PATHS[@]} cleanly_reported=$applied_count"
@@ -336,8 +340,12 @@ echo "selected task: :fabric:$TASK（未混淆；proguard 之后不可用于本�
   || die ":fabric:remapJar 构建失败"
 
 # ---- 8. 定位产物（remapJar 无 classifier，落 fabric/build/libs；dist/ 为 proguard 后产物，不取）----
-jar="$(find "$workdir/fabric/build/libs" -maxdepth 1 -type f -name "baritone-unoptimized-fabric-*.jar" \
-        ! -name '*sources*' ! -name '*dev*' ! -name '*minified*' 2>/dev/null | sort | head -1)"
+# 上游 26.3 实测产物名为 baritone-fabric-<ver>.jar（archives_base_name=baritone，Unimined 命名），
+# 而补丁节点 0004 改 properties 后可能产出 baritone-unoptimized-fabric-<ver>.jar；两者都认，
+# 一律排除 dev/dev-shadow/sources/minified/javadoc。
+jar="$(find "$workdir/fabric/build/libs" -maxdepth 1 -type f \
+        \( -name 'baritone-fabric-*.jar' -o -name 'baritone-unoptimized-fabric-*.jar' \) \
+        ! -name '*sources*' ! -name '*dev*' ! -name '*minified*' ! -name '*javadoc*' 2>/dev/null | sort | head -1)"
 if [ -z "$jar" ] && [ -d "$workdir/dist" ]; then
   echo "::error::仅在 dist/ 找到产物，说明已跑过 proguard/createDist，混淆产物不可用于 AltoClef" >&2; exit 1
 fi
@@ -345,11 +353,19 @@ if [ -z "$jar" ]; then
   echo "::error::未找到 :fabric:remapJar 产物 baritone-unoptimized-fabric-<ver>.jar（fabric/build/libs）；HEAD=$(git -C "$workdir" rev-parse HEAD)，补丁模式=$PATCH_MODE" >&2
   ls -la "$workdir/fabric/build/libs" 2>&1 >&2 || true
   echo "--- gradle log tail:" >&2; tail -40 "$workdir/"*.log 2>/dev/null >&2 || true
-  echo "::error::禁止以无补丁上游 jar 顶替（patches_applied 必须为 true）" >&2; exit 1
+  if [ "$PATCHES_APPLIED" = "true" ]; then
+    echo "::error::禁止以无补丁上游 jar 顶替（patches_applied 必须为 true）" >&2
+  else
+    echo "::error::无补丁节点（26.x）同样必须产出上游 remapJar 产物，不得空手发布" >&2
+  fi
+  exit 1
 fi
 echo "jar(from gradle)=$jar"
 unzip -tq "$jar" >/dev/null || die "jar 损坏: $jar（zip 完整性断言失败）"
 unzip -l "$jar" | grep -q 'baritone/api/BaritoneAPI.class' || die "缺 baritone/api/BaritoneAPI.class，疑为混淆/错误产物"
+if [ "$PATCHES_APPLIED" != "true" ]; then
+  echo "::notice::本节点无 patches_repo（26.x）：上游 Ostinato 分支自带 AltoClef hooks，不要求 AltoClefSettings.class；仅由 class major 与无 intermediary 名兜底"
+fi
 if [ "$PATCHES_APPLIED" = "true" ]; then
   unzip -l "$jar" | grep -q 'baritone/altoclef/AltoClefSettings.class' \
     || { echo "::error::产物内缺 baritone/altoclef/AltoClefSettings.class —— 补丁未进入 jar，拒绝发布无补丁上游 jar" >&2; patch_diag; exit 1; }

@@ -139,15 +139,17 @@ assert fabricApiVersions.containsKey(nodeVersion) && loaderVersions.containsKey(
         : "版本表缺 key ${nodeVersion}（${project.name}）"
 
 def javaForBuild = getJavaVersion()
-sourceCompatibility = javaForBuild
-targetCompatibility = javaForBuild
+java {
+    sourceCompatibility = javaForBuild
+    targetCompatibility = javaForBuild
+}
 
 tasks.withType(JavaCompile).configureEach {
     options.release = javaForBuild.majorVersion.toInteger()   // legacy 21 / modern 25，随 mcVersion 动态
     options.encoding = "UTF-8"
 }
 
-archivesBaseName = project.archives_base_name
+base { archivesName = project.archives_base_name }
 version = "${project.name}-${project.mod_version}"
 group = project.maven_group
 
@@ -231,7 +233,7 @@ if (unobfuscated) {
     // 26.1-26.3：非 remap loom 没有 remapJar/remapSourcesJar/downgradeJar，不注册这三条任务；
     // 产物即 jar 输出（class major 69），build 只依赖 jar。
     tasks.named('jar') { from "LICENSE" }
-    build.dependsOn tasks.named('jar')
+    tasks.named('build') { dependsOn tasks.named('jar') }
 } else {
     remapJar {
         dependsOn("shadowJar")
@@ -243,7 +245,7 @@ if (unobfuscated) {
     }
     tasks.register('replaceJar') {
         // 1.21.x 编译目标=21=getJavaVersion()，短路不降级；仅老节点（若恢复 include）才真降级
-        if (getJavaVersion() == targetCompatibility) return
+        if (getJavaVersion() == javaForBuild) return
         dependsOn downgradeJar
         doLast {
             def originalJar = tasks.remapJar.archiveFile.get().asFile
@@ -256,7 +258,7 @@ if (unobfuscated) {
             }
         }
     }
-    build.dependsOn tasks.replaceJar
+    tasks.named('build') { dependsOn tasks.named('replaceJar') }
 }
 
 // ---------------------------------------------------------------------------
@@ -290,7 +292,8 @@ processResources {
     // 在 S13 改为按 unobfuscated 排除主资源目录（见 O-07 回退动作 R10）。
 }
 
-task sourcesJar(type: Jar, dependsOn: classes) {
+def sourcesJar = tasks.register('sourcesJar', Jar) {
+    dependsOn tasks.named('classes')
     from sourceSets.main.allSource
 }
 
@@ -301,10 +304,10 @@ publishing {
         mavenJava(MavenPublication) {
             if (unobfuscated) {
                 artifact(tasks.named('jar')) { builtBy tasks.named('jar') }
-                artifact(sourcesJar) { builtBy classes }     // 非 remap loom 无 remapSourcesJar
+                artifact(sourcesJar) { builtBy tasks.named('classes') }     // 非 remap loom 无 remapSourcesJar
             } else {
                 artifact(remapJar) { builtBy remapJar }
-                artifact(sourcesJar) { builtBy remapSourcesJar }
+                artifact(sourcesJar) { builtBy tasks.named('remapSourcesJar') }
             }
         }
     }

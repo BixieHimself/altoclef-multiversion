@@ -172,7 +172,13 @@ if (!unobfuscated) {
 }
 
 // 统一包装：混淆世界 modImplementation，非混淆世界 implementation
-def modDep = { String notation -> unobfuscated ? implementation(notation) : modImplementation(notation) }
+def modDep = { String notation ->
+    if (configurations.findByName('modImplementation') != null) {
+        modImplementation(notation)
+    } else {
+        implementation(notation)   // Loom 1.19.7 起部分变体不再建 modImplementation 配置
+    }
+}
 
 dependencies {
     minecraft("com.mojang:minecraft:${project.name}")   // 26.1 节点 -> MC 26.1.2（见 O-00 裁决）
@@ -225,7 +231,7 @@ dependencies {
     include(baritoneNotation)    // include 全节点保留；嵌套 jar 原字节拷入，不参与 remap
 }
 
-shadowJar {
+tasks.named('shadowJar') {
     configurations = [project.configurations.shadow]
 }
 
@@ -235,20 +241,20 @@ if (unobfuscated) {
     tasks.named('jar') { from "LICENSE" }
     tasks.named('build') { dependsOn tasks.named('jar') }
 } else {
-    remapJar {
+    tasks.named('remapJar') {
         dependsOn("shadowJar")
-        input.set(shadowJar.archiveFile)
+        input.set(tasks.named('shadowJar').get().archiveFile)
     }
-    downgradeJar {
+    tasks.named('downgradeJar') {
         dependsOn("remapJar")
-        inputFile.set(remapJar.archiveFile)
+        inputFile.set(tasks.named('remapJar').get().archiveFile)
     }
     tasks.register('replaceJar') {
         // 1.21.x 编译目标=21=getJavaVersion()，短路不降级；仅老节点（若恢复 include）才真降级
         if (getJavaVersion() == javaForBuild) return
         dependsOn downgradeJar
         doLast {
-            def originalJar = tasks.remapJar.archiveFile.get().asFile
+            def originalJar = tasks.named('remapJar').get().archiveFile.get().asFile
             def downgradedJar = file("${originalJar.parent}/${originalJar.name.replace('.jar', '-downgraded.jar')}")
             if (downgradedJar.exists()) {
                 originalJar.delete()
@@ -297,7 +303,7 @@ def sourcesJar = tasks.register('sourcesJar', Jar) {
     from sourceSets.main.allSource
 }
 
-jar { from "LICENSE" }
+tasks.named('jar') { from "LICENSE" }
 
 publishing {
     publications {
@@ -306,7 +312,7 @@ publishing {
                 artifact(tasks.named('jar')) { builtBy tasks.named('jar') }
                 artifact(sourcesJar) { builtBy tasks.named('classes') }     // 非 remap loom 无 remapSourcesJar
             } else {
-                artifact(remapJar) { builtBy remapJar }
+                artifact(tasks.named('remapJar')) { builtBy tasks.named('remapJar') }
                 artifact(sourcesJar) { builtBy tasks.named('remapSourcesJar') }
             }
         }

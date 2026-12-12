@@ -70,6 +70,24 @@ jobs:
             echo "## 10. preprocessor jitpack build log"
             curl -fsSL --max-time 60 "https://jitpack.io/com/github/replaymod/preprocessor/dc13fe6d5bd7/build.log" | tail -25 || echo "NO_JITPACK_LOG"
             echo
+            echo "## 11. jitpack preprocessor coordinates (HTTP + pom head)"
+            for u in \
+              https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.pom \
+              https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.jar \
+              https://jitpack.io/com/github/replaymod/preprocessor/com.replaymod.preprocess.gradle.plugin/dc13fe6d5bd7/com.replaymod.preprocess.gradle.plugin-dc13fe6d5bd7.pom \
+              https://jitpack.io/com/github/replaymod/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.pom \
+              https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/maven-metadata-local.xml ; do
+              code=$(curl -sS -o /tmp/jp.out -w '%{http_code}' --max-time 30 "$u" || true)
+              echo "--- $code $u"
+              head -c 400 /tmp/jp.out 2>/dev/null || true
+              echo
+            done
+            echo "--- jar plugin descriptors"
+            curl -fsSL --max-time 30 https://jitpack.io/com/github/replaymod/preprocessor/preprocessor/dc13fe6d5bd7/preprocessor-dc13fe6d5bd7.jar -o /tmp/pp.jar && unzip -l /tmp/pp.jar | grep -i "gradle-plugins\|META-INF" | head -20 || true
+            echo
+            echo "## 12. gradle --info plugin resolution (excerpt)"
+            timeout 300 ./gradlew projects -Ptarget=legacy --no-daemon --info 2>&1 | grep -iE "jitpack|preprocessor|preprocess.gradle.plugin|Resource missing|Could not|Skipping" | head -60 || true
+            echo
             echo "## END"
           } > diag/report.md 2>&1
           tail -80 diag/report.md || true

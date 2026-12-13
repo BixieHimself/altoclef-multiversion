@@ -247,6 +247,8 @@ def addInclude = { String notation ->
 }
 
 dependencies {
+    // 门面/DTO 由通用壳提供：编译期可见，运行期走壳的 parent-first 类加载，不打进分片。
+    compileOnly(project(":universal"))
     addMinecraft("com.mojang:minecraft:${project.name}")   // 26.1 节点 -> MC 26.1.2（见 O-00 裁决）
     if (unobfuscated) {
         // 26.x：不写 mappings 依赖（J：cabaletta 26.x Unimined 仅 mojmap()，无 intermediary）；

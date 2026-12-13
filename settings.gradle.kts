@@ -48,6 +48,11 @@ included.forEach { version ->
     }
 }
 
+// 通用壳门面是节点源码的编译期契约：以子项目形式提供 compileOnly，
+// 运行期由壳 jar 经 parent-first ClassLoader 提供，分片不打包门面类。
+include(":universal")
+project(":universal").projectDir = file("universal")
+
 // 配置期断言：include 列表恒等于 10 节点全集
 check(included.toSet() == (legacyNodes + modernNodes).toSet()) {
     "include 列表不等于 10 节点全集"

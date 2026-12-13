@@ -30,7 +30,7 @@ import java.util.function.Predicate;
  * 分片实现约定：
  *  - 任何 Baritone 未就绪（尚未 getPrimaryBaritone）时，读方法返回安全默认值，写方法抛
  *    IllegalStateException 并在消息里带节点名，禁止 NPE 冒泡到核心。
- *  - GoalSpec / BuildSpec 由分片翻译成对应节点的 Goal*/BuilderProcess 调用；未知 kind 抛
+ *  - GoalSpec / BuildSpec 由分片翻译成对应节点的 Goal 系列与 BuilderProcess 调用；未知 kind 抛
  *    IllegalArgumentException（不要静默丢目标）。
  *  - 所有方法只在客户端 tick 线程调用。
  */

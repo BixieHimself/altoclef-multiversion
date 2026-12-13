@@ -260,6 +260,11 @@ jobs:
           pattern: baritone-*
           merge-multiple: true
           path: local-maven
+      - name: Fill remote 6 nodes into local-maven (official release assets)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+        run: bash .github/scripts/fetch-official-baritone.sh --repo local-maven
       - name: Wire same-run maven
         run: |
           if compgen -G "local-maven/cabaletta/baritone-unoptimized-fabric/*/*.jar" > /dev/null; then
@@ -358,6 +363,11 @@ jobs:
           pattern: baritone-*
           merge-multiple: true
           path: local-maven
+      - name: Fill remote 6 nodes into local-maven (official release assets)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+        run: bash .github/scripts/fetch-official-baritone.sh --repo local-maven
       - name: Wire same-run maven
         run: |
           if compgen -G "local-maven/cabaletta/baritone-unoptimized-fabric/*/*.jar" > /dev/null; then

@@ -1,9 +1,9 @@
 package adris.altoclef;
+import adris.altoclef.multiversion.baritone.RayTraceCompat;
 
 import adris.altoclef.util.slots.Slot;
 import adris.altoclef.multiversion.baritone.ExtraBaritoneSettings;
 import baritone.api.Settings;
-import baritone.api.utils.RayTraceUtils;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
@@ -356,7 +356,7 @@ public class BotBehaviour {
             }
             _allowWalkThroughFlowingWater = settings.isFlowingWaterPassAllowed();
 
-            rayFluidHandling = RayTraceUtils.fluidHandling;
+            rayFluidHandling = (RaycastContext.FluidHandling) RayTraceCompat.getFluidHandling();
         }
 
         private void readMinecraftState() {
@@ -407,7 +407,7 @@ public class BotBehaviour {
             sa.allowSwimThroughLava(swimThroughLava);
 
             // Extra / hard coded
-            RayTraceUtils.fluidHandling = rayFluidHandling;
+            RayTraceCompat.setFluidHandling(rayFluidHandling);
 
             // Minecraft
             MinecraftClient.getInstance().options.pauseOnLostFocus = pauseOnLostFocus;

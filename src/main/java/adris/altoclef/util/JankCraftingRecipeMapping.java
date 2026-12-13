@@ -65,7 +65,7 @@ public class JankCraftingRecipeMapping {
                     // Iterate through the ingredients of the recipe
                     for (Ingredient ingredient : RecipeCompat.ingredients(checkRecipe.value())) {
                         // Skip empty ingredients
-                        if (ingredient.isEmpty()) {
+                        if (RecipeCompat.isEmpty(ingredient)) {
                             continue;
                         }
                         // Iterate through the items to satisfy

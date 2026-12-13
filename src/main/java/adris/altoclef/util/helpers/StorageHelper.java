@@ -1,4 +1,5 @@
 package adris.altoclef.util.helpers;
+import adris.altoclef.multiversion.inventory.InventoryCompat;
 import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
@@ -72,15 +73,15 @@ public class StorageHelper {
         PlayerInventory inv = player.getInventory();
         if (inv != null) {
             if (slot.equals(PlayerSlot.OFFHAND_SLOT))
-                return inv.offHand.stream().findFirst().orElse(ItemStack.EMPTY);
+                return InventoryCompat.offHand(inv).stream().findFirst().orElse(ItemStack.EMPTY);
             if (slot.equals(PlayerSlot.ARMOR_HELMET_SLOT))
-                return inv.getArmorStack(3);
+                return InventoryCompat.getArmorStack(inv, 3);
             if (slot.equals(PlayerSlot.ARMOR_CHESTPLATE_SLOT))
-                return inv.getArmorStack(2);
+                return InventoryCompat.getArmorStack(inv, 2);
             if (slot.equals(PlayerSlot.ARMOR_LEGGINGS_SLOT))
-                return inv.getArmorStack(1);
+                return InventoryCompat.getArmorStack(inv, 1);
             if (slot.equals(PlayerSlot.ARMOR_BOOTS_SLOT))
-                return inv.getArmorStack(0);
+                return InventoryCompat.getArmorStack(inv, 0);
         }
         try {
             // We might have messed up and opened the wrong slot.
@@ -420,7 +421,7 @@ public class StorageHelper {
 
         for (Item item : any) {
             if (Ver.isArmorItem(item)) {
-                ItemStack equippedStack = player.getInventory().getArmorStack(Ver.getEntitySlotId(item));
+                ItemStack equippedStack = InventoryCompat.getArmorStack(player.getInventory(), Ver.getEntitySlotId(item));
                 if (equippedStack.getItem().equals(item))
                     return true;
             }

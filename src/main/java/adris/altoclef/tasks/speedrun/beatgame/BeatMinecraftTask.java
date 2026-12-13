@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.speedrun.beatgame;
+import adris.altoclef.multiversion.inventory.InventoryCompat;
 import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
@@ -358,7 +359,7 @@ public class BeatMinecraftTask extends Task {
     public static boolean hasItem(AltoClef mod, Item item) {
         ClientPlayerEntity player = mod.getPlayer();
         PlayerInventory inv = player.getInventory();
-        List<DefaultedList<ItemStack>> combinedInventory = List.of(inv.main, inv.armor, inv.offHand);
+        List<List<ItemStack>> combinedInventory = List.of(InventoryCompat.main(inv), InventoryCompat.armor(inv), InventoryCompat.offHand(inv));
 
         for (List<ItemStack> list : combinedInventory) {
             for (ItemStack itemStack : list) {

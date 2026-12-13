@@ -1,4 +1,5 @@
 package adris.altoclef.trackers.storage;
+import adris.altoclef.multiversion.inventory.InventoryCompat;
 
 import adris.altoclef.trackers.Tracker;
 import adris.altoclef.trackers.TrackerManager;
@@ -110,9 +111,9 @@ public class InventorySubTracker extends Tracker {
         if (includeCursor) {
             result.add(StorageHelper.getItemStackInCursorSlot());
         }
-        result.addAll(inv.main);
-        result.addAll(inv.armor);
-        result.addAll(inv.offHand);
+        result.addAll(InventoryCompat.main(inv));
+        result.addAll(InventoryCompat.armor(inv));
+        result.addAll(InventoryCompat.offHand(inv));
         return result;
     }
 

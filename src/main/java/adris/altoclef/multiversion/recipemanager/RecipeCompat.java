@@ -98,6 +98,14 @@ public final class RecipeCompat {
         return Collections.emptyList();
     }
 
+    /** Ingredient#isEmpty() 仅部分 Yarn build 提供；缺失时按候选物品数组判断。 */
+    public static boolean isEmpty(Ingredient ingredient) {
+        if (ingredient == null) return true;
+        Object v = noArg(ingredient, "isEmpty");
+        if (v instanceof Boolean b) return b;
+        return matchingStacks(ingredient).length == 0;
+    }
+
     /** 原料候选物品：老版 getMatchingStacks()；1.21.2+ getMatchingItems() 返回条目流。 */
     public static ItemStack[] matchingStacks(Ingredient ingredient) {
         if (ingredient == null) return new ItemStack[0];

@@ -46,7 +46,9 @@ plugins {
     // 支持 Gradle 9.7+，shadowJar / shadow 配置保持同名。
     id 'com.gradleup.shadow' version '9.6.1'
     // 1.2.2 marker 在 plugin portal 存在（2025-02-03 发布）；最新为 2.0.1，暂不跨大版本升级。
-    id 'xyz.wagyourtail.jvmdowngrader' version '1.2.2'
+    // apply false：插件无条件注册 downgradeJar 任务，26.x（unobfuscated）被 modern 合同检查
+    // 判为 remap 残留；legacy 节点在下方条件 apply。
+    id 'xyz.wagyourtail.jvmdowngrader' version '1.2.2' apply false
 }
 
 // 顺序不可换：preprocessor 的 afterEvaluate 要读 loom 扩展，loom 必须先 apply。
@@ -56,6 +58,11 @@ if (unobfuscated) {
     apply plugin: 'net.fabricmc.fabric-loom-remap'   // ≤1.21.11（含 1.21.11 的 officialMojangMappings）
 }
 apply plugin: 'java'
+if (!unobfuscated) {
+    // 1.21.x 需要降级链（老 JVM 跑新字节码）；26.x 产物即 Java 25，应用它只会多出
+    // 一个死任务 downgradeJar，被 modern 合同检查判为 remap 残留（实测 964b067 轮）。
+    apply plugin: 'xyz.wagyourtail.jvmdowngrader'
+}
 apply plugin: 'com.replaymod.preprocess'
 
 preprocess {

@@ -207,9 +207,9 @@ def addToFirstExisting = { List<String> names, String notation, String role ->
     def fallback = configurations.findByName('implementation')
     if (fallback == null) {
         throw new GradleException("${project.name}: loom 未创建 ${names} 也没有 implementation；" +
-                "当前配置=${configurations.name.toList().sort()}")
+                "当前配置=${configurations.collect { it.name }.sort()}")
     }
-    logger.lifecycle("[T] ${project.name}: ${role} 无 ${names} 配置，回落 implementation（${configurations.name.toList().sort()}）")
+    logger.lifecycle("[T] ${project.name}: ${role} 无 ${names} 配置，回落 implementation（${configurations.collect { it.name }.sort()}）")
     fallback.dependencies.add(project.dependencies.create(notation))
     return fallback.name
 }
@@ -225,14 +225,14 @@ def addMinecraft = { String notation ->
     def cfg = configurations.findByName('minecraft')
     if (cfg == null) {
         throw new GradleException("${project.name}: loom 未创建 minecraft 配置，loom 插件未生效？" +
-                "当前配置=${configurations.name.toList().sort()}")
+                "当前配置=${configurations.collect { it.name }.sort()}")
     }
     cfg.dependencies.add(project.dependencies.create(notation))
 }
 def addMappings = { String notation ->
     def cfg = configurations.findByName('mappings')
     if (cfg == null) {
-        logger.lifecycle("[T] ${project.name}: 无 mappings 配置，跳过 mappings 依赖（${configurations.name.toList().sort()}）")
+        logger.lifecycle("[T] ${project.name}: 无 mappings 配置，跳过 mappings 依赖（${configurations.collect { it.name }.sort()}）")
         return
     }
     cfg.dependencies.add(project.dependencies.create(notation))
@@ -240,7 +240,7 @@ def addMappings = { String notation ->
 def addInclude = { String notation ->
     def cfg = configurations.findByName('include')
     if (cfg == null) {
-        logger.lifecycle("[T] ${project.name}: 无 include 配置，嵌套 jar 不打包（${configurations.name.toList().sort()}）")
+        logger.lifecycle("[T] ${project.name}: 无 include 配置，嵌套 jar 不打包（${configurations.collect { it.name }.sort()}）")
         return
     }
     cfg.dependencies.add(project.dependencies.create(notation))

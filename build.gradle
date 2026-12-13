@@ -296,8 +296,9 @@ dependencies {
             def cfg = configurations.findByName('mappings')
             if (cfg != null) {
                 def fake = cfg.dependencies.findAll { d ->
+                    // Gradle 9.8 已移除 SelfResolvingDependency；loom 原生自解析依赖不是
+                    // ExternalModuleDependency，故只按 ExternalModuleDependency + 假坐标特征过滤即可。
                     d instanceof org.gradle.api.artifacts.ExternalModuleDependency
-                            && !(d instanceof org.gradle.api.artifacts.SelfResolvingDependency)
                             && 'loom' == d.group && 'mappings' == d.name
                             && (d.version ?: '').startsWith('layered+hash.')
                 }

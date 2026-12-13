@@ -25,6 +25,10 @@ pluginManagement {
     }
 }
 
+// 收编 ReplayMod/remap 源码（上游 5755a012，2026-11-03），修 standalone PSI 服务缺失。
+// 复合构建依赖替换会命中 com.github.replaymod:remap:5755a012...，替代 jitpack 产物。
+includeBuild("remap")
+
 rootProject.name = "altoclef"
 rootProject.buildFileName = "root.gradle.kts"
 

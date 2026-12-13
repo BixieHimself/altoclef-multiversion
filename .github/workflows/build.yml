@@ -184,7 +184,21 @@ jobs:
           cache-key: baritone-${{ matrix.mc }}-${{ matrix.jdk }}
       - name: Build unoptimized only (locked commit, :fabric:remapJar only)
         if: steps.decide.outputs.build == 'true'
-        run: bash .github/scripts/build-baritone.sh --mc "${{ matrix.mc }}" --workdir baritone-src --out staging
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 与 runner-diagnostics 已验证成功的 self-build 腿对齐：显式切 JAVA_HOME，
+          # 防止上游 Gradle 在 Runner 装了多 JDK 时挑错 toolchain（legacy 产 major 69 会被脚本断言拦下）。
+          if [ "${{ matrix.group }}" = "modern" ]; then
+            export JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}"
+          else
+            export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          fi
+          export PATH="$JAVA_HOME/bin:$PATH"
+          echo "[BARITONE] mc=${{ matrix.mc }} group=${{ matrix.group }} JAVA_HOME=$JAVA_HOME"
+          java -version 2>&1 | head -1
+          bash .github/scripts/build-baritone.sh --mc "${{ matrix.mc }}" \
+            --workdir "/tmp/baritone-${{ matrix.mc }}" --out staging
       - name: Pack maven layout (.pom + maven-metadata.xml + SHA256SUMS + BUILD-info.json)
         if: steps.decide.outputs.build == 'true'
         run: bash .github/scripts/pack-maven.sh --mc "${{ matrix.mc }}" --src staging --repo repo

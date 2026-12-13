@@ -129,6 +129,11 @@ if [ -n "$patches_repo" ]; then
   git -C "$workdir" fetch --no-tags --unshallow origin "+refs/heads/${branch}:refs/remotes/origin/${branch}" 2>/dev/null \
     || git -C "$workdir" fetch --no-tags origin "+refs/heads/${branch}:refs/remotes/origin/${branch}" \
     || die "完整历史 fetch 分支 $branch 失败（补丁节点禁止 shallow 降级）"
+  if ! git -C "$workdir" rev-parse --is-shallow-repository | grep -q '^false$'; then
+    # 偶发：refspec 形式的 fetch 未解除 shallow 标记，再按分支名显式 unshallow 一次。
+    echo "::warning::补丁节点仍为 shallow，按分支名重试 --unshallow origin $branch"
+    git -C "$workdir" fetch --no-tags --unshallow origin "$branch" 2>/dev/null || true
+  fi
   git -C "$workdir" rev-parse --is-shallow-repository | grep -q '^false$' \
     || die "补丁节点仓库仍为 shallow，拒绝继续（apply --3way 会退化为 direct application 并大面积 hunk 失配）"
 else

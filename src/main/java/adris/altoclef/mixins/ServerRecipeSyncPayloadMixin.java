@@ -11,67 +11,58 @@ import java.util.ArrayList;
 import java.util.List;
 
 /*
- * 1.21.10+ 才展开：fabric:recipe_sync（Fabric API fabric-recipe-api-v1，PR #4926）完整配方接收器。
- * 该 channel 在 1.21.9 及以下不存在，整类由 MC >= 12110 条件块包住，低节点展开为空文件。
+ * fabric:recipe_sync（Fabric API fabric-recipe-api-v1，PR #4926）完整配方接收器。
  *
- * 实现方式选择：不直接 implements 新版 ClientPayloadHandler/registerLarge 接口（Fabric impl 的
- * payload record 与注册时机跨 1.21.10~26.3 有差异，且 build.gradle 未单独声明 recipe-api 模块），
- * 而是 mixin ClientPlayNetworkHandler.onCustomPayload / handleCustomPayload 的 HEAD，只在
- * channel id 等于 "fabric:recipe_sync" 时把 payload 交给解码器翻成 RecipeEntry DTO，
- * 再调 ServerDataEvents.fabricRecipesArrived(decoded)。非目标 channel 直接返回，零开销。
- * 这样既不抢 jei:* channel，也不依赖 Fabric Networking 接 vanilla 包（它接不到）。
+ * 映射域分界：1.21.11 是 mojmap 节点、26.x 是 official，只有这两族能直接用
+ * net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket 与
+ * net.minecraft.client.multiplayer.ClientPacketListener；1.21.10 及更早是 Yarn 域，
+ * 该通道的 Yarn 侧 payload 类名/解码格式待实证，本轮不编译（降级 VANILLA_BOOK）。
  *
- * 解码：payload 为 Fabric API 内部 record（按 serializer 分组、与旧 vanilla 格式不同，
- * 超 1 MiB 由 FabricPacketSplitter 分片后到达本 hook 时已合并）。这里用反射读
- * recipes()/entries()，逐条取 id / type / result / ingredients，任何字段缺失或 id 为空的条目
- * 直接丢弃（ServerDataEvents + RecipeSnapshotBuilder 只会接受 hasId() 为 true 的条目）。
- * 解码失败保留上一代 VANILLA_BOOK 快照，generation 不变，不抛错、不断线。
+ * 低节点保留一个无注入体的空 @Mixin 类：避免 preprocessor 产出「只有 package 声明的空文件」
+ * 被 javac 21 当成 compact source file 报错，也保证十节点都有合法顶层类。
  *
- * 待 javap/Runner 实证（未在实机验证）：
- *  - fabric:recipe_sync 的 payload 类全限定名与 accessor 名（1.21.10 首版 vs 26.x registerLarge 版
- *    wire format 是否一致），当前按方法名反射探测，实证后可改强类型；
- *  - 26.x 的 hook 名是否为 handleCustomPayload(CustomPayload) 且 remap=false；
- *  - 1.21.10/1.21.11 的 onCustomPayload 描述符（CustomPayload 接口 vs ClientboundCustomPayloadPacket）。
+ * 解码：payload 为 Fabric API 内部 record，用反射读 recipes()/entries()，逐条取
+ * id / type / result / ingredients；解码失败保留上一代快照，不抛错、不断线。
+ *
+ * 待 javap/Runner 实证：1.21.11/26.x 的 handleCustomPayload 描述符、payload accessor 名、
+ * fabric:recipe_sync 的 wire format 跨版本一致性。
  */
-//#if MC >= 12110
-//#if MC >= 26010
+//#if MC >= 12111
+//$$ //#if MC >= 26010
 //$$ @Mixin(value = net.minecraft.client.multiplayer.ClientPacketListener.class, remap = false)
-//#else
-@Mixin(net.minecraft.client.network.ClientPlayNetworkHandler.class)
-//#endif
+//$$ //#else
+//$$ @Mixin(net.minecraft.client.multiplayer.ClientPacketListener.class)
+//$$ //#endif
 //$$ public abstract class ServerRecipeSyncPayloadMixin {
-
-//$$     /** 与 Fabric API 的 channel id 逐字一致，不拼任何物品/方块 ID。 */
+//$$
 //$$     private static final String CHANNEL = "fabric:recipe_sync";
-
-    //#if MC >= 26010
-    //$$ @Inject(method = "handleCustomPayload", at = @At("HEAD"))
-    //$$ private void altoClefOnRecipeSyncPayload(net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket packet,
-    //$$                                           CallbackInfo ci) {
-    //$$     Object payload = packet.payload();
-    //$$     Object type = call(payload, "type");
-    //$$     Object id = type == null ? null : call(type, "id");
-    //$$     if (id == null || !CHANNEL.equals(String.valueOf(id))) {
-    //$$         return;
-    //$$     }
-    //$$     // 不 cancel：JEI 等仍可消费同一 payload（与本类并行观察，不抢 channel）。
-    //$$     ServerDataEvents.fabricRecipesArrived(decode(payload));
-    //$$ }
-    //#else
-    @Inject(method = "onCustomPayload", at = @At("HEAD"))
-    private void altoClefOnRecipeSyncPayload(
-            net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket packet, CallbackInfo ci) {
-        Object payload = packet.payload();
-        Object type = call(payload, "type");
-        Object id = type == null ? null : call(type, "id");
-        if (id == null || !CHANNEL.equals(String.valueOf(id))) {
-            return;
-        }
-        // 不 cancel：与 JEI 等并行观察同一 payload，不抢占 channel。
-        ServerDataEvents.fabricRecipesArrived(decode(payload));
-    }
-    //#endif
-
+//$$
+//$$     //#if MC >= 26010
+//$$     @Inject(method = "handleCustomPayload", at = @At("HEAD"), remap = false)
+//$$     private void altoClefOnRecipeSyncPayload(
+//$$             net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket packet, CallbackInfo ci) {
+//$$         ServerDataEvents.fabricRecipesArrived(decodeIfTarget(packet.payload()));
+//$$     }
+//$$     //#else
+//$$     @Inject(method = "handleCustomPayload", at = @At("HEAD"))
+//$$     private void altoClefOnRecipeSyncPayload(
+//$$             net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket packet, CallbackInfo ci) {
+//$$         ServerDataEvents.fabricRecipesArrived(decodeIfTarget(packet.payload()));
+//$$     }
+//$$     //#endif
+//$$
+//$$     private static List<RecipeEntry> decodeIfTarget(Object payload) {
+//$$         if (payload == null) {
+//$$             return List.of();
+//$$         }
+//$$         Object type = call(payload, "type");
+//$$         Object id = type == null ? null : call(type, "id");
+//$$         if (id == null || !CHANNEL.equals(String.valueOf(id))) {
+//$$             return List.of();
+//$$         }
+//$$         return decode(payload);
+//$$     }
+//$$
 //$$     /** 反射解码已合并的 recipe_sync payload -> 只含 JDK 类型的 RecipeEntry 列表。 */
 //$$     private static List<RecipeEntry> decode(Object payload) {
 //$$         List<RecipeEntry> out = new ArrayList<>();
@@ -85,7 +76,7 @@ import java.util.List;
 //$$                     recipes = payload.getClass().getMethod(m).invoke(payload);
 //$$                     break;
 //$$                 } catch (NoSuchMethodException ignored) {
-                    // 试下一个 accessor
+//$$                     // 试下一个 accessor
 //$$                 }
 //$$             }
 //$$             if (!(recipes instanceof Iterable<?> it)) {
@@ -103,7 +94,7 @@ import java.util.List;
 //$$         }
 //$$         return List.copyOf(out);
 //$$     }
-
+//$$
 //$$     private static RecipeEntry toEntry(Object entry) {
 //$$         if (entry == null) {
 //$$             return null;
@@ -142,21 +133,28 @@ import java.util.List;
 //$$             return null;
 //$$         }
 //$$     }
-
+//$$
 //$$     private static Object call(Object o, String... names) {
+//$$         if (o == null) {
+//$$             return null;
+//$$         }
 //$$         for (String n : names) {
 //$$             try {
 //$$                 return o.getClass().getMethod(n).invoke(o);
 //$$             } catch (ReflectiveOperationException ignored) {
-                // 试下一个名字
+//$$                 // 试下一个名字
 //$$             }
 //$$         }
 //$$         return null;
 //$$     }
-
+//$$
 //$$     private static String str(Object o, String... names) {
 //$$         Object v = call(o, names);
 //$$         return v == null ? null : String.valueOf(v);
 //$$     }
 //$$ }
+//#else
+@Mixin(net.minecraft.client.network.ClientPlayNetworkHandler.class)
+public abstract class ServerRecipeSyncPayloadMixin {
+}
 //#endif

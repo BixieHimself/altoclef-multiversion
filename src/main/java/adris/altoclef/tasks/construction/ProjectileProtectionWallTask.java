@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.construction;
+import adris.altoclef.multiversion.inventory.InventoryCompat;
 import adris.altoclef.multiversion.Ver;
 
 import java.util.Optional;
@@ -221,7 +222,7 @@ public class ProjectileProtectionWallTask extends Task implements ITaskRequiresG
         if (slot == PlayerSlot.OFFHAND_SLOT.getInventorySlot()) return true;
         if (slot < 0 || slot > 8) return false;
 
-        mod.getPlayer().getInventory().selectedSlot = slot;
+        InventoryCompat.setSelectedSlot(mod.getPlayer().getInventory(), slot);
         return true;
     }
     

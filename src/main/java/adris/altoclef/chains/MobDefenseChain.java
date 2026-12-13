@@ -1,4 +1,5 @@
 package adris.altoclef.chains;
+import adris.altoclef.multiversion.entity.EntityCompat;
 import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
@@ -110,7 +111,9 @@ public class MobDefenseChain extends SingleTaskChain {
             if (toDealWith instanceof EndermanEntity || toDealWith instanceof SlimeEntity || toDealWith instanceof BlazeEntity) {
 
                 numberOfProblematicEntities += 1;
-            } else if (toDealWith instanceof DrownedEntity && toDealWith.getEquippedItems() == Items.TRIDENT) {
+            } else if (toDealWith instanceof DrownedEntity
+                    && EntityCompat.getEquippedItems(toDealWith).stream()
+                        .anyMatch(stack -> stack.getItem().equals(Items.TRIDENT))) {
                 // Drowned with tridents are also REALLY dangerous, maybe we should increase this??
                 numberOfProblematicEntities += 5;
             }

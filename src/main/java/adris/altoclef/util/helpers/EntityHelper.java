@@ -1,4 +1,5 @@
 package adris.altoclef.util.helpers;
+import adris.altoclef.multiversion.entity.EntityCompat;
 import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
@@ -54,12 +55,10 @@ public class EntityHelper {
 
     public static boolean isTradingPiglin(Entity entity) {
         if (entity instanceof PiglinEntity pig) {
-            if (pig.getHandItems() != null) {
-                for (ItemStack stack : pig.getHandItems()) {
-                    if (stack.getItem().equals(Items.GOLD_INGOT)) {
-                        // We're trading with this one, ignore it.
-                        return true;
-                    }
+            for (ItemStack stack : EntityCompat.getHandItems(pig)) {
+                if (stack.getItem().equals(Items.GOLD_INGOT)) {
+                    // We're trading with this one, ignore it.
+                    return true;
                 }
             }
         }

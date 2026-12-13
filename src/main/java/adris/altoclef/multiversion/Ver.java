@@ -82,6 +82,14 @@ public final class Ver {
         return v instanceof Number n ? n.doubleValue() : fallback;
     }
 
+    /** RenderTickCounter 的 tick delta：1.21.5 起 getTickDelta(boolean) 改名，按名反射降级。 */
+    public static float getTickDelta(Object counter) {
+        Object v = call(counter, "getTickDelta", new Class<?>[]{boolean.class}, true);
+        if (v instanceof Number n) return n.floatValue();
+        v = noArg(counter, "getTickProgress", "getTickDelta", "getDelta", "getDeltaTicks");
+        return v instanceof Number n ? n.floatValue() : 0f;
+    }
+
     /** World#getTopYInclusive() 优先；老版本 getTopY() 无参；再退化 bottomY+height。 */
     public static int getTopY(World world) {
         Object inc = noArg(world, "getTopYInclusive");

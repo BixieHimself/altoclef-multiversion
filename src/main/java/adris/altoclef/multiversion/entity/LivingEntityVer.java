@@ -1,4 +1,5 @@
 package adris.altoclef.multiversion.entity;
+import adris.altoclef.multiversion.entity.EntityCompat;
 
 import adris.altoclef.multiversion.Pattern;
 import net.minecraft.block.BlockState;
@@ -12,11 +13,7 @@ public class LivingEntityVer {
     // FIXME this should be possible with mappings, right?
     @Pattern
     private static Iterable<ItemStack> getItemsEquipped(LivingEntity entity) {
-        //#if MC >= 12005
-        return entity.getEquippedItems();
-        //#else
-        //$$ return entity.getItemsEquipped();
-        //#endif
+        return EntityCompat.getEquippedItems(entity);
     }
 
     @Pattern

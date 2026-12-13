@@ -3,6 +3,7 @@ package adris.altoclef.mixins;
 import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.ClientRenderEvent;
 import adris.altoclef.multiversion.DrawContextWrapper;
+import adris.altoclef.multiversion.Ver;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderTickCounter;
@@ -38,7 +39,7 @@ public final class ClientUIMixin {
     //$$ )
     //#if MC >= 12100
     //$$ private void clientRender(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
-    //$$     EventBus.publish(new ClientRenderEvent(DrawContextWrapper.of(context), tickCounter.getTickDelta(true)));
+    //$$     EventBus.publish(new ClientRenderEvent(DrawContextWrapper.of(context), Ver.getTickDelta(tickCounter)));
     //$$ }
     //#else
     //#if MC >= 12001

@@ -109,6 +109,39 @@ public final class InventoryCompat {
         return g instanceof ItemStack s ? s : ItemStack.EMPTY;
     }
 
+    /** selectedSlot：1.21.5 起为 private 字段，反射读字段或 getSelectedSlot()。 */
+    public static int getSelectedSlot(Object inv) {
+        Object v = field(inv, "selectedSlot");
+        if (v instanceof Number n) return n.intValue();
+        Object m = noArg(inv, "getSelectedSlot");
+        return m instanceof Number n ? n.intValue() : 0;
+    }
+
+    /** 写 selectedSlot：反射写字段（private 可访问）或 setSelectedSlot(int)。 */
+    public static void setSelectedSlot(Object inv, int slot) {
+        Class<?> c = inv == null ? null : inv.getClass();
+        while (c != null) {
+            try {
+                Field f = c.getDeclaredField("selectedSlot");
+                f.setAccessible(true);
+                f.set(inv, slot);
+                return;
+            } catch (Throwable ignored) {
+                c = c.getSuperclass();
+            }
+        }
+        for (Method m : inv == null ? new Method[0] : inv.getClass().getMethods()) {
+            if (!m.getName().equals("setSelectedSlot") || m.getParameterCount() != 1) continue;
+            try {
+                m.setAccessible(true);
+                m.invoke(inv, slot);
+                return;
+            } catch (Throwable ignored) {
+                // 放弃
+            }
+        }
+    }
+
     private static List<ItemStack> stackRange(Object inv, int start, int count) {
         List<ItemStack> out = new ArrayList<>();
         for (int i = start; i < start + count; i++) {

@@ -32,9 +32,10 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
+          # setup-java v4 多行版本时 JAVA_HOME 落在最后一个；25 必须最后（loom 1.19.x 拒 JDK21）。
           java-version: |
-            25
             21
+            25
           cache: gradle
 
       # 26.x 自建腿按 lock 要求 zulu 25（BaritoneAPI.class major 69 断言依赖 JDK25）。
@@ -47,6 +48,11 @@ jobs:
         with:
           distribution: zulu
           java-version: '25'
+
+      # 缓存 Gradle 依赖（含 loom 插件 buildscript classpath），避免每次冷缓存撞 Maven Central 策略。
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-key: altoclef-diag
 
       - name: Record JDK inventory (真实 distribution，不改 JAVA_HOME)
         run: |

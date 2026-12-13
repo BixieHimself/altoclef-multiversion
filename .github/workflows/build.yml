@@ -237,9 +237,11 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
+          # setup-java v4 多行版本时 JAVA_HOME 落在最后一个；25 必须最后，否则 Gradle JVM=21 被断言拦下。
+          # 21 由 JAVA_HOME_21_X64 提供给 toolchain，两者都需可用。
           java-version: |
-            25
             21
+            25
           cache: gradle
       - name: Assert Gradle JVM == 25 and toolchain 21 discoverable
         run: |

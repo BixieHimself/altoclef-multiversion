@@ -2,6 +2,8 @@ package adris.altoclef.universal;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -64,11 +66,66 @@ public final class AdapterLoader {
             this.adapterInstance = adapterInstance;
         }
 
-        /** 由入口反射调用分片适配器的 onInitialize；返回分片自己抛出的原始异常供上层包装。 */
+        /**
+         * 由入口反射调用分片适配器的 onInitialize。按以下优先级匹配，兼容「分片不依赖壳」的形态：
+         *  1) public static void onInitialize()          —— 推荐；分片零 universal.* 编译期依赖；
+         *  2) public void onInitialize(Object)            —— 实例方法，直接传 RuntimeVersion 实例；
+         *  3) public void onInitialize(RuntimeVersion)    —— 旧契约（分片 compileOnly 壳门面时）；
+         * 每级同时接受 static 与实例方法（static 调用时 target 传 null）。
+         * 分片自己抛出的原始异常经 InvocationTargetException 抛出，供 UniversalEntrypoint 包装。
+         */
         public void initialize() throws ReflectiveOperationException {
-            java.lang.reflect.Method m = adapterInstance.getClass()
-                    .getMethod("onInitialize", RuntimeVersion.class);
-            m.invoke(adapterInstance, runtime);
+            Method m = resolveInitializer(adapterInstance.getClass());
+            Object target = Modifier.isStatic(m.getModifiers()) ? null : adapterInstance;
+            Object[] args = m.getParameterCount() == 0 ? new Object[0] : new Object[]{runtime};
+            m.invoke(target, args);
+        }
+
+        /** 三级匹配；任一级命中即返回，全不命中抛带契约说明的 NoSuchMethodException。 */
+        private Method resolveInitializer(Class<?> adapterClass) throws NoSuchMethodException {
+            Method zero = findInitializer(adapterClass, 0);
+            if (zero != null) {
+                return zero;
+            }
+            Method objectArg = findInitializer(adapterClass, Object.class);
+            if (objectArg != null) {
+                return objectArg;
+            }
+            Method typed = findInitializer(adapterClass, RuntimeVersion.class);
+            if (typed != null) {
+                return typed;
+            }
+            throw new NoSuchMethodException(describeMissingInitializer(adapterClass));
+        }
+
+        /** 只认 public、返回 void、参数个数匹配的 onInitialize；getMethods 覆盖继承方法。 */
+        private static Method findInitializer(Class<?> c, int argCount) {
+            for (Method m : c.getMethods()) {
+                if (m.getName().equals("onInitialize") && m.getParameterCount() == argCount
+                        && m.getReturnType() == void.class && Modifier.isPublic(m.getModifiers())) {
+                    return m;
+                }
+            }
+            return null;
+        }
+
+        private static Method findInitializer(Class<?> c, Class<?> argType) {
+            for (Method m : c.getMethods()) {
+                if (m.getName().equals("onInitialize") && m.getParameterCount() == 1
+                        && m.getParameterTypes()[0] == argType && m.getReturnType() == void.class
+                        && Modifier.isPublic(m.getModifiers())) {
+                    return m;
+                }
+            }
+            return null;
+        }
+
+        private String describeMissingInitializer(Class<?> c) {
+            return "分片 " + entry.file + "（节点 " + runtime.node().id() + "）的入口类 " + c.getName()
+                    + " 没有可调用的 onInitialize。契约（任选其一）："
+                    + "public static void onInitialize() / public void onInitialize(Object) / "
+                    + "public void onInitialize(RuntimeVersion)；且需 public 无参构造。"
+                    + "现有 public 方法：" + java.util.Arrays.toString(c.getMethods());
         }
     }
 
@@ -234,7 +291,10 @@ public final class AdapterLoader {
                     + "且不要把 26.x 分片装到 Java 21 环境。", e);
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException("分片 " + entry.file + " 中找不到约定入口类 " + name
-                    + "。分片需提供 public 无参构造，并实现壳门面 adris.altoclef.universal.facade.Adapter。", e);
+                    + "。分片需提供 public 无参构造 + public static void onInitialize()（或 "
+                    + "onInitialize(Object)/onInitialize(RuntimeVersion)）；分片不需要编译期依赖壳，"
+                    + "门面由 parent-first ClassLoader 在运行时提供。确认 remapJar 产物确实打包了 "
+                    + name.replace('.', '/') + ".class，且未被 shade/relocate 排除。", e);
         } catch (LinkageError e) {
             throw new IllegalStateException("分片 " + entry.file + " 链接失败（多为与 MC/Baritone 内部类 ABI 不符，"
                     + "常见于『复用邻近产物』场景：" + rv.note() + "）：" + e, e);

@@ -17,7 +17,7 @@ import java.nio.file.Path;
  *   FabricLoader -> minecraft 版本串 -> RuntimeVersion.detect()（节点/族/Java）
  *     -> AdapterManifest.loadDefault() + requireCompatible()
  *     -> AdapterLoader.load(gameDir, rv, manifest)
- *     -> handle.initialize()（反射调分片 Adapter.onInitialize(RuntimeVersion)）
+ *     -> handle.initialize()（反射宽松匹配：onInitialize() -> onInitialize(Object) -> onInitialize(RuntimeVersion)）
  */
 public final class UniversalEntrypoint {
 
@@ -66,8 +66,9 @@ public final class UniversalEntrypoint {
             Throwable cause = e.getCause() == null ? e : e.getCause();
             throw bootFailure("步骤 4/4 分片 " + rv.node().id() + " 的 onInitialize 抛出异常", cause);
         } catch (ReflectiveOperationException e) {
-            throw bootFailure("步骤 4/4 调用分片 onInitialize(RuntimeVersion) 失败（分片入口契约："
-                    + "public 无参构造 + public void onInitialize(RuntimeVersion)）", e);
+            throw bootFailure("步骤 4/4 调用分片 onInitialize 失败（契约：public 无参构造 + "
+                    + "public static void onInitialize() 或 public void onInitialize(Object) 或 "
+                    + "public void onInitialize(RuntimeVersion)；详见 cause）", e);
         }
         System.out.println("[AltoClef][shell] 初始化完成，族=" + rv.group().id()
                 + "，节点=" + rv.node().id() + "，javaTarget=" + rv.javaTarget());

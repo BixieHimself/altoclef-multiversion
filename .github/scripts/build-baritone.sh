@@ -326,8 +326,12 @@ grep -q 'unoptimizedJar' "$workdir/fabric/build.gradle" \
   && echo "::warning::上游新增 unoptimizedJar 任务，可评估切换；本轮仍走 remapJar"
 
 # ---- 6. 任务表核对：remapJar 必须在 :fabric: 任务表中；缺失即 fail-closed，不回退到 jar/build ----
+# Runner 实证：冷缓存/仓库 429 会让首次 :fabric:tasks --all 失败（26.2 腿整组被拖垮）；
+# 给一次带间隔的重试，仍失败才 fail-closed（不改变"无 remapJar 即拒"的语义）。
 ( cd "$workdir" && ./gradlew :fabric:tasks --all --no-daemon -q > tasks.txt 2> tasks-err.txt ) \
-  || { cat "$workdir/tasks-err.txt" >&2; die ":fabric:tasks --all 失败，无法确认 remapJar 存在"; }
+  || { echo "::warning:::fabric:tasks --all 首次失败，15s 后重试一次"; sleep 15
+       ( cd "$workdir" && ./gradlew :fabric:tasks --all --no-daemon -q > tasks.txt 2> tasks-err.txt ) \
+         || { cat "$workdir/tasks-err.txt" >&2; die ":fabric:tasks --all 失败，无法确认 remapJar 存在"; }; }
 cp "$workdir/tasks.txt" "$out/fabric-tasks.txt"
 grep -qE '^[[:space:]]*remapJar([[:space:]]|$)' "$workdir/tasks.txt" \
   || { echo "::error:::fabric: 任务表无 remapJar（$out/fabric-tasks.txt）；HEAD=$(git -C "$workdir" rev-parse HEAD)，补丁模式=$PATCH_MODE" >&2

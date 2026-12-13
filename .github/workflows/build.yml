@@ -222,7 +222,10 @@ jobs:
   # ---------- 2a. legacy：Gradle JVM 25（loom 1.18 拒绝 JDK21），toolchain/release 21，7 节点 ----------
   build-legacy:
     needs: [probe, baritone-build]
-    if: always() && (needs.baritone-build.result == 'success' || needs.baritone-build.result == 'skipped') && (inputs.target == '' || inputs.target == 'all' || inputs.target == 'legacy')
+    # Runner 实证：单条 baritone 自建腿偶发瞬时失败（:fabric:tasks --all 网络抖动）会让
+    # needs.baritone-build.result=failure，进而把 legacy/modern 两组整组 skipped，掩盖真实编译结果。
+    # fetch-official-baritone.sh 有官方 release 兜底，下游各节点 build 自身即为判据，故不因上游腿失败跳过。
+    if: always() && (inputs.target == '' || inputs.target == 'all' || inputs.target == 'legacy')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -343,7 +346,8 @@ jobs:
   # ---------- 2b. modern：非 remap loom，产物来自 :<mc>:jar，无 remapJar/downgradeJar ----------
   build-modern:
     needs: [probe, baritone-build]
-    if: always() && (needs.baritone-build.result == 'success' || needs.baritone-build.result == 'skipped') && (inputs.target == '' || inputs.target == 'all' || inputs.target == 'modern')
+    # 同上：不因单条 baritone 自建腿瞬时失败跳过 modern 组。
+    if: always() && (inputs.target == '' || inputs.target == 'all' || inputs.target == 'modern')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -407,7 +411,9 @@ jobs:
           echo "::notice::graph 行数=$(wc -l < graph.txt) / tasks 行数=$(wc -l < tasks.txt)"
           python3 - <<'PY' || { echo "::error::modern mixin 契约 python 失败"; exit 1; }
           import json,re
-          d=json.load(open("src/main/resources/fabric.mod.json",encoding="utf-8")) if __import__("os").path.exists("src/main/resources/fabric.mod.json") else {}
+          # fabric.mod.json 是 preprocessor 模板（含 //$$ 分支），不是合法 JSON，不能 json.load；
+          # 契约只核 mixins.json，fabric.mod.json 仅要求存在（Runner 实证 python 失败根因）。
+          assert __import__("os").path.exists("src/main/resources/fabric.mod.json"), "fabric.mod.json 缺失"
           m=json.load(open("src/main/resources/altoclef.mixins.json",encoding="utf-8"))
           assert m.get("compatibilityLevel") in ("${mixinCompatibilityLevel}", "JAVA_25"), m.get("compatibilityLevel")
           # I-43：16 个按名注入点静态核对（低置信 2 点 require=0，留 runClient）

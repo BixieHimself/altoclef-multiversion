@@ -1,4 +1,5 @@
 package adris.altoclef.chains;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
@@ -96,7 +97,7 @@ public class MLGBucketFallChain extends SingleTaskChain implements ITaskOverride
             lastMLG = null;
         }
         if (mod.getPlayer().hasStatusEffect(StatusEffects.LEVITATION) &&
-                !mod.getPlayer().getItemCooldownManager().isCoolingDown(Items.CHORUS_FRUIT) &&
+                !Ver.isCoolingDown(mod.getPlayer().getItemCooldownManager(), Items.CHORUS_FRUIT) &&
                 mod.getPlayer().getActiveStatusEffects().get(StatusEffects.LEVITATION).getDuration() <= 70 &&
                 mod.getItemStorage().hasItemInventoryOnly(Items.CHORUS_FRUIT) &&
                 !mod.getItemStorage().hasItemInventoryOnly(Items.WATER_BUCKET)) {

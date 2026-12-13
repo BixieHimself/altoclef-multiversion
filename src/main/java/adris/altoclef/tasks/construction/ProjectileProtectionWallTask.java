@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.construction;
+import adris.altoclef.multiversion.Ver;
 
 import java.util.Optional;
 
@@ -187,16 +188,16 @@ public class ProjectileProtectionWallTask extends Task implements ITaskRequiresG
     }
 	
 	public void interact(BlockHitResult blockHitResult, Hand hand) {
-        boolean wasSneaking = mod.getPlayer().input.sneaking;
-        mod.getPlayer().input.sneaking = false;
+        boolean wasSneaking = Ver.getSneaking(mod.getPlayer().input);
+        Ver.setSneaking(mod.getPlayer().input, false);
 
         ActionResult result = mod.getController().interactBlock(mod.getPlayer(),hand, blockHitResult);
 
-        if (result.shouldSwingHand()) {
+        if (Ver.shouldSwingHand(result)) {
             mod.getPlayer().swingHand(hand);
         }
 
-        mod.getPlayer().input.sneaking = wasSneaking;
+        Ver.setSneaking(mod.getPlayer().input, wasSneaking);
     }
 
 	public boolean canPlace(BlockPos blockPos, boolean checkEntities) {

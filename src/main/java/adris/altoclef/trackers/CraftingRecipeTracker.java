@@ -1,4 +1,5 @@
 package adris.altoclef.trackers;
+import adris.altoclef.multiversion.recipemanager.RecipeCompat;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.multiversion.recipemanager.RecipeManagerWrapper;
@@ -110,9 +111,9 @@ public class CraftingRecipeTracker extends Tracker{
             if (craftingRecipe instanceof SpecialCraftingRecipe) continue;
 
             // the arguments shouldn't be used, we can just pass null
-            ItemStack result = new ItemStack(craftingRecipe.getResult(null).getItem(), craftingRecipe.getResult(null).getCount());
+            ItemStack result = RecipeCompat.resultStack(craftingRecipe, null);
 
-            Item[][] altoclefRecipeItems = getShapedCraftingRecipe(craftingRecipe.getIngredients());
+            Item[][] altoclefRecipeItems = getShapedCraftingRecipe(RecipeCompat.ingredients(craftingRecipe));
 
             adris.altoclef.util.CraftingRecipe altoclefRecipe = adris.altoclef.util.CraftingRecipe.newShapedRecipe(altoclefRecipeItems, result.getCount());
 
@@ -141,7 +142,7 @@ public class CraftingRecipeTracker extends Tracker{
         int x = 0;
 
         for (Ingredient ingredient : ingredients) {
-            ItemStack[] stacks = ingredient.getMatchingStacks();
+            ItemStack[] stacks = RecipeCompat.matchingStacks(ingredient);
             Item[] items = new Item[stacks.length];
 
             for (int i = 0; i < stacks.length; i++) {

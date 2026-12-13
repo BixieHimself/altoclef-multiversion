@@ -1,4 +1,5 @@
 package adris.altoclef.trackers;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -434,7 +435,7 @@ public class BlockScanner {
         boolean isPriorityChunk = getChunkDist(chunkPos, playerChunkPos) <= 2;
 
         for (int x = chunkPos.getStartX(); x <= chunkPos.getEndX(); x++) {
-            for (int y = world.getBottomY(); y < world.getTopY(); y++) {
+            for (int y = world.getBottomY(); y < Ver.getTopY(world); y++) {
                 for (int z = chunkPos.getStartZ(); z <= chunkPos.getEndZ(); z++) {
                     BlockPos p = new BlockPos(x, y, z);
                     if (this.isUnreachable(p) || world.isOutOfHeightLimit(p)) continue;

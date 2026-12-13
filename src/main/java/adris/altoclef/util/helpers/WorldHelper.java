@@ -1,4 +1,5 @@
 package adris.altoclef.util.helpers;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.mixins.ClientConnectionAccessor;
@@ -195,7 +196,7 @@ public interface WorldHelper {
     static int getGroundHeight(int x, int z) {
         ClientWorld world = AltoClef.getInstance().getWorld();
 
-        for (int y = world.getTopY(); y >= world.getBottomY(); --y) {
+        for (int y = Ver.getTopY(world); y >= world.getBottomY(); --y) {
             BlockPos check = new BlockPos(x, y, z);
             if (isSolidBlock(check)) return y;
         }
@@ -226,7 +227,7 @@ public interface WorldHelper {
         ClientWorld world = AltoClef.getInstance().getWorld();
 
         Set<Block> possibleBlocks = new HashSet<>(Arrays.asList(groundBlocks));
-        for (int y = world.getTopY(); y >= world.getBottomY(); --y) {
+        for (int y = Ver.getTopY(world); y >= world.getBottomY(); --y) {
             BlockPos check = new BlockPos(x, y, z);
             if (possibleBlocks.contains(world.getBlockState(check).getBlock())) return y;
 

@@ -1,4 +1,5 @@
 package adris.altoclef.multiversion.entity;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.multiversion.Pattern;
 import net.fabricmc.loader.impl.lib.sat4j.core.Vec;
@@ -33,7 +34,7 @@ public class EntityVer {
     @Pattern
     public static Vec3d getPos(Entity entity) {
         //#if MC >= 12111
-        return entity.getEntityPos();
+        return (Vec3d) Ver.getEntityPosVec(entity);
         //#else
         //$$ return entity.getPos();
         //#endif

@@ -113,11 +113,11 @@ public class AltoClefTickChart {
     }
 
     private static int lerp(float delta, int start, int end) {
-        int i = (int) MathHelper.lerp(delta, ColorHelper.Argb.getAlpha(start), ColorHelper.Argb.getAlpha(end));
-        int j = (int) MathHelper.lerp(delta, ColorHelper.Argb.getRed(start), ColorHelper.Argb.getRed(end));
-        int k = (int) MathHelper.lerp(delta, ColorHelper.Argb.getGreen(start), ColorHelper.Argb.getGreen(end));
-        int l = (int) MathHelper.lerp(delta, ColorHelper.Argb.getBlue(start), ColorHelper.Argb.getBlue(end));
-        return ColorHelper.Argb.getArgb(i, j, k, l);
+        int i = (int) MathHelper.lerp(delta, (start >> 24) & 0xFF, (end >> 24) & 0xFF);
+        int j = (int) MathHelper.lerp(delta, (start >> 16) & 0xFF, (end >> 16) & 0xFF);
+        int k = (int) MathHelper.lerp(delta, (start >> 8) & 0xFF, (end >> 8) & 0xFF);
+        int l = (int) MathHelper.lerp(delta, start & 0xFF, end & 0xFF);
+        return (i << 24) | (j << 16) | (k << 8) | l;
     }
 
     private static double nanosToMillis(double nanos) {

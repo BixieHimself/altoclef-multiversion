@@ -74,19 +74,19 @@ public class ConstructNetherPortalSpeedrunTask extends adris.altoclef.tasksystem
     // !! Also represents the ORDER at which the lava will be placed.
     private static final LavaTarget[] PORTAL_FRAME_LAVA = new LavaTarget[]{
             // Left side
-            new LavaTarget(0, 0, -1, Direction.fromVector(-1, 0, 0)),
-            new LavaTarget(0, 1, -1, Direction.fromVector(-1, 0, 0)),
-            new LavaTarget(0, 2, -1, Direction.fromVector(0, 1, 0)),
+            new LavaTarget(0, 0, -1, Direction.fromVector(-1, 0, 0, Direction.DOWN)),
+            new LavaTarget(0, 1, -1, Direction.fromVector(-1, 0, 0, Direction.DOWN)),
+            new LavaTarget(0, 2, -1, Direction.fromVector(0, 1, 0, Direction.DOWN)),
             // Right side
-            new LavaTarget(0, 0, 2, Direction.fromVector(-1, 0, 0)),
-            new LavaTarget(0, 1, 2, Direction.fromVector(0, 1, 0)),
-            new LavaTarget(0, 2, 2, Direction.fromVector(0, 1, 0)),
+            new LavaTarget(0, 0, 2, Direction.fromVector(-1, 0, 0, Direction.DOWN)),
+            new LavaTarget(0, 1, 2, Direction.fromVector(0, 1, 0, Direction.DOWN)),
+            new LavaTarget(0, 2, 2, Direction.fromVector(0, 1, 0, Direction.DOWN)),
             // Bottom
-            new LavaTarget(0, -1, 0, Direction.fromVector(0, 1, 0)),
-            new LavaTarget(0, -1, 1, Direction.fromVector(0, 1, 0)),
+            new LavaTarget(0, -1, 0, Direction.fromVector(0, 1, 0, Direction.DOWN)),
+            new LavaTarget(0, -1, 1, Direction.fromVector(0, 1, 0, Direction.DOWN)),
             // Top
-            new LavaTarget(0, 3, 0, Direction.fromVector(0, 0, 1)),
-            new LavaTarget(0, 3, 1, Direction.fromVector(0, 0, 1))
+            new LavaTarget(0, 3, 0, Direction.fromVector(0, 0, 1, Direction.DOWN)),
+            new LavaTarget(0, 3, 1, Direction.fromVector(0, 0, 1, Direction.DOWN))
     };
     private static final Vec3i[] PORTAL_INTERIOR = new Vec3i[]{
             new Vec3i(0, 0, 0),

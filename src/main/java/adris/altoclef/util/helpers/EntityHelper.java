@@ -1,4 +1,5 @@
 package adris.altoclef.util.helpers;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.multiversion.DamageSourceWrapper;
@@ -33,7 +34,7 @@ public class EntityHelper {
     public static boolean isProbablyHostileToPlayer(AltoClef mod, Entity entity) {
         if (entity instanceof MobEntity mob) {
             if (mob instanceof SlimeEntity slime) {
-                return slime.getAttributeValue(EntityAttributes.GENERIC_ATTACK_DAMAGE) > 0;
+                return slime.getAttributeValue(EntityAttributes.ATTACK_DAMAGE) > 0;
             }
             if (mob instanceof PiglinEntity piglin) {
                 return piglin.isAttacking() && !isTradingPiglin(mob) && piglin.isAdult();
@@ -73,12 +74,12 @@ public class EntityHelper {
         // Copied logic from `PlayerEntity.applyDamage`
         DamageSourceWrapper source = DamageSourceWrapper.of(src);
 
-        if (player.isInvulnerableTo(src))
+        if (Ver.isInvulnerableTo(player, src))
             return 0;
 
         // Armor Base
         if (!source.bypassesArmor()) {
-            damageAmount = MethodWrapper.getDamageLeft(player, damageAmount,src,player.getArmor(),player.getAttributeValue(EntityAttributes.GENERIC_ARMOR_TOUGHNESS));
+            damageAmount = MethodWrapper.getDamageLeft(player, damageAmount,src,player.getArmor(),player.getAttributeValue(EntityAttributes.ARMOR_TOUGHNESS));
         }
 
         // Enchantments & Potions

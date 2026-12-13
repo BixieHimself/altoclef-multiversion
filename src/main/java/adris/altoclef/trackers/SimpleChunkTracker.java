@@ -1,4 +1,5 @@
 package adris.altoclef.trackers;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -73,7 +74,7 @@ public class SimpleChunkTracker {
     public boolean scanChunk(ChunkPos chunk, Predicate<BlockPos> onBlockStop) {
         if (!isChunkLoaded(chunk)) return false;
         int bottomY = mod.getWorld().getBottomY();
-        int topY = mod.getWorld().getTopY();
+        int topY = Ver.getTopY(mod.getWorld());
 
         //Debug.logInternal("SCANNED CHUNK " + chunk.toString());
         for (int xx = chunk.getStartX(); xx <= chunk.getEndX(); ++xx) {

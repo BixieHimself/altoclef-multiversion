@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.entity;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.tasksystem.Task;
@@ -40,13 +41,13 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
         float bestDamage = Float.NEGATIVE_INFINITY;
 
         if (bestItem instanceof SwordItem handToolItem) {
-            bestDamage = handToolItem.getMaterial().getAttackDamage();
+            bestDamage = Ver.getAttackDamage(handToolItem);
         }
 
         for (ItemStack invStack : invStacks) {
             if (!(invStack.getItem() instanceof SwordItem item)) continue;
 
-            float itemDamage = item.getMaterial().getAttackDamage();
+            float itemDamage = Ver.getAttackDamage(item);
 
             if (itemDamage > bestDamage) {
                 bestItem = item;

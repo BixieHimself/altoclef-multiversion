@@ -1,4 +1,5 @@
 package adris.altoclef.util.helpers;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.multiversion.BlockTagVer;
@@ -402,7 +403,7 @@ public class ItemHelper {
 
     private static Map<Item, Integer> getFuelTimeMap() {
         if (fuelTimeMap == null) {
-            fuelTimeMap = AbstractFurnaceBlockEntity.createFuelTimeMap();
+            fuelTimeMap = Ver.fuelTimeMap();
         }
         return fuelTimeMap;
     }

@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.container;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.multiversion.recipemanager.WrappedRecipeEntry;
@@ -403,7 +404,7 @@ class DoCraftInTableTask extends DoStuffInContainerTask {
             // If crafting book is enabled, the recipe to send exists, and the player has the recipe in their recipe book, return a CraftGenericWithRecipeBooksTask
             if (mod.getModSettings().shouldUseCraftingBookToCraft() && recipeToSend.isPresent()) {
                 assert player != null;
-                if (player.getRecipeBook().contains(recipeToSend.get().id())) {
+                if (Ver.recipeBookContains(player.getRecipeBook(), recipeToSend.get().id())) {
                     return new CraftGenericWithRecipeBooksTask(target);
                 }
             }

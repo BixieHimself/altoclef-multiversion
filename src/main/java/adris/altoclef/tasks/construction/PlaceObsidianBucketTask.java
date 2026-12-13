@@ -285,7 +285,7 @@ public class PlaceObsidianBucketTask extends Task {
         // Check if the other task is an instance of PlaceObsidianBucketTask
         if (other instanceof PlaceObsidianBucketTask task) {
             // Check if the positions are equal
-            boolean isEqual = EntityVer.getPos(task).equals(getPos());
+            boolean isEqual = task.getPos().equals(getPos());
             // Log the result of the comparison
             Debug.logInternal("isEqual: " + isEqual);
             // Return the result

@@ -1,4 +1,5 @@
 package adris.altoclef.util;
+import adris.altoclef.multiversion.recipemanager.RecipeCompat;
 
 import adris.altoclef.multiversion.RecipeVer;
 import adris.altoclef.multiversion.recipemanager.RecipeManagerWrapper;
@@ -60,9 +61,9 @@ public class JankCraftingRecipeMapping {
                         .filter(itemTarget -> itemTarget != null && !itemTarget.isEmpty())
                         .collect(Collectors.toList());
                 // Check if the recipe has ingredients
-                if (!checkRecipe.value().getIngredients().isEmpty()) {
+                if (!RecipeCompat.ingredients(checkRecipe.value()).isEmpty()) {
                     // Iterate through the ingredients of the recipe
-                    for (Ingredient ingredient : checkRecipe.value().getIngredients()) {
+                    for (Ingredient ingredient : RecipeCompat.ingredients(checkRecipe.value())) {
                         // Skip empty ingredients
                         if (ingredient.isEmpty()) {
                             continue;
@@ -72,7 +73,7 @@ public class JankCraftingRecipeMapping {
                         for (int i = 0; i < toSatisfy.size(); ++i) {
                             ItemTarget target = toSatisfy.get(i);
                             // Check if any of the ingredient's matching stacks matches the item target
-                            for (ItemStack stack : ingredient.getMatchingStacks()) {
+                            for (ItemStack stack : RecipeCompat.matchingStacks(ingredient)) {
                                 if (target.matches(stack.getItem())) {
                                     toSatisfy.remove(i);
                                     break outer;

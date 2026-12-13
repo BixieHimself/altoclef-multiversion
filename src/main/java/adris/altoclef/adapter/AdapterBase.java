@@ -1,4 +1,5 @@
 package adris.altoclef.adapter;
+import adris.altoclef.universal.facade.EventApi;
 
 import adris.altoclef.multiversion.jeibridge.FabricNetworkingBridge;
 import adris.altoclef.multiversion.jeibridge.JeiCapabilityState;
@@ -130,7 +131,7 @@ public final class AdapterBase {
             this.recipeBuilder = theRecipe;
             this.registryBuilder = theRegistry;
 
-            Object eventApi = resolveEventApi();
+            EventApi eventApi = (EventApi) resolveEventApi();
             ServerDataEvents.install(theStore, theRegistry, theRecipe, eventApi);
             log("serverdata 已安装（eventApi=" + (eventApi == null ? "本地派发" : "壳 EventApi") + "）");
         } catch (Throwable t) {
@@ -436,7 +437,7 @@ public final class AdapterBase {
             String id = String.valueOf(callOn(node, "id"));
             return parse.invoke(null, id);
         } catch (Throwable t) {
-            log("构造壳 RuntimeVersion 失败: " + describe(t));
+            System.err.println("[adapter] 构造壳 RuntimeVersion 失败: " + describe(t));
             return null;
         }
     }

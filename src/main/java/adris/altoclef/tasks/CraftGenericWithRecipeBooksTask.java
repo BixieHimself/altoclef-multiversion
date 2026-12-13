@@ -1,4 +1,5 @@
 package adris.altoclef.tasks;
+import adris.altoclef.multiversion.recipemanager.RecipeCompat;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -140,7 +141,7 @@ public class CraftGenericWithRecipeBooksTask extends Task implements ITaskUsesCr
                 ClientPlayerEntity player = MinecraftClient.getInstance().player;
                 assert player != null;
                 // Click the recipe to send it
-                mod.getController().clickRecipe(player.currentScreenHandler.syncId, recipeToSend.get().asRecipe(), true);
+                RecipeCompat.clickRecipe(mod.getController(), player.currentScreenHandler.syncId, recipeToSend.get(), true);
                 mod.getSlotHandler().registerSlotAction();
             }
         }

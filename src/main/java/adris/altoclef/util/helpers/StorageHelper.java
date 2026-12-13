@@ -1,4 +1,5 @@
 package adris.altoclef.util.helpers;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -419,7 +420,7 @@ public class StorageHelper {
 
         for (Item item : any) {
             if (item instanceof ArmorItem armor) {
-                ItemStack equippedStack = player.getInventory().getArmorStack(armor.getSlotType().getEntitySlotId());
+                ItemStack equippedStack = player.getInventory().getArmorStack(Ver.getEntitySlotId(armor));
                 if (equippedStack.getItem().equals(item))
                     return true;
             }

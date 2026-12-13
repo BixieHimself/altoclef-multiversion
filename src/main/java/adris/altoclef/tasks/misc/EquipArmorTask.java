@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.misc;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -118,9 +119,9 @@ public class EquipArmorTask extends Task {
                                 StorageHelper.closeScreen();
                             }
                         }
-                        Slot toMove = PlayerSlot.getEquipSlot(item.getSlotType());
+                        Slot toMove = PlayerSlot.getEquipSlot(Ver.getEquipmentSlot(item));
                         if (toMove == null) {
-                            Debug.logWarning("Invalid armor equip slot for item " + item.getTranslationKey() + ": " + item.getSlotType());
+                            Debug.logWarning("Invalid armor equip slot for item " + item.getTranslationKey() + ": " + Ver.getEquipmentSlot(item));
                         }
                         return new MoveItemToSlotFromInventoryTask(targetArmor, toMove);
                     }

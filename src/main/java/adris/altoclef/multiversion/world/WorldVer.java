@@ -1,4 +1,5 @@
 package adris.altoclef.multiversion.world;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.multiversion.Pattern;
 import net.minecraft.client.MinecraftClient;
@@ -51,7 +52,7 @@ public class WorldVer {
     @Pattern
     public static int getTopY(World world) {
         //#if MC >= 11701
-        return world.getTopY();
+        return Ver.getTopY(world);
         //#else
         //$$ return adris.altoclef.multiversion.world.WorldHelper.getTopY(world);
         //#endif

@@ -439,8 +439,9 @@ private static List<String> iterableIds(Object candidate) {
             }
             if (v instanceof java.util.stream.Stream<?> s) {
                 try (java.util.stream.Stream<?> stream = s) {
-                    for (Object o : (Iterable<?>) stream::iterator) {
-                        String id = renderId(o);
+                    java.util.Iterator<?> iter = stream.iterator();
+                    while (iter.hasNext()) {
+                        String id = renderId(iter.next());
                         if (id != null && !id.isEmpty()) {
                             out.add(id);
                         }

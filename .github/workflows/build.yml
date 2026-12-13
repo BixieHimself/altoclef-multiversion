@@ -404,7 +404,8 @@ jobs:
           grep -q ':jar' graph.txt || { echo "::error::modern build 未依赖 jar; graph: $(head -30 graph.txt | tr '\n' ' ' | cut -c1-800)" >&2; exit 1; }
           if grep -qE 'remapJar|downgradeJar|replaceJar' graph.txt; then
             echo "::error::modern build 图含 remap/downgrade 任务: $(grep -E 'remapJar|downgradeJar|replaceJar' graph.txt | tr '\n' ' ' | cut -c1-800)" >&2; exit 1; fi
-          python3 - <<'PY'
+          echo "::notice::graph 行数=$(wc -l < graph.txt) / tasks 行数=$(wc -l < tasks.txt)"
+          python3 - <<'PY' || { echo "::error::modern mixin 契约 python 失败"; exit 1; }
           import json,re
           d=json.load(open("src/main/resources/fabric.mod.json",encoding="utf-8")) if __import__("os").path.exists("src/main/resources/fabric.mod.json") else {}
           m=json.load(open("src/main/resources/altoclef.mixins.json",encoding="utf-8"))

@@ -26,7 +26,7 @@ public class RecipeManagerWrapper {
 
     //#if MC>12001
     public Collection<WrappedRecipeEntry> values() {
-        return recipeManager.values().stream().map(r -> new WrappedRecipeEntry(r.id(),r.value())).collect(Collectors.toSet());
+        return RecipeCompat.values(recipeManager);
     }
     //#else
     //$$ public Collection<WrappedRecipeEntry> values() {

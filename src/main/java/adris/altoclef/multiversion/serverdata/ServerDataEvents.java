@@ -1,4 +1,5 @@
 package adris.altoclef.multiversion.serverdata;
+import adris.altoclef.universal.facade.RegistrySnapshotApi.RegistrySnapshot;
 
 import adris.altoclef.universal.facade.EventApi;
 import adris.altoclef.universal.facade.FacadeTypes.ServerDataSnapshot;

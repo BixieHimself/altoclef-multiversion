@@ -1,4 +1,5 @@
 package adris.altoclef.chains;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -200,7 +201,7 @@ public class MobDefenseChain extends SingleTaskChain {
             if ((!mod.getFoodChain().needsToEat() || mod.getPlayer().getHealth() < 9)
                     && hasShield(mod)
                     && !mod.getEntityTracker().entityFound(PotionEntity.class)
-                    && !mod.getPlayer().getItemCooldownManager().isCoolingDown(offhandItem)
+                    && !Ver.isCoolingDown(mod.getPlayer().getItemCooldownManager(), offhandItem)
                     && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
                     && blowingUp.getClientFuseTime(blowingUp.getFuseSpeed()) > 0.5) {
                 LookHelper.lookAt(mod, blowingUp.getEyePos());
@@ -221,7 +222,7 @@ public class MobDefenseChain extends SingleTaskChain {
             // Block projectiles with shield
             if (mod.getModSettings().isDodgeProjectiles()
                     && hasShield(mod)
-                    && !mod.getPlayer().getItemCooldownManager().isCoolingDown(offhandItem)
+                    && !Ver.isCoolingDown(mod.getPlayer().getItemCooldownManager(), offhandItem)
                     && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
                     && !mod.getEntityTracker().entityFound(PotionEntity.class) && isProjectileClose(mod)) {
                 ItemStack shieldSlot = StorageHelper.getItemStackInSlot(PlayerSlot.OFFHAND_SLOT);
@@ -323,7 +324,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 SwordItem bestSword = getBestSword(mod);
 
                 int armor = mod.getPlayer().getArmor();
-                float damage = bestSword == null ? 0 : (bestSword.getMaterial().getAttackDamage()) + 1;
+                float damage = bestSword == null ? 0 : Ver.getAttackDamage(bestSword) + 1;
 
                 int shield = hasShield(mod) && bestSword != null ? 3 : 0;
 

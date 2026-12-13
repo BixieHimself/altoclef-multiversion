@@ -12,7 +12,9 @@ done
 [ -n "$mc" ] || { echo "--mc required" >&2; exit 2; }
 jar="$(find "$src" -maxdepth 1 -type f -name "${artifact}-*.jar" | head -1)"
 [ -n "$jar" ] || { echo "no jar in $src" >&2; exit 1; }
-base="$(basename "$jar" .jar)"; ver="${base#${artifact}-}"
+# 硬约束：坐标为 cabaletta:baritone-unoptimized-fabric:<mc>。
+# 自建 jar 原名带 Baritone 版本号（1.13.1+ac1 等），只是产物文件名，不能当 Maven 版本目录。
+base="${artifact}-${mc}"; ver="${mc}"
 gpath="${group//.//}"; vdir="$repo/$gpath/$artifact/$ver"
 mkdir -p "$vdir"
 cp "$jar" "$vdir/$base.jar"

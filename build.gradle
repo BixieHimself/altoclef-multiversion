@@ -324,9 +324,8 @@ dependencies {
     if (project.hasProperty("altoclef.development")) {
         baritoneNotation = "baritone-api-fabric:baritone-unoptimized-fabric-${project.name}"
     } else {
-        // -Pbaritone.version.suffix=+ac1 由 S09/S12 的发布脚本注入；不注入即取上游 MC 版本坐标
-        def suffix = project.findProperty('baritone.version.suffix') ?: ''
-        baritoneNotation = "cabaletta:baritone-unoptimized-fabric:${project.name}${suffix}"
+        // 坐标恒为 <mc>；+ac1 仅是 gh-pages 发布的不可变溯源串，不参与本仓构建解析。
+        baritoneNotation = "cabaletta:baritone-unoptimized-fabric:${project.name}"
     }
     modDep(baritoneNotation)     // 26.x 走 implementation（非 remap loom 无 modImplementation 配置）
     addInclude(baritoneNotation) // include 全节点保留；嵌套 jar 原字节拷入，不参与 remap

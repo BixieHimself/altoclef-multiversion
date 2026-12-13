@@ -251,22 +251,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-key: altoclef-legacy-${{ matrix.mc }}
-      - name: Download same-run baritone-${{ matrix.mc }}
+      - name: Download all same-run baritone artifacts
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: baritone-${{ matrix.mc }}
+          # settings 恒 include 10 节点，preprocessor 的 mainProject=1.21.4 会在任意 job 的
+          # 配置期解析 :1.21.4 的 baritone 坐标，故每个 job 都需要全量本地 maven。
+          pattern: baritone-*
+          merge-multiple: true
           path: local-maven
-      - name: Wire same-run maven + locked +ac1 suffix
-        env:
-          MC: ${{ matrix.mc }}
+      - name: Wire same-run maven
         run: |
           if compgen -G "local-maven/cabaletta/baritone-unoptimized-fabric/*/*.jar" > /dev/null; then
-            SUFFIX=$(python3 -c 'import json,os;d=json.load(open(".github/scripts/baritone-lock.json"));print(next(n["version_suffix"] for n in d["nodes"] if n["mc"]==os.environ["MC"]))')
-            echo "BARITONE_ARGS=-Pbaritone.repo=file://$PWD/local-maven -Pbaritone.version.suffix=$SUFFIX" >> "$GITHUB_ENV"
+            echo "BARITONE_ARGS=-Pbaritone.repo=file://$PWD/local-maven" >> "$GITHUB_ENV"
             echo "using same-run baritone maven"
           else
-            echo "::notice::无同 run baritone artifact，按 -Pbaritone.repo 走远端（probe.selected 非 available 时此路径应不存在）"
+            echo "::notice::无同 run baritone artifact，按 -Pbaritone.repo 走远端"
             echo "BARITONE_ARGS=" >> "$GITHUB_ENV"
           fi
       - name: Pre-build contract checks (task graph + mixin 契约)
@@ -351,11 +351,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-key: altoclef-modern-${{ matrix.mc }}
-      - name: Download same-run baritone-${{ matrix.mc }}
+      - name: Download all same-run baritone artifacts
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: baritone-${{ matrix.mc }}
+          pattern: baritone-*
+          merge-multiple: true
           path: local-maven
       - name: Wire same-run maven
         run: |

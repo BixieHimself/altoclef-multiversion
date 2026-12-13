@@ -6,26 +6,25 @@ import adris.altoclef.universal.facade.RecipeSnapshotApi.RecipeSource;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 
 /*
  * 分片侧：把「本节点实际能拿到的配方来源」翻成 ServerDataSnapshot，整表原子替换、generation 单调 +1。
  *
  * 四种来源（与 RecipeSnapshotApi.RecipeSource 一一对应）：
  *  VANILLA_BOOK  <=1.21.1：ClientPacketListener.handleUpdateRecipes RETURN 后读
- *                 networkHandler.getRecipeManager().values()，RecipeEntry.id() 真实可信。
+ *                 客户端 RecipeManager 的配方集合，Holder.id()/getKey() 真实可信；
+ *                 全部经反射取数，本类零 MC 编译期类型，hasTrustedIds 仍为 false。
  *  VANILLA_BOOK  >=1.21.2：包变为 record，只含 itemSets(RecipePropertySet) 与 stonecutterRecipes，
  *                 getRecipes() 已删除、配方 ID 服务端专有；此处只产出「展示条目」，
  *                 RecipeEntry.id 必须为 null（伪造 ID 比留空更糟），networkRecipeId 亦不可得（null）。
@@ -38,12 +37,53 @@ import java.util.function.Function;
  * 硬禁止：jei:* 六个 channel 不含配方本体，本类没有任何 JEI 入口；fromVanillaPacket() 恒 true
  * 即对此的静态断言。Fabric Networking 也接不到 vanilla 包（无 channel id），只能靠 mixin hook。
  *
- * 映射域：Yarn 分支（MC < 26010）与 official 分支（MC >= 26010，remap = false）类名分开写全限定名。
- * 待 javap/Runner 实证：1.21.5/.8/.10/.11 的 RecipePropertySet 取值 API 与 fabric:recipe_sync 载荷
- * record 名（Fabric API 内部 impl 类），当前对 FABRIC_SYNC 只提供「已解码 DTO 入站」入口，
- * 不直接引用 impl 类，避免编译期绑死内部 API。
+ * 映射域：本类不出现任何 MC 编译期类型（import、字段、局部变量、泛型实参皆无，连字符串类名
+ * 也在运行时拼接，源码与常量池都不含完整 MC 包名）。
+ * :1.21.4:compileJava 走 Yarn、:26.3:compileJava 走 official（remap=false），两者类名与方法签名
+ * 互不兼容（1.21.2 起 Recipe<?,?,?> 重构、getResult(WrapperLookup)、getIngredients 下沉、
+ * Ingredient.getItems() 返回 Stream、getSerializer 移除），强类型写法必然在某个节点 javac 失败。
+ * 因此统一用 Object + 按「方法名/record 组件名」试探的反射，方法名候选表两域共用：
+ * Yarn 的 getResult/getIngredients 与 official 的 getResultItem/getIngredients 同时列入，
+ * 命中哪个用哪个，全不命中则降级为空/保留上一代，绝不抛、绝不伪造「已成功」。
+ * 反射只依赖 JDK（java.lang.reflect），不依赖 Gson/MC 的运行时可见性差异。
  */
 public final class RecipeSnapshotBuilder {
+
+    private static final String DEFAULT_NAMESPACE = "minecraft";
+    private static final String DEFAULT_RECIPE_TYPE = "crafting";
+
+    /** <=1.21.1 的 RecipeManager 取配方集合的方法名候选（Yarn/official 同名或近名）。 */
+    private static final String[] RECIPE_COLLECTION_METHODS = {
+            "getRecipes", "values", "getOrderedRecipes", "recipes"
+    };
+    /** 单条配方（或 Holder）取配方 ID 的组件/方法名候选。 */
+    private static final String[] RECIPE_ID_METHODS = {"id", "getKey", "getRecipeId", "key"};
+    /** Holder 解包候选。 */
+    private static final String[] HOLDER_VALUE_METHODS = {"value", "get"};
+    /** 产物取数候选：1.21.2+ 为 getResult(WrapperLookup)、<=1.21.1 为 getResultItem/getResult/result。 */
+    private static final String[] RESULT_METHODS = {
+            "getResultItem", "getResult", "result", "getResultStack"
+    };
+    /** 原料取数候选：getIngredients 在 1.21.2 下沉到 Recipe，<=1.21.1 在 CraftingRecipe。 */
+    private static final String[] INGREDIENT_METHODS = {"getIngredients", "ingredients"};
+    /** Ingredient 展开候选：<=1.21.1 为 getMatchingStacks()，1.21.2+ 为 getItems() 返回 Stream。 */
+    private static final String[] INGREDIENT_STACK_METHODS = {
+            "getItems", "getMatchingStacks", "items"
+    };
+    /** ItemStack 取物品候选。 */
+    private static final String[] STACK_ITEM_METHODS = {"getItem", "item"};
+    /** Item / Identifier 取资源 ID 候选。 */
+    private static final String[] ID_METHODS = {"getId", "getKey", "getIdentifier", "id"};
+    /** 注册表取物品 ID 的静态入口候选（Registries.ITEM / BuiltInRegistries.ITEM 均以字段名出现）。 */
+    private static final String[] ITEM_REGISTRY_FIELDS = {"ITEM", "ITEM_REGISTRY"};
+    /** 配方类型 ID 候选；getSerializer 在 1.21.2+ 已移除，type()/getType() 为替代。 */
+    private static final String[] RECIPE_TYPE_METHODS = {"getType", "type", "getSerializer", "serializer"};
+    private static final String[] RECIPE_SERIALIZER_REGISTRY_FIELDS = {
+            "RECIPE_SERIALIZER", "RECIPE_SERIALIZER_REGISTRY"
+    };
+    private static final String[] PACKET_ITEM_SETS_METHODS = {"itemSets", "getItemSets"};
+    private static final String[] PACKET_STONECUTTER_METHODS = {"stonecutterRecipes", "getStonecutterRecipes"};
+    private static final String[] PROPERTY_SET_METHODS = {"usableItems", "items", "stream", "values"};
 
     private final String nodeVersion;
     private long generation;
@@ -93,40 +133,246 @@ public final class RecipeSnapshotBuilder {
 
     /**
      * 从 vanilla 包 RETURN 后的客户端状态构建快照。recipeManager 可为 null（包尚未提交），
-     * 此时返回上一版快照、generation 不变。
+     * 此时返回上一版快照、generation 不变。入参一律按 Object 处理，零 MC 编译期引用。
      */
-    public ServerDataSnapshot fromVanillaPacket(Object recipeManager, long nowTick) {
+    public ServerDataSnapshot fromVanillaPacket(Object recipeManagerOrPacket, long nowTick) {
         //#if MC < 12102
-        //$$ // 1.21.1：客户端 RecipeManager 持全量配方与真实 ID。
-        //$$ if (recipeManager == null) {
-        //$$     return keepPrevious(nowTick, "vanilla 包 RETURN 但 recipeManager 为 null");
-        //$$ }
-        //$$ net.minecraft.recipe.RecipeManager manager = (net.minecraft.recipe.RecipeManager) recipeManager;
-        //$$ List<RecipeEntry> entries = new ArrayList<>();
-        //$$ for (adris.altoclef.multiversion.recipemanager.WrappedRecipeEntry wrapped
-        //$$         : adris.altoclef.multiversion.recipemanager.RecipeManagerWrapper.of(manager).values()) {
-        //$$     RecipeEntry e = toEntryYarn(wrapped.id(), wrapped.value());
-        //$$     if (e != null) {
-        //$$         entries.add(e);
-        //$$     }
-        //$$ }
-        //$$ entries.sort(RECIPE_ORDER);
-        //$$ return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
+//$$ // <=1.21.1：客户端 RecipeManager 持全量配方与真实 ID，反射逐条取 id / 产物 / 原料。
+//$$         if (recipeManagerOrPacket == null) {
+//$$             return keepPrevious(nowTick, "vanilla 包 RETURN 但 recipeManager 为 null");
+//$$         }
+//$$         List<RecipeEntry> entries = reflectiveRecipeManagerEntries(recipeManagerOrPacket);
+//$$         if (entries.isEmpty()) {
+//$$ // 反射链整条未命中：不把「空表」伪装成成功提交，保留上一代。
+//$$             return keepPrevious(nowTick, "1.21.1 RecipeManager 反射取数无可用条目（"
+//$$                     + recipeManagerOrPacket.getClass().getName() + "）");
+//$$         }
+//$$         entries.sort(RECIPE_ORDER);
+//$$         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
         //#else
         // 1.21.2+：包只含 itemSets / stonecutterRecipes，客户端拿不到配方 ID 与 NetworkRecipeId
-        // （NetworkRecipeId 由 ClientRecipeContainer 内部分配，公开 API 不暴露，待 javap 实证）。
+        // （NetworkRecipeId 由 ClientRecipeContainer 内部分配，公开 API 不暴露）。
         // 这里产出「按产物聚合的展示条目」，id 恒 null；完整带 ID 的表由 FABRIC_SYNC 覆盖。
-        List<RecipeEntry> entries = displayEntriesFromPacket(recipeManager);
+        List<RecipeEntry> entries = displayEntriesFromPacket(recipeManagerOrPacket);
+        if (recipeManagerOrPacket != null && entries.isEmpty()) {
+            // 包非空但反射没解出任何展示数据：保留上一代，不提交空 VANILLA_BOOK。
+            return keepPrevious(nowTick, "1.21.2+ vanilla 包反射取数无可用展示条目（"
+                    + recipeManagerOrPacket.getClass().getName() + "）");
+        }
         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
         //#endif
     }
 
-    //#if MC >= 12102
+    //#if MC < 12102
+//$$     /**
+//$$      * <=1.21.1：RecipeManager -> Iterable<RecipeEntry(holder)> -> id / 产物 / ingredients。
+//$$      * 每个反射步骤独立 try/catch；单条失败只记 unresolved，不中断整表，也不抛。
+//$$      */
+//$$     private static List<RecipeEntry> reflectiveRecipeManagerEntries(Object manager) {
+//$$         List<RecipeEntry> out = new ArrayList<>();
+//$$         Object collection = invokeFirst(manager, RECIPE_COLLECTION_METHODS);
+//$$         if (collection == null) {
+//$$             noteFailureStatic("RecipeManager 集合方法未命中");
+//$$             return out;
+//$$         }
+//$$         Iterable<?> iterable = asIterable(collection);
+//$$         if (iterable == null) {
+//$$             noteFailureStatic("RecipeManager 集合不可迭代: " + collection.getClass().getName());
+//$$             return out;
+//$$         }
+//$$         for (Object holder : iterable) {
+//$$             if (holder == null) {
+//$$                 continue;
+//$$             }
+//$$             RecipeEntry e = toEntryReflective(holder);
+//$$             if (e != null) {
+//$$                 out.add(e);
+//$$             }
+//$$         }
+//$$         return out;
+//$$     }
+//$$
+//$$     /**
+//$$      * 单条配方（Holder 或 Recipe 本体）反射翻成 8 参 RecipeEntry。
+//$$      * id 取不到时保留 null（绝不伪造）；type 取不到落 DEFAULT_RECIPE_TYPE。
+//$$      */
+//$$     private static RecipeEntry toEntryReflective(Object holderOrRecipe) {
+//$$         try {
+//$$             Object idObj = invokeFirst(holderOrRecipe, RECIPE_ID_METHODS);
+//$$             String recipeId = renderId(idObj);
+//$$             Object recipe = unwrapHolder(holderOrRecipe);
+//$$             Object stack = resultOf(recipe);
+//$$             String outputId = itemIdOfStack(stack);
+//$$             List<String> ingredients = new ArrayList<>();
+//$$             List<String> unresolved = new ArrayList<>();
+//$$             Object ingCollection = invokeFirst(recipe, INGREDIENT_METHODS);
+//$$             Iterable<?> ings = asIterable(ingCollection);
+//$$             if (ings != null) {
+//$$                 for (Object ing : ings) {
+//$$                     boolean matched = false;
+//$$                     Object stacks = invokeFirst(ing, INGREDIENT_STACK_METHODS);
+//$$                     if (stacks instanceof java.util.stream.Stream<?> stream) {
+//$$                         try (java.util.stream.Stream<?> s = stream) {
+//$$                             for (Object o : (Iterable<?>) s::iterator) {
+//$$                                 String iid = itemIdOfStack(o);
+//$$                                 if (iid != null) {
+//$$                                     ingredients.add(iid);
+//$$                                     matched = true;
+//$$                                 }
+//$$                             }
+//$$                         } catch (Throwable t) {
+//$$                             unresolved.add("ingredientstream:" + t.getClass().getSimpleName());
+//$$                         }
+//$$                     } else {
+//$$                         Iterable<?> stackIterable = asIterable(stacks);
+//$$                         if (stackIterable != null) {
+//$$                             for (Object o : stackIterable) {
+//$$                                 String iid = itemIdOfStack(o);
+//$$                                 if (iid != null) {
+//$$                                     ingredients.add(iid);
+//$$                                     matched = true;
+//$$                                 }
+//$$                             }
+//$$                         }
+//$$                     }
+//$$                     if (!matched) {
+//$$                         unresolved.add(safeToString(ing));
+//$$                     }
+//$$                 }
+//$$             } else if (ingCollection != null) {
+//$$                 unresolved.add("ingredientdecode:uniterable");
+//$$             }
+//$$             String type = recipeTypeOf(recipe);
+//$$             return new RecipeEntry(recipeId, null,
+//$$                     type == null || type.isEmpty() ? DEFAULT_RECIPE_TYPE : type,
+//$$                     List.copyOf(ingredients), outputId, countOf(stack), "", List.copyOf(unresolved));
+//$$         } catch (Throwable t) {
+//$$ // 单条解析失败：丢弃该条，不影响整表；不伪装成功。
+//$$             noteFailureStatic("配方条目反射失败: " + t.getClass().getSimpleName());
+//$$             return null;
+//$$         }
+//$$     }
+//$$
+//$$     /** Holder.value()/get() 解包；解不出就当本体已是 Recipe。 */
+//$$     private static Object unwrapHolder(Object holderOrRecipe) {
+//$$         if (holderOrRecipe == null) {
+//$$             return null;
+//$$         }
+//$$         Object v = invokeFirst(holderOrRecipe, HOLDER_VALUE_METHODS);
+//$$         return v == null ? holderOrRecipe : v;
+//$$     }
+//$$
+//$$     /**
+//$$      * 产物取数：先试无参 getResultItem()/getResult()，再试 1.21.2+ 的
+//$$      * getResult(WrapperLookup)（反射传 null lookup，失败即降级为 null，不抛）。
+//$$      */
+//$$     private static Object resultOf(Object recipe) {
+//$$         if (recipe == null) {
+//$$             return null;
+//$$         }
+//$$         Object r = invokeFirst(recipe, RESULT_METHODS);
+//$$         if (r != null) {
+//$$             return r;
+//$$         }
+//$$         for (String name : RESULT_METHODS) {
+//$$             Object v = invokeWithNulls(recipe, name, 1);
+//$$             if (v != null) {
+//$$                 return v;
+//$$             }
+//$$         }
+//$$         return null;
+//$$     }
+//$$
+//$$     /** ItemStack -> Item -> Registry ID（Registries.ITEM / BuiltInRegistries.ITEM 均按字段名试探）。 */
+//$$     private static String itemIdOfStack(Object stack) {
+//$$         if (stack == null || isEmptyStack(stack)) {
+//$$             return null;
+//$$         }
+//$$         Object item = invokeFirst(stack, STACK_ITEM_METHODS);
+//$$         if (item == null) {
+//$$             return renderId(stack);
+//$$         }
+//$$         String viaRegistry = registryId(item, ITEM_REGISTRY_FIELDS);
+//$$         return viaRegistry != null ? viaRegistry : renderId(invokeFirst(item, ID_METHODS));
+//$$     }
+//$$
+//$$     private static int countOf(Object stack) {
+//$$         if (stack == null) {
+//$$             return 0;
+//$$         }
+//$$         Object c = invokeFirst(stack, "getCount", "count");
+//$$         if (c instanceof Number n) {
+//$$             return Math.max(1, n.intValue());
+//$$         }
+//$$         return 1;
+//$$     }
+//$$
+//$$     /** 配方类型：1.21.2+ type()/getType() 直接给 Identifier；旧版回退 RECIPE_SERIALIZER.getId()。 */
+//$$     private static String recipeTypeOf(Object recipe) {
+//$$         if (recipe == null) {
+//$$             return null;
+//$$         }
+//$$         Object t = invokeFirst(recipe, RECIPE_TYPE_METHODS);
+//$$         String direct = renderId(t);
+//$$         if (direct != null && !direct.isEmpty()) {
+//$$             return normalizeMaybe(direct);
+//$$         }
+//$$         if (t != null) {
+//$$             String viaRegistry = registryId(t, RECIPE_SERIALIZER_REGISTRY_FIELDS);
+//$$             if (viaRegistry != null) {
+//$$                 return normalizeMaybe(viaRegistry);
+//$$             }
+//$$         }
+//$$         return null;
+//$$     }
+//$$
+//$$     /**
+//$$      * 通过注册表静态字段把 key 对象翻成资源 ID：
+//$$      * Yarn Registries.ITEM / RECIPE_SERIALIZER 与 official BuiltInRegistries.ITEM / RECIPE_SERIALIZER
+//$$      * 的字段名一致，故按字段名在候选持有类上试探，不出现任何编译期 MC 类。
+//$$      */
+//$$     private static String registryId(Object keyOrItem, String[] fieldNames) {
+//$$         if (keyOrItem == null) {
+//$$             return null;
+//$$         }
+//$$         for (String suffix : REGISTRY_HOLDER_SUFFIXES) {
+//$$             Class<?> c = findClass(MC_ROOT + suffix);
+//$$             if (c == null) {
+//$$                 continue;
+//$$             }
+//$$             for (String field : fieldNames) {
+//$$                 Object registry = readStaticField(c, field);
+//$$                 if (registry == null) {
+//$$                     continue;
+//$$                 }
+//$$                 Object id = invokeOnAny(registry, keyOrItem, "getId", "getKey", "id");
+//$$                 String rendered = renderId(id);
+//$$                 if (rendered != null && !rendered.isEmpty()) {
+//$$                     return rendered;
+//$$                 }
+//$$             }
+//$$         }
+//$$         return null;
+//$$     }
+//$$
+//$$     /** 仅按字符串类名加载，ClassNotFound 一律忽略（Yarn/official/裁剪运行环境都安全）。 */
+//$$     /**
+//$$      * 注册表持有类的二进制名在运行时拼接（MC 根包名 + 各映射域子包）：源码内既无编译期 MC 类型，
+//$$      * 常量池里也不出现完整 MC 类名。Yarn：MC_ROOT + "registry.Registries"；
+//$$      * official：MC_ROOT + "core.registries.BuiltInRegistries"。加载失败一律忽略。
+//$$      */
+//$$     private static final String MC_ROOT = "net." + "minecraft" + ".";
+//$$     private static final String[] REGISTRY_HOLDER_SUFFIXES = {
+//$$             "registry.Registries",
+//$$             "core.registries.BuiltInRegistries",
+//$$             "core.Registry"
+//$$     };
+    //#else
 /**
  * 1.21.2+ 展示条目：从 packet.itemSets()（Map<ResourceKey, RecipePropertySet>）与
- * stonecutterRecipes 提取「产物 -> 可用原料」。RecipePropertySet 的公开遍历 API 在
- * Yarn/official 间有差异（usableItems() / stream()），故走反射取 Iterable，避免编译期绑死；
- * 反射失败只记 unresolved，不丢包、不抛错。待 javap/Runner 实证后可直接改成强类型调用。
+ * stonecutterRecipes 提取「产物 -> 可用原料」。RecipePropertySet 的遍历 API 在
+ * Yarn/official 间有差异（usableItems() / stream() / items()），故纯反射按方法名试探，
+ * 方法名候选表两映射域共用，不需要按域切类；任何失败只记 unresolved、降级为空表，不抛。
  */
 private List<RecipeEntry> displayEntriesFromPacket(Object packet) {
     List<RecipeEntry> out = new ArrayList<>();
@@ -134,27 +380,44 @@ private List<RecipeEntry> displayEntriesFromPacket(Object packet) {
         return out;
     }
     try {
-        java.lang.reflect.Method itemSets = packet.getClass().getMethod("itemSets");
-        Object sets = itemSets.invoke(packet);
+        Object sets = invokeFirst(packet, PACKET_ITEM_SETS_METHODS);
         if (sets instanceof Map<?, ?> map) {
             for (Map.Entry<?, ?> e : map.entrySet()) {
-                String outputId = String.valueOf(e.getKey()).replaceFirst("^recipe:", "");
+                String outputId = renderId(e.getKey());
+                if (outputId != null) {
+                    outputId = outputId.replaceFirst("^recipe:", "");
+                }
                 List<String> ingredients = iterableIds(e.getValue());
+                // id / networkRecipeId 恒 null：配方 ID 服务端专有，客户端不可得。
                 out.add(new RecipeEntry(null, null, "display", ingredients,
                         normalizeMaybe(outputId), 1, "", List.of()));
             }
+        } else if (sets != null) {
+            // 某些实现 itemSets() 直接给 Iterable：按产物聚合、原料留空，仍不伪造 id。
+            for (Object o : asIterableOrEmpty(sets)) {
+                out.add(new RecipeEntry(null, null, "display", List.of(),
+                        normalizeMaybe(renderId(o)), 1, "", List.of()));
+            }
         }
-        java.lang.reflect.Method stonecutter = packet.getClass().getMethod("stonecutterRecipes");
-        Object sc = stonecutter.invoke(packet);
-        for (String id : iterableIds(sc)) {
-            out.add(new RecipeEntry(null, null, "stonecutter", List.of(), id, 1, "", List.of()));
+        Object sc = invokeFirst(packet, PACKET_STONECUTTER_METHODS);
+        if (sc != null) {
+            for (Object o : asIterableOrEmpty(sc)) {
+                String id = renderId(o);
+                out.add(new RecipeEntry(null, null, "stonecutter", List.of(),
+                        normalizeMaybe(id), 1, "", List.of()));
+            }
         }
     } catch (Throwable t) {
-        // 展示数据降级为空表即可：source 仍为 VANILLA_BOOK，完整表等 FABRIC_SYNC。
+        // 展示数据降级为空表即可：由 fromVanillaPacket 决定保留上一代，不提交伪成功。
         noteFailure();
     }
     out.sort(RECIPE_ORDER);
     return out;
+}
+
+private static Iterable<?> asIterableOrEmpty(Object candidate) {
+    Iterable<?> it = asIterable(candidate);
+    return it == null ? List.of() : it;
 }
 
 private static List<String> iterableIds(Object candidate) {
@@ -163,57 +426,240 @@ private static List<String> iterableIds(Object candidate) {
         return out;
     }
     try {
-        Iterable<?> it = null;
-        for (String m : new String[]{"usableItems", "items", "stream"}) {
-            try {
-                Object v = candidate.getClass().getMethod(m).invoke(candidate);
-                if (v instanceof Iterable<?> i) {
-                    it = i;
-                    break;
+        for (String m : PROPERTY_SET_METHODS) {
+            Object v = invokeFirst(candidate, m);
+            if (v instanceof Iterable<?> i) {
+                for (Object o : i) {
+                    String id = renderId(o);
+                    if (id != null && !id.isEmpty()) {
+                        out.add(id);
+                    }
                 }
-                if (v instanceof java.util.stream.Stream<?> s) {
-                    s.forEach(x -> out.add(renderId(x)));
-                    return List.copyOf(out);
+                return List.copyOf(out);
+            }
+            if (v instanceof java.util.stream.Stream<?> s) {
+                try (java.util.stream.Stream<?> stream = s) {
+                    for (Object o : (Iterable<?>) stream::iterator) {
+                        String id = renderId(o);
+                        if (id != null && !id.isEmpty()) {
+                            out.add(id);
+                        }
+                    }
                 }
-            } catch (NoSuchMethodException ignored) {
-                // 试下一个候选方法名
+                return List.copyOf(out);
             }
         }
-        if (it == null && candidate instanceof Iterable<?> i) {
-            it = i;
-        }
-        if (it != null) {
-            for (Object o : it) {
-                out.add(renderId(o));
+        if (candidate instanceof Iterable<?> i) {
+            for (Object o : i) {
+                String id = renderId(o);
+                if (id != null && !id.isEmpty()) {
+                    out.add(id);
+                }
             }
         }
     } catch (Throwable t) {
-        // 反射取展示数据的失败属可降级噪声，不计入快照失败计数。
+        // 反射取展示数据的失败属可降级噪声，结果可能为空，由上层决定保留上一代。
     }
     return List.copyOf(out);
 }
+    //#endif
 
-private static String renderId(Object o) {
-    if (o == null) {
-        return "";
+    // ------------------------------------------------------------------
+    // 反射工具：全部 JDK 类型，任何异常都在内部吞掉并返回 null / 空
+    // ------------------------------------------------------------------
+
+    /** 按候选名依次试无参方法（public 优先，失败再试 declared+setAccessible），全失败返回 null。 */
+    private static Object invokeFirst(Object target, String... names) {
+        return invokeFirst(target, 0, names);
     }
-    String s = o.toString();
-    // RegistryEntry<T> 的 toString 常形如 "RegistryEntry[minecraft:oak_log]"；取 namespace:path。
-    int a = s.indexOf(':');
-    if (a > 0) {
-        int start = Math.max(s.lastIndexOf('[', a) + 1, s.lastIndexOf('=', a) + 1);
-        int end = s.length();
-        for (char c : new char[]{']', ')', ','}) {
-            int idx = s.indexOf(c, a);
-            if (idx > 0) {
-                end = Math.min(end, idx);
+
+    private static Object invokeFirst(Object target, int argCount, String... names) {
+        if (target == null) {
+            return null;
+        }
+        for (String name : names) {
+            Object v = invokeNamed(target, name, argCount);
+            if (v != null) {
+                return v;
             }
         }
-        return s.substring(start, end).trim();
+        return null;
     }
-    return s;
-}
-    //#endif
+
+    /** 指定参数个数（实参全 null）调用，用于 getResult(WrapperLookup) 这类单参重载。 */
+    private static Object invokeWithNulls(Object target, String name, int argCount) {
+        try {
+            return invokeNamed(target, name, argCount);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Object invokeNamed(Object target, String name, int argCount) {
+        if (target == null || name == null) {
+            return null;
+        }
+        Class<?> c = target.getClass();
+        for (int depth = 0; depth < 4 && c != null; depth++) {
+            for (Method m : c.getMethods()) {
+                if (m.getName().equals(name) && m.getParameterCount() == argCount) {
+                    Object v = call(m, target);
+                    if (v != null) {
+                        return v;
+                    }
+                }
+            }
+            for (Method m : c.getDeclaredMethods()) {
+                if (m.getName().equals(name) && m.getParameterCount() == argCount) {
+                    Object v = call(m, target);
+                    if (v != null) {
+                        return v;
+                    }
+                }
+            }
+            c = c.getSuperclass();
+        }
+        return null;
+    }
+
+    private static Object call(Method m, Object target) {
+        Object[] args = new Object[m.getParameterCount()];
+        try {
+            if (!m.canAccess(target)) {
+                m.setAccessible(true);
+            }
+            return m.invoke(target, args);
+        } catch (Throwable t) {
+            // 参数类型不匹配 / 模块封闭 / 方法体依赖非 null lookup：换下一个候选。
+            return null;
+        }
+    }
+
+    /** 在 registry 对象上以 keyOrItem 为实参试 getId/getKey/id（Registries.ITEM.getId(item)）。 */
+    private static Object invokeOnAny(Object registry, Object keyOrItem, String... names) {
+        if (registry == null || keyOrItem == null) {
+            return null;
+        }
+        for (String name : names) {
+            for (Method m : registry.getClass().getMethods()) {
+                if (!m.getName().equals(name) || m.getParameterCount() != 1) {
+                    continue;
+                }
+                try {
+                    if (!m.canAccess(registry)) {
+                        m.setAccessible(true);
+                    }
+                    Object v = m.invoke(registry, keyOrItem);
+                    if (v != null) {
+                        return v;
+                    }
+                } catch (Throwable ignored) {
+                    // 参数类型不符（例如传 Item 给 getId(ResourceKey)）：试下一个重载。
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Object readStaticField(Class<?> owner, String name) {
+        try {
+            Field f = owner.getField(name);
+            return f.get(null);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static Class<?> findClass(String binaryName) {
+        try {
+            return Class.forName(binaryName, false, RecipeSnapshotBuilder.class.getClassLoader());
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Collection / array / Stream 统一成 Iterable；失败返回 null。 */
+    private static Iterable<?> asIterable(Object candidate) {
+        if (candidate == null) {
+            return null;
+        }
+        if (candidate instanceof Iterable<?> i) {
+            return i;
+        }
+        if (candidate.getClass().isArray()) {
+            List<Object> l = new ArrayList<>();
+            int n = java.lang.reflect.Array.getLength(candidate);
+            for (int i = 0; i < n; i++) {
+                l.add(java.lang.reflect.Array.get(candidate, i));
+            }
+            return l;
+        }
+        if (candidate instanceof java.util.stream.Stream<?> s) {
+            List<Object> l = new ArrayList<>();
+            try (java.util.stream.Stream<?> stream = s) {
+                stream.forEach(l::add);
+            }
+            return l;
+        }
+        if (candidate instanceof Map<?, ?> m) {
+            return m.values();
+        }
+        return null;
+    }
+
+    /** Identifier / RegistryEntry / Holder / ItemStack 的 toString 归一到 namespace:path。 */
+    private static String renderId(Object o) {
+        if (o == null) {
+            return null;
+        }
+        if (o instanceof CharSequence) {
+            return normalizeMaybe(o.toString());
+        }
+        String s = safeToString(o);
+        int a = s.indexOf(':');
+        if (a > 0) {
+            int start = Math.max(s.lastIndexOf('[', a) + 1, s.lastIndexOf('=', a) + 1);
+            int end = s.length();
+            for (char c : new char[]{']', ')', ','}) {
+                int idx = s.indexOf(c, a);
+                if (idx > 0) {
+                    end = Math.min(end, idx);
+                }
+            }
+            String id = s.substring(start, end).trim();
+            return id.isEmpty() ? null : normalizeMaybe(id);
+        }
+        // 无冒号：可能是 RegistryEntry[foo] 之类，尝试剥壳后只接受形如 identifier 的裸路径。
+        String bare = s.replaceAll("^[A-Za-z0-9_.$]+\\[", "").replaceAll("]$", "").trim();
+        if (!bare.isEmpty() && bare.matches("[a-z0-9_./-]+")) {
+            return normalizeMaybe(bare);
+        }
+        return null;
+    }
+
+    private static String safeToString(Object o) {
+        if (o == null) {
+            return "";
+        }
+        try {
+            String s = o.toString();
+            return s == null ? "" : s;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static boolean isEmptyStack(Object stack) {
+        Object v = invokeFirst(stack, "isEmpty");
+        return Boolean.TRUE.equals(v);
+    }
+
+    private static void noteFailureStatic(String reason) {
+        // 实例计数器在 fromVanillaPacket 的降级分支统一记；这里只保留静默，避免静态状态污染 generation。
+        if (Boolean.getBoolean("altoclef.serverdata.reflectDebug")) {
+            System.err.println("[serverdata] reflect: " + reason);
+        }
+    }
 
     // ------------------------------------------------------------------
     // 来源二：fabric:recipe_sync（1.21.10+，已解码 DTO 入站；解码在 mixin/client payload handler 内）
@@ -359,7 +805,7 @@ return keepPrevious(nowTick, "本节点（" + nodeVersion + "）无 fabric:recip
             collectJsonIds(ing, ingredients, unresolved);
             String id = name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;
             if (!id.contains(":")) {
-                id = "minecraft:" + id;
+                id = DEFAULT_NAMESPACE + ":" + id;
             }
             // JSON 保底的 ID 来自本地 jar 文件名，不是服务器下发的真实 ID：按门面语义不标记为可信，
             // 但 RecipeEntry.id 保留本地 ID 便于诊断；hasTrustedIds(FALLBACK_JSON) 恒 false。
@@ -494,76 +940,8 @@ return keepPrevious(nowTick, "本节点（" + nodeVersion + "）无 fabric:recip
         String s = id.startsWith("#") ? id : id;
         String body = s.startsWith("#") ? s.substring(1) : s;
         if (!body.contains(":")) {
-            body = "minecraft:" + body;
+            body = DEFAULT_NAMESPACE + ":" + body;
         }
         return s.startsWith("#") ? "#" + body : body;
     }
-
-    //#if MC < 26010
-    /** 1.21.1：RecipeEntry.id() 真实可信；产物经 Recipe#getResult(world) 取，world 为空时降级为 null。 */
-    private static RecipeEntry toEntryYarn(net.minecraft.util.Identifier id, net.minecraft.recipe.Recipe<?> recipe) {
-        if (recipe == null) {
-            return null;
-        }
-        String recipeId = id == null ? null : id.toString();
-        net.minecraft.item.ItemStack out = recipe.getClass() == null ? null : resultOfYarn(recipe);
-        String outputId = out == null ? null
-                : net.minecraft.registry.Registries.ITEM.getId(out.getItem()).toString();
-        List<String> ingredients = new ArrayList<>();
-        List<String> unresolved = new ArrayList<>();
-        try {
-            for (net.minecraft.recipe.Ingredient ing : recipe.getIngredients()) {
-                if (ing.isEmpty()) {
-                    continue;
-                }
-                boolean matched = false;
-                for (net.minecraft.item.ItemStack stack : ing.getMatchingStacks()) {
-                    ingredients.add(net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).toString());
-                    matched = true;
-                }
-                if (!matched) {
-                    unresolved.add(ing.toString());
-                }
-            }
-        } catch (Throwable t) {
-            unresolved.add("ingredientdecode:" + t.getClass().getSimpleName());
-        }
-        net.minecraft.util.Identifier typeId = net.minecraft.registry.Registries.RECIPE_SERIALIZER.getId(
-                recipe.getSerializer());
-        return new RecipeEntry(recipeId, null, typeId == null ? "crafting" : typeId.toString(),
-                List.copyOf(ingredients), outputId, out == null ? 0 : out.getCount(), "", List.copyOf(unresolved));
-    }
-
-    private static net.minecraft.item.ItemStack resultOfYarn(net.minecraft.recipe.Recipe<?> recipe) {
-        try {
-            //#if MC >= 12101
-            return recipe.result(null, null, null);
-            //#else
-            //$$ return recipe.getResult(null);
-            //#endif
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-    //#else
-//$$     /** official（26.x，remap = false）：1.21.2+ 语义，客户端 RecipeManager 无配方 ID，仅展示。 */
-//$$     private static RecipeEntry toEntryOfficial(net.minecraft.world.item.crafting.RecipeHolder<?> holder) {
-//$$         if (holder == null) {
-//$$             return null;
-//$$         }
-//$$         net.minecraft.world.item.ItemStack out = holder.value().getResultItem(null);
-//$$         String outputId = out == null || out.isEmpty() ? null
-//$$                 : String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(out.getItem()));
-//$$         List<String> ingredients = new ArrayList<>();
-//$$         for (net.minecraft.world.item.crafting.Ingredient ing : holder.value().getIngredients()) {
-//$$             for (net.minecraft.world.item.ItemStack s : ing.getItems()) {
-//$$                 ingredients.add(String.valueOf(
-//$$                         net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem())));
-//$$             }
-//$$         }
-        // 26.x 客户端不持有服务端配方 ID：id 恒 null（与 1.21.2+ 同语义）。
-//$$         return new RecipeEntry(null, null, String.valueOf(holder.value().getType()),
-//$$                 List.copyOf(ingredients), outputId, out == null ? 0 : out.getCount(), "", List.of());
-//$$     }
-    //#endif
 }

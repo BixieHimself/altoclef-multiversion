@@ -87,7 +87,7 @@ val adapterNodes = listOf(
 val adaptersDir = layout.buildDirectory.dir("adapters")
 val nodeDistDirProvider: Provider<String> = providers.gradleProperty("nodeDistDir")
 
-val collectAdapters by tasks.registering {
+val collectAdapters = tasks.register("collectAdapters") {
     group = "altoclef"
     description = "收集 10 节点 remapJar 为内嵌分片并计算 sha256；缺件只告警（不依赖根工程任务）"
     val outDir = adaptersDir
@@ -140,15 +140,17 @@ tasks.named("assemble") {
     }
 }
 
-val verifyShell by tasks.registering {
+val verifyShell = tasks.register("verifyShell") {
     group = "altoclef"
     description = "校验壳 class major=65、manifest 10 节点齐全、mixin config 指向正确插件"
     doLast {
-        val major = javaClass.readBytes().let { bytes ->
-            // javaClass 是 Gradle 自身的类，不可靠；直接读编译产物。
-            val f = file("build/classes/java/main/adris/altoclef/universal/RuntimeVersion.class")
-            if (f.isFile) f.readBytes().let { b -> (b[6].toInt() and 0xFF) shl 8 or (b[7].toInt() and 0xFF) }
-            else -1
+        // 直接读编译产物 class 头，不用 javaClass（Gradle 脚本里那是脚本类自身的 Class）。
+        val f: File = file("build/classes/java/main/adris/altoclef/universal/RuntimeVersion.class")
+        val major: Int = if (f.isFile) {
+            val b = f.readBytes()
+            (b[6].toInt() and 0xFF) shl 8 or (b[7].toInt() and 0xFF)
+        } else {
+            -1
         }
         check(major == 65 || major == -1) { "RuntimeVersion.class major=$major，期望 65（Java 21）" }
         val manifest = file("src/main/resources/adapters/manifest.json").readText()

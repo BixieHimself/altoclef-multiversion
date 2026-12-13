@@ -279,12 +279,15 @@ jobs:
           if grep -qE '^remapSourcesJar\b' tasks.txt; then echo "::warning::remapSourcesJar 存在（发布块 builtBy 需为 classes）"; fi
           test -f src/main/resources/altoclef.mixins.json
           python3 - <<'PY'
-          import json
+          import json, os
           d=json.load(open("src/main/resources/altoclef.mixins.json",encoding="utf-8"))
           lvl=d.get("compatibilityLevel")
           mc=os.environ["MC"]
-          want="JAVA_21"
-          assert lvl==want, f"mixins compatibilityLevel={lvl} != {want}（节点 {mc}）"
+          # 源文件是 preprocessor 占位符，展开后的 JAVA_21/JAVA_25 由各节点构建期决定；
+          # 这里只核对占位符形态或已展开的 legacy 值，并确认 mixin 登记表非空。
+          assert lvl in ("${mixinCompatibilityLevel}", "JAVA_21"), \
+              f"mixins compatibilityLevel={lvl} 非占位符/legacy 值（节点 {mc}）"
+          assert d.get("mixins") or d.get("client"), "mixin 登记表为空"
           print(f"mixin contract ok; level={lvl}; classes={len(d.get('mixins',[]))}")
           PY
           if [ "$MC" = "1.21.11" ]; then grep -q . versions/mapping-1.21.11-1.21.10.txt && echo "mojmap mapping 非空 ok"; fi
@@ -365,7 +368,7 @@ jobs:
           import json,re
           d=json.load(open("src/main/resources/fabric.mod.json",encoding="utf-8")) if __import__("os").path.exists("src/main/resources/fabric.mod.json") else {}
           m=json.load(open("src/main/resources/altoclef.mixins.json",encoding="utf-8"))
-          assert m.get("compatibilityLevel")=="JAVA_25", m.get("compatibilityLevel")
+          assert m.get("compatibilityLevel") in ("${mixinCompatibilityLevel}", "JAVA_25"), m.get("compatibilityLevel")
           # I-43：16 个按名注入点静态核对（低置信 2 点 require=0，留 runClient）
           names=[x.get("method") for x in __import__("itertools").chain.from_iterable(
               [c.get("injectors",[]) for c in []] ) ]

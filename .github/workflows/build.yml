@@ -212,6 +212,9 @@ jobs:
           if-no-files-found: error
       - name: Publish to gh-pages/maven (immutable; 同名字节不同即拒覆盖)
         if: steps.decide.outputs.build == 'true' && (github.event_name == 'push' || inputs.release != '')
+        # 4 条 self-build 腿并发 push gh-pages 会互相 non-fast-forward；发布是长期缓存，
+        # 本次构建链走 same-run artifact，失败不应阻断 gate。
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/scripts/publish-pages.sh --src repo --branch gh-pages --target maven --retries 3

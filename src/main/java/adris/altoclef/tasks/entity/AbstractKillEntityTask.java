@@ -9,7 +9,6 @@ import adris.altoclef.util.slots.PlayerSlot;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.SwordItem;
 
 import java.util.List;
 
@@ -40,12 +39,13 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
         Item bestItem = StorageHelper.getItemStackInSlot(PlayerSlot.getEquipSlot()).getItem();
         float bestDamage = Float.NEGATIVE_INFINITY;
 
-        if (bestItem instanceof SwordItem handToolItem) {
-            bestDamage = Ver.getAttackDamage(handToolItem);
+        if (Ver.isSwordItem(bestItem)) {
+            bestDamage = Ver.getAttackDamage(bestItem);
         }
 
         for (ItemStack invStack : invStacks) {
-            if (!(invStack.getItem() instanceof SwordItem item)) continue;
+            Item item = invStack.getItem();
+            if (!Ver.isSwordItem(item)) continue;
 
             float itemDamage = Ver.getAttackDamage(item);
 

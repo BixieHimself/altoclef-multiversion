@@ -419,8 +419,8 @@ public class StorageHelper {
         ClientPlayerEntity player = AltoClef.getInstance().getPlayer();
 
         for (Item item : any) {
-            if (item instanceof ArmorItem armor) {
-                ItemStack equippedStack = player.getInventory().getArmorStack(Ver.getEntitySlotId(armor));
+            if (Ver.isArmorItem(item)) {
+                ItemStack equippedStack = player.getInventory().getArmorStack(Ver.getEntitySlotId(item));
                 if (equippedStack.getItem().equals(item))
                     return true;
             }

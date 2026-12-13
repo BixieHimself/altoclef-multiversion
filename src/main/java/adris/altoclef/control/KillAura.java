@@ -21,7 +21,6 @@ import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.SwordItem;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.math.Vec3d;
 
@@ -45,14 +44,15 @@ public class KillAura {
         if (!invStacks.isEmpty()) {
             float handDamage = Float.NEGATIVE_INFINITY;
             for (ItemStack invStack : invStacks) {
-                if (invStack.getItem() instanceof SwordItem item) {
-                    float itemDamage = Ver.getAttackDamage(item);
+                Item invItem = invStack.getItem();
+                if (Ver.isSwordItem(invItem)) {
+                    float itemDamage = Ver.getAttackDamage(invItem);
                     Item handItem = StorageHelper.getItemStackInSlot(PlayerSlot.getEquipSlot()).getItem();
-                    if (handItem instanceof SwordItem handToolItem) {
-                        handDamage = Ver.getAttackDamage(handToolItem);
+                    if (Ver.isSwordItem(handItem)) {
+                        handDamage = Ver.getAttackDamage(handItem);
                     }
                     if (itemDamage > handDamage) {
-                        mod.getSlotHandler().forceEquipItem(item);
+                        mod.getSlotHandler().forceEquipItem(invItem);
                     } else {
                         mod.getSlotHandler().forceEquipItem(handItem);
                     }

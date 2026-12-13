@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.speedrun.beatgame;
+import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -1198,7 +1199,7 @@ public class BeatMinecraftTask extends Task {
             List<ItemStack> itemStacks = itemStorage.getItemStacksPlayerInventory(true);
             for (ItemStack itemStack : itemStacks) {
                 Item item = itemStack.getItem();
-                if (item instanceof SwordItem) {
+                if (Ver.isSwordItem(item)) {
                     mod.getSlotHandler().forceEquipItem(item);
                 }
             }

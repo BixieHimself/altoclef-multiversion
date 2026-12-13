@@ -331,6 +331,17 @@ process_node() {
     return 1
   fi
 
+  # 同批次 self-build 产物优先：build.yml 先下载 10 个 baritone-* artifacts，
+  # 其目录含 BUILD-info.json/fabric-tasks.txt 但没有 REMOTE-origin.json；
+  # 若此处按"四件不齐"重拉官方 release jar，会把含 AltoClef hooks 的自建 jar 覆盖掉，
+  # 导致 :1.21.3/:1.21.5:compileJava 报 package baritone.altoclef does not exist（Runner 实证）。
+  if [ "$FORCE" = "0" ] && [ -s "$jar" ] && [ -f "$vdir/BUILD-info.json" ]; then
+    echo "[SCRIPT] $mc SKIP（同批次自建产物已就位，保留 AltoClef hooks，不用官方 release 覆盖）：$jar"
+    SKIPPED=$((SKIPPED+1))
+    JSON_ROWS+=("$(python3 -c 'import json,sys;print(json.dumps({"mc":sys.argv[1],"status":"SKIP_SELF_BUILD_PRESENT","jar":sys.argv[2]},ensure_ascii=False))' "$mc" "$jar")")
+    return 0
+  fi
+
   # 幂等：四件齐全 + sha256 文件与 jar 实际摘要一致 → 跳过
   if [ "$FORCE" = "0" ] && [ -s "$jar" ] && [ -s "$pom" ] && [ -s "$sha" ] && [ -s "$origin" ]; then
     local want got

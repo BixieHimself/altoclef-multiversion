@@ -5,7 +5,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ArmorItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ActionResult;
@@ -114,6 +113,27 @@ public final class Ver {
         return false;
     }
 
+    /** 目标域类名随 Yarn build 变化（1.21.5 起部分类在 mapping 里未命名），按类名/父类名宽松判定。 */
+    public static boolean isSwordItem(Object o) {
+        Class<?> c = o == null ? null : o.getClass();
+        while (c != null && c != Object.class) {
+            String n = c.getName();
+            if (n.contains("SwordItem") || n.contains("ItemSword") || n.endsWith(".SwordItem")) return true;
+            c = c.getSuperclass();
+        }
+        return false;
+    }
+
+    public static boolean isArmorItem(Object o) {
+        Class<?> c = o == null ? null : o.getClass();
+        while (c != null && c != Object.class) {
+            String n = c.getName();
+            if (n.contains("ArmorItem") || n.contains("ItemArmor")) return true;
+            c = c.getSuperclass();
+        }
+        return false;
+    }
+
     /** 攻击伤害：旧 SwordItem#getMaterial().getAttackDamage()、1.21+ 属性组件，逐级降级。 */
     public static float getAttackDamage(Item item) {
         if (item == null) return 0f;
@@ -166,7 +186,7 @@ public final class Ver {
     }
 
     /** ArmorItem 护甲槽位：1.21.2+ 的 EquipmentType 与旧 EquipmentSlot 都按名字映射。 */
-    public static EquipmentSlot getEquipmentSlot(ArmorItem armor) {
+    public static EquipmentSlot getEquipmentSlot(Item armor) {
         Object t = field(armor, "type", "equipmentType", "slotType");
         if (t == null) t = noArg(armor, "getEquipmentType", "getSlotType", "getType");
         String name = String.valueOf(t).toUpperCase(Locale.ROOT);
@@ -181,7 +201,7 @@ public final class Ver {
     }
 
     /** 护甲槽在玩家物品栏里的索引：头盔 3 / 胸甲 2 / 护腿 1 / 靴子 0。 */
-    public static int getEntitySlotId(ArmorItem armor) {
+    public static int getEntitySlotId(Item armor) {
         Object t = field(armor, "type", "equipmentType", "slotType");
         if (t == null) t = noArg(armor, "getEquipmentType", "getSlotType", "getType");
         Object id = noArg(t, "getEntitySlotId", "getEquipmentSlotId", "getSlotId");

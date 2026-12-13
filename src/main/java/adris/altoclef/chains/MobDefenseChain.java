@@ -35,7 +35,6 @@ import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.item.SwordItem;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -321,7 +320,7 @@ public class MobDefenseChain extends SingleTaskChain {
             if (!toDealWithList.isEmpty()) {
 
                 // Depending on our weapons/armor, we may choose to straight up kill hostiles if we're not dodging their arrows.
-                SwordItem bestSword = getBestSword(mod);
+                Item bestSword = getBestSword(mod);
 
                 int armor = mod.getPlayer().getArmor();
                 float damage = bestSword == null ? 0 : Ver.getAttackDamage(bestSword) + 1;
@@ -375,14 +374,14 @@ public class MobDefenseChain extends SingleTaskChain {
         return mod.getItemStorage().hasItem(Items.SHIELD) || mod.getItemStorage().hasItemInOffhand(Items.SHIELD);
     }
 
-    private static SwordItem getBestSword(AltoClef mod) {
+    private static Item getBestSword(AltoClef mod) {
         Item[] SWORDS = new Item[]{Items.NETHERITE_SWORD, Items.DIAMOND_SWORD, Items.IRON_SWORD, Items.GOLDEN_SWORD,
                 Items.STONE_SWORD, Items.WOODEN_SWORD};
 
-        SwordItem bestSword = null;
+        Item bestSword = null;
         for (Item item : SWORDS) {
             if (mod.getItemStorage().hasItem(item)) {
-                bestSword = (SwordItem) item;
+                bestSword = item;
                 break;
             }
         }

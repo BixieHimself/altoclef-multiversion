@@ -126,6 +126,30 @@ jobs:
           echo "rc=${PIPESTATUS[0]}"
 
       # ---------------- 云端冒烟：只静态校验壳内结构，不启动游戏 ----------------
+      - name: Verify dynamic server data layer (L0 静态自检，不依赖编译链绿)
+        id: verify_serverdata
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash tools/verify-serverdata.sh --root "$PWD" 2>&1 | tee diag/verify-serverdata.log
+          echo "verify-serverdata rc=${PIPESTATUS[0]}"
+          python3 tools/gen-recipe-fallback.py --help 2>&1 | tee diag/gen-recipe-fallback-help.log
+          echo "gen-recipe-fallback help rc=${PIPESTATUS[0]}"
+          python3 - <<'PY' 2>&1 | tee diag/serverdata-contract.log
+          import json, pathlib
+          p = pathlib.Path('universal/src/main/resources/adapters/manifest.json')
+          d = json.loads(p.read_text())
+          nodes = d.get('nodes', d if isinstance(d, list) else [])
+          print('manifest nodes=', len(nodes))
+          for f in ['universal/src/main/java/adris/altoclef/universal/facade/RegistrySnapshotApi.java',
+                    'universal/src/main/java/adris/altoclef/universal/facade/RecipeSnapshotApi.java',
+                    'universal/src/main/java/adris/altoclef/universal/facade/ServerDataListenerApi.java',
+                    'universal/src/main/java/adris/altoclef/universal/facade/ServerModProbeApi.java']:
+              assert pathlib.Path(f).is_file(), 'missing ' + f
+          print('four facades present: OK')
+          PY
+          echo "contract rc=${PIPESTATUS[0]}"
+
       - name: Smoke 通用壳 jar（fabric.mod.json / mixin configs / manifest / 无 MC-Baritone class）
         id: smoke
         continue-on-error: true
@@ -205,6 +229,8 @@ jobs:
             [ "$v" = "rc=0" ] || { echo "::error::$s 未通过（$v）" >&2; exit 1; }
           done
           grep -q 'SMOKE_RESULT=PASS' diag/smoke-static.log || { echo "::error::静态冒烟未全 PASS" >&2; exit 1; }
+          grep -q 'RESULT: PASS' diag/verify-serverdata.log || { echo "::error::动态数据层静态自检未 PASS" >&2; exit 1; }
+          grep -q 'four facades present: OK' diag/serverdata-contract.log || { echo "::error::四个门面契约缺失" >&2; exit 1; }
           test ! -e build/universal-dist/INCOMPLETE.flag || { echo "::error::产物带 INCOMPLETE 标记" >&2; exit 1; }
           echo "ok=true" >> "$GITHUB_OUTPUT"
 
@@ -213,7 +239,7 @@ jobs:
         run: |
           {
             echo "## Universal 通用包"
-            echo "collect=${{ steps.collect.outcome }} verify=${{ steps.verify.outcome }} assemble=${{ steps.assemble.outcome }} smoke=${{ steps.smoke.outcome }}"
+            echo "collect=${{ steps.collect.outcome }} verify=${{ steps.verify.outcome }} assemble=${{ steps.assemble.outcome }} smoke=${{ steps.smoke.outcome }} verify_serverdata=${{ steps.verify_serverdata.outcome }}"
             echo "gate=${{ steps.gate.outcome }}"
             cat build/universal-staging/build-adapters.report 2>/dev/null || true
             cat build/universal-dist/BUILD-info.json 2>/dev/null || true

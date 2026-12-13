@@ -15,7 +15,12 @@
     "v1_21_5.Minecraft1215Mixin",
     "v1_21_8.Minecraft1218Mixin",
     "v1_21_10.Minecraft12110Mixin",
-    "v1_21_11.Minecraft12111Mixin"
+    "v1_21_10.ServerRecipeSyncPayload12110Mixin",
+    "v1_21_11.Minecraft12111Mixin",
+    "v1_21_11.ServerRecipeSyncPayload12111Mixin",
+    "ServerConnectionLifecycleLegacyMixin",
+    "ServerRecipeSyncLegacyMixin",
+    "ServerTagSyncLegacyMixin"
   ],
   "server": [],
   "injectors": {

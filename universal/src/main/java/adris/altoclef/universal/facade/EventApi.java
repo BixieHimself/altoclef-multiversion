@@ -41,6 +41,21 @@ public interface EventApi {
         String SLOT_CLICKED = "slot_clicked";
         String PLAYER_JOIN = "player_join";
         String GAME_DISCONNECT = "game_disconnect";
+
+        /*
+         * 服务器下发数据四类事件（分片 mixin emit 的字符串必须逐字一致）：
+         *  RECIPES_UPDATED        ClientPacketListener.handleUpdateRecipes RETURN（十节点同名，method_11106）；
+         *                         1.21.10+ 收到 fabric:recipe_sync 完整表时以更高 source 再发一次
+         *  TAGS_UPDATED           ClientPacketListener.handleUpdateTags RETURN（configuration 阶段另有一次）
+         *  REGISTRY_SNAPSHOT_READY 客户端 Registries.* 枚举完成（configuration 阶段，早于 play join）
+         *  SERVER_MOD_DETECTED    minecraft:register channel 广播解析完 / JEI 探测收敛
+         * 载荷类型分别为 FacadeTypes.ServerDataSnapshot、ServerDataSnapshot、
+         * RegistrySnapshotApi.RegistrySnapshot、ServerModProbeApi.ProbeResult。
+         */
+        String RECIPES_UPDATED = "recipes_updated";
+        String TAGS_UPDATED = "tags_updated";
+        String REGISTRY_SNAPSHOT_READY = "registry_snapshot_ready";
+        String SERVER_MOD_DETECTED = "server_mod_detected";
     }
 
     /** 订阅句柄，只含 ID 与事件名，便于诊断「谁没退订」。 */
@@ -61,5 +76,28 @@ public interface EventApi {
     }
 
     record SlotClickPayload(int slotId, int button, String mode) {
+    }
+
+    /*
+     * 以下四个类型化订阅只是 subscribe(Events.X, handler) 的糖，不改既有 subscribe/unsubscribe 签名，
+     * 旧分片实现无需改动即可编译。返回的句柄与 subscribe 同源，可交给 unsubscribe 或
+     * ServerDataListenerApi.unsubscribe。回调异常仍由分片在派发处捕获，绝不冒泡进 mixin 注入点。
+     */
+    default EventHandle onRecipesUpdated(java.util.function.Consumer<FacadeTypes.ServerDataSnapshot> handler) {
+        return subscribe(Events.RECIPES_UPDATED, handler);
+    }
+
+    default EventHandle onTagsUpdated(java.util.function.Consumer<FacadeTypes.ServerDataSnapshot> handler) {
+        return subscribe(Events.TAGS_UPDATED, handler);
+    }
+
+    default EventHandle onRegistrySnapshotReady(
+            java.util.function.Consumer<RegistrySnapshotApi.RegistrySnapshot> handler) {
+        return subscribe(Events.REGISTRY_SNAPSHOT_READY, handler);
+    }
+
+    default EventHandle onServerModDetected(
+            java.util.function.Consumer<ServerModProbeApi.ProbeResult> handler) {
+        return subscribe(Events.SERVER_MOD_DETECTED, handler);
     }
 }

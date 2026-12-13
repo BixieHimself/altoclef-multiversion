@@ -186,4 +186,113 @@ public final class FacadeTypes {
             return new TextLine(plain, plain);
         }
     }
+
+    /**
+     * 客户端注册表里的一个物品条目。id 为命名空间 ID（"minecraft:iron_pickaxe"），
+     * translationKey / components 由分片从 Item / DataComponentMap 翻译，壳不认 MC 类型。
+     * 组件类型 ID 走 RegistrySnapshotApi.RegistrySnapshot.componentTypeIds()，不在这里硬编码。
+     */
+    public record ItemInfo(String id, String translationKey, int maxStack, List<String> componentIds) {
+        public ItemInfo(String id) {
+            this(id, "", 64, List.of());
+        }
+
+        public ItemInfo {
+            Objects.requireNonNull(id, "ItemInfo.id");
+            componentIds = componentIds == null ? List.of() : List.copyOf(componentIds);
+            translationKey = translationKey == null ? "" : translationKey;
+        }
+    }
+
+    /** 客户端注册表里的一个方块条目：id + 状态属性名（不含取值），状态全量见 blockStates(id)。 */
+    public record BlockInfo(String id, String translationKey, List<String> stateProperties,
+                            boolean hasBlockEntity) {
+        public BlockInfo(String id) {
+            this(id, "", List.of(), false);
+        }
+
+        public BlockInfo {
+            Objects.requireNonNull(id, "BlockInfo.id");
+            stateProperties = stateProperties == null ? List.of() : List.copyOf(stateProperties);
+            translationKey = translationKey == null ? "" : translationKey;
+        }
+    }
+
+    /**
+     * 一条配方视图。1.21.2+ 的 vanilla 包不含配方 ID（服务端专有），此时 id 必须为 null，
+     * 调用方一律用 {@link #idOrNull()} 取值并容忍 null；只有 FABRIC_SYNC 与 1.21.1 的
+     * VANILLA_BOOK 才有可信 ID。ingredientIds 中 "#minecraft:logs" 表示标签，否则为单品 ID；
+     * 解析不出的成分进 unresolvedIngredients，不丢包。
+     */
+    public record RecipeEntry(String id, Integer networkRecipeId, String type,
+                              List<String> ingredientIds, String outputId, int outputCount,
+                              String displayName, List<String> unresolvedIngredients) {
+        public RecipeEntry(String outputId, int outputCount, List<String> ingredientIds) {
+            this(null, null, "crafting", ingredientIds, outputId, outputCount, "", List.of());
+        }
+
+        public RecipeEntry {
+            ingredientIds = ingredientIds == null ? List.of() : List.copyOf(ingredientIds);
+            unresolvedIngredients = unresolvedIngredients == null ? List.of()
+                    : List.copyOf(unresolvedIngredients);
+            displayName = displayName == null ? "" : displayName;
+            if (outputCount < 0) {
+                throw new IllegalArgumentException("RecipeEntry.outputCount 不能为负: " + outputCount);
+            }
+        }
+
+        /** 显式可空语义：配方 ID 不可得时返回 null，绝不返回伪造 ID 或空串。 */
+        public String idOrNull() {
+            return id;
+        }
+
+        /** 是否有可信配方 ID（可用于按 ID 请求服务端转移）。 */
+        public boolean hasId() {
+            return id != null && !id.isEmpty();
+        }
+
+        /** 产物 ID 未知（服务端专有物品、纯展示条目）时允许为 null。 */
+        public String outputOrNull() {
+            return outputId;
+        }
+    }
+
+    /**
+     * 服务器下发数据的统一不可变快照，ServerDataListenerApi / RecipeSnapshotApi 的共同载荷。
+     * generation 每次整表原子替换 +1，断线与解码失败不变；source 决定 recipes 里 id 是否可信。
+     * tags 的 key 为 registry 种类（"block"/"item"/"fluid"/"entity_type"），value 的 key 带 "#" 前缀。
+     * serverItemIds / itemFallback 只能由服务端自定义 payload 填充（注册表同步不含 block/item）。
+     */
+    public record ServerDataSnapshot(long generation, RecipeSnapshotApi.RecipeSource source,
+                                     List<RecipeEntry> recipes,
+                                     java.util.Map<String, java.util.Map<String, List<String>>> tags,
+                                     java.util.Set<String> serverItemIds,
+                                     java.util.Map<String, String> itemFallback,
+                                     boolean jeiPresent, boolean cheatGranted) {
+        public ServerDataSnapshot {
+            recipes = recipes == null ? List.of() : List.copyOf(recipes);
+            tags = tags == null ? java.util.Map.of() : java.util.Map.copyOf(tags);
+            serverItemIds = serverItemIds == null ? java.util.Set.of() : java.util.Set.copyOf(serverItemIds);
+            itemFallback = itemFallback == null ? java.util.Map.of() : java.util.Map.copyOf(itemFallback);
+            source = source == null ? RecipeSnapshotApi.RecipeSource.NONE : source;
+        }
+
+        public static ServerDataSnapshot empty() {
+            return new ServerDataSnapshot(0L, RecipeSnapshotApi.RecipeSource.NONE, List.of(),
+                    java.util.Map.of(), java.util.Set.of(), java.util.Map.of(), false, false);
+        }
+
+        public List<RecipeEntry> recipesFor(String outputItemId) {
+            if (outputItemId == null) {
+                return List.of();
+            }
+            List<RecipeEntry> out = new java.util.ArrayList<>();
+            for (RecipeEntry r : recipes) {
+                if (outputItemId.equals(r.outputId())) {
+                    out.add(r);
+                }
+            }
+            return List.copyOf(out);
+        }
+    }
 }

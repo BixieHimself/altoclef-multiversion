@@ -41,8 +41,35 @@ public final class FacadeRegistry {
             throw new IllegalStateException("门面已被节点 " + prev.node().id()
                     + " 注册，拒绝注册第二个 Adapter（legacy/modern 不得共存于同一 JVM）。");
         }
+        // 四个动态数据门面在 install 期只做告警，不硬失败：旧分片（尚未覆写四个 default getter）
+        // 仍可正常启动，缺门面时由 require() 首次调用给出带节点/族/入口类名的清晰错误。
+        checkFacade(adapter, RegistrySnapshotApi.class, adapter.registrySnapshot());
+        checkFacade(adapter, RecipeSnapshotApi.class, adapter.recipeSnapshot());
+        checkFacade(adapter, ServerDataListenerApi.class, adapter.serverDataListener());
+        checkFacade(adapter, ServerModProbeApi.class, adapter.serverModProbe());
         VERSION = rv;
         CURRENT = adapter;
+    }
+
+    private static void checkFacade(Adapter a, Class<?> facadeType, Object impl) {
+        if (impl == null || !facadeType.isInstance(impl)) {
+            System.err.println("[altoclef-universal] 警告：分片 " + a.node().id() + "(" + a.node().group().id()
+                    + ") 未提供 " + facadeType.getName() + " 实现；首次 require() 时报错。"
+                    + "请补 Adapter." + getterNameOf(facadeType) + "()。");
+        }
+    }
+
+    private static String getterNameOf(Class<?> facadeType) {
+        if (facadeType == RegistrySnapshotApi.class) {
+            return "registrySnapshot()";
+        }
+        if (facadeType == RecipeSnapshotApi.class) {
+            return "recipeSnapshot()";
+        }
+        if (facadeType == ServerDataListenerApi.class) {
+            return "serverDataListener()";
+        }
+        return "serverModProbe()";
     }
 
     /** 仅供本地单测：注入假实现并锁定版本，生产路径不要用。 */
@@ -111,11 +138,20 @@ public final class FacadeRegistry {
                 impl = facadeType.cast(a.events());
             } else if (facadeType == TextApi.class) {
                 impl = facadeType.cast(a.text());
+            } else if (facadeType == RegistrySnapshotApi.class) {
+                impl = facadeType.cast(a.registrySnapshot());
+            } else if (facadeType == RecipeSnapshotApi.class) {
+                impl = facadeType.cast(a.recipeSnapshot());
+            } else if (facadeType == ServerDataListenerApi.class) {
+                impl = facadeType.cast(a.serverDataListener());
+            } else if (facadeType == ServerModProbeApi.class) {
+                impl = facadeType.cast(a.serverModProbe());
             } else if (facadeType == Adapter.class) {
                 impl = facadeType.cast(a);
             } else {
                 throw new IllegalArgumentException("非本壳定义的门面接口: " + facadeType.getName()
-                        + "。壳只提供 PlayerApi/WorldApi/InventoryApi/BaritoneApi/EventApi/TextApi。");
+                        + "。壳只提供 PlayerApi/WorldApi/InventoryApi/BaritoneApi/EventApi/TextApi/"
+                        + "RegistrySnapshotApi/RecipeSnapshotApi/ServerDataListenerApi/ServerModProbeApi。");
             }
         } catch (ClassCastException e) {
             throw new IllegalStateException("分片 " + a.node().id() + " 返回的 " + facadeType.getSimpleName()
@@ -153,6 +189,22 @@ public final class FacadeRegistry {
 
     public static TextApi text() {
         return require(TextApi.class);
+    }
+
+    public static RegistrySnapshotApi registrySnapshot() {
+        return require(RegistrySnapshotApi.class);
+    }
+
+    public static RecipeSnapshotApi recipes() {
+        return require(RecipeSnapshotApi.class);
+    }
+
+    public static ServerDataListenerApi serverData() {
+        return require(ServerDataListenerApi.class);
+    }
+
+    public static ServerModProbeApi serverMods() {
+        return require(ServerModProbeApi.class);
     }
 
     /** 与 VersionMixinPlugin.nodeSegmentOf 同规则的诊断辅助：给宿主包段算出期望节点名。 */

@@ -32,6 +32,10 @@
     "LoadChunkMixin",
     "MixinLocalPlayer",
     "PlayerCollidesWithEntityMixin",
+    "ServerConnectionLifecycleMixin",
+    "ServerRecipeSyncMixin",
+    "ServerRecipeSyncPayloadMixin",
+    "ServerTagSyncMixin",
     "SimpleOptionMixin"
   ],
   "injectors": {

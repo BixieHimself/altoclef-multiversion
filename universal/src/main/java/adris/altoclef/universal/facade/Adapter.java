@@ -36,4 +36,36 @@ public interface Adapter {
     EventApi events();
 
     TextApi text();
+
+    /*
+     * 动态注册表/配方四门面（W0+W1 契约）。刻意做成 default 抛错而非返回 null：
+     *  - 旧分片源码不补 getter 也能编译通过，但 FacadeRegistry.require() 会拿到清晰错误而非 NPE；
+     *  - W6 分片实现只需覆写这四个方法并在 onInitialize 里 new 出实现，无需改 AdapterLoader；
+     *  - AdapterLoader.instantiate 仍只按类名反射 + getMethod("onInitialize", RuntimeVersion)，
+     *    新增 default 方法不参与反射，约定不变（入口类 adris.altoclef.adapter.<Node>.Adapter）。
+     * 生产路径必须由分片覆写；壳不为这四门面提供空实现或静默降级。
+     */
+    default RegistrySnapshotApi registrySnapshot() {
+        throw missing("registrySnapshot()");
+    }
+
+    default RecipeSnapshotApi recipeSnapshot() {
+        throw missing("recipeSnapshot()");
+    }
+
+    default ServerDataListenerApi serverDataListener() {
+        throw missing("serverDataListener()");
+    }
+
+    default ServerModProbeApi serverModProbe() {
+        throw missing("serverModProbe()");
+    }
+
+    private IllegalStateException missing(String getter) {
+        RuntimeVersion.Node n = node();
+        return new IllegalStateException("分片 " + n.id() + "(" + n.group().id() + ") 未实现 Adapter."
+                + getter + "：请在 adris.altoclef.adapter." + n.name()
+                + ".Adapter 覆写该 getter 并在 onInitialize(RuntimeVersion) 中实例化对应门面实现。"
+                + "壳不会用空实现顶替（fail-closed）。");
+    }
 }

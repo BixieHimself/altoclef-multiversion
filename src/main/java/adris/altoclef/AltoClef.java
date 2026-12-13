@@ -29,7 +29,7 @@ import adris.altoclef.ui.MessageSender;
 import adris.altoclef.util.helpers.InputHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import baritone.Baritone;
-import baritone.altoclef.AltoClefSettings;
+import adris.altoclef.multiversion.baritone.ExtraBaritoneSettings;
 import baritone.api.BaritoneAPI;
 import baritone.api.Settings;
 import net.fabricmc.api.ModInitializer;
@@ -86,6 +86,7 @@ public class AltoClef implements ModInitializer {
     private boolean paused = false;
     private Task storedTask;
 
+    private final ExtraBaritoneSettings extraBaritoneSettings = new ExtraBaritoneSettings();
     private static AltoClef instance;
 
     // Are we in game (playing in a server/world)
@@ -428,8 +429,8 @@ public class AltoClef implements ModInitializer {
     /**
      * Baritone settings special to AltoClef (could just be static honestly)
      */
-    public AltoClefSettings getExtraBaritoneSettings() {
-        return AltoClefSettings.getInstance();
+    public ExtraBaritoneSettings getExtraBaritoneSettings() {
+        return extraBaritoneSettings;
     }
 
     /**

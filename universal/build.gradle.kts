@@ -22,7 +22,9 @@ plugins {
 
 val modVersion: String = providers.gradleProperty("mod_version").orNull ?: "0.19"
 val loaderVersion: String = providers.gradleProperty("loader_version").orNull ?: "0.16.10"
-val mixinVersion: String = providers.gradleProperty("mixin_version").orNull ?: "0.15.3"
+// org.spongepowered:mixin 的核心版本号是 0.8.7 系列；"0.15.3" 是 Fabric 的 sponge-mixin 发行号，
+// 直接用作 org.spongepowered 坐标会 ModuleVersionNotFound。这里只做 compileOnly，运行期由 Loader 提供。
+val mixinVersion: String = providers.gradleProperty("mixin_version").orNull ?: "0.8.7"
 
 group = "gaucho-matrero.altoclef"
 version = modVersion

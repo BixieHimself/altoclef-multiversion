@@ -5,6 +5,7 @@ import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.mixins.AbstractFurnaceScreenHandlerAccessor;
 import adris.altoclef.multiversion.item.ItemVer;
+import adris.altoclef.multiversion.ItemKindVer;
 import adris.altoclef.multiversion.ToolMaterialVer;
 import adris.altoclef.multiversion.versionedfields.Blocks;
 import adris.altoclef.tasks.CraftInInventoryTask;
@@ -150,7 +151,7 @@ public class StorageHelper {
             if (!slot.isSlotInPlayerInventory())
                 continue;
             ItemStack stack = getItemStackInSlot(slot);
-            if (stack.getItem() instanceof ToolItem) {
+            if (ItemKindVer.isTool(stack.getItem())) {
                 if (stack.getItem().getDefaultStack().isSuitableFor(state)) {
                     if (shouldSaveStack(mod,  state.getBlock(), stack)) continue;
 
@@ -237,11 +238,11 @@ public class StorageHelper {
 
             Item item = stack.getItem();
 
-            if (!(item instanceof ToolItem tool)) continue;
+            if (!ItemKindVer.isTool(item)) continue;
 
-            Class clazz = tool.getClass();
+            Class clazz = item.getClass();
 
-            int level = ToolMaterialVer.getMiningLevel(tool);
+            int level = ToolMaterialVer.getMiningLevel(item);
             int prevBest = bestMaterials.getOrDefault(clazz, 0);
 
             if (level > prevBest) {
@@ -290,8 +291,8 @@ public class StorageHelper {
                 return possibleSlots.stream().min((leftSlot, rightSlot) -> {
                     ItemStack left = StorageHelper.getItemStackInSlot(leftSlot),
                             right = StorageHelper.getItemStackInSlot(rightSlot);
-                    boolean leftIsTool = left.getItem() instanceof ToolItem;
-                    boolean rightIsTool = right.getItem() instanceof ToolItem;
+                    boolean leftIsTool = ItemKindVer.isTool(left.getItem());
+                    boolean rightIsTool = ItemKindVer.isTool(right.getItem());
                     // Prioritize tools over materials.
                     if (rightIsTool && !leftIsTool) {
                         return -1;
@@ -300,8 +301,8 @@ public class StorageHelper {
                     }
                     if (rightIsTool) {
                         // Prioritize material type, then durability.
-                        ToolItem leftTool = (ToolItem) left.getItem();
-                        ToolItem rightTool = (ToolItem) right.getItem();
+                        Object leftTool = left.getItem();
+                        Object rightTool = right.getItem();
                         if (ToolMaterialVer.getMiningLevel(leftTool) != ToolMaterialVer.getMiningLevel(rightTool))
                             return ToolMaterialVer.getMiningLevel(leftTool) - ToolMaterialVer.getMiningLevel(rightTool);
                         // We want less damage.

@@ -128,6 +128,11 @@ public final class RuntimeVersion {
         return node.javaTarget();
     }
 
+    /** 同 {@link #javaTarget()}，以 class major 表述（65/69），供错误信息与启动闸门使用。 */
+    public int javaTargetMajor() {
+        return node.javaTargetMajor();
+    }
+
     public int nodeVersion() {
         return node.nodeVersion();
     }

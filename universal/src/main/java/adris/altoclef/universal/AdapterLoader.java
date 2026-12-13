@@ -6,6 +6,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -188,8 +189,8 @@ public final class AdapterLoader {
         if (bytes.length == 0) {
             throw new IllegalStateException("内嵌分片 " + resource + " 为空文件，拒绝装载。");
         }
-        // 基本完整性：必须是 zip/jar
-        try (ZipFile ignored = new ZipFile(writeTemp(bytes, rv))) {
+        // 基本完整性：必须是 zip/jar（java.util.zip.ZipFile 没有 Path 构造器，转 File）
+        try (ZipFile ignored = new ZipFile(writeTemp(bytes, rv).toFile())) {
             // no-op，仅验证容器可打开
         } catch (ZipException e) {
             throw new IllegalStateException("分片 " + resource + " 不是合法 jar（可能下载到 HTML/截断产物）", e);
@@ -203,7 +204,7 @@ public final class AdapterLoader {
                     + AdapterManifest.SHA_PLACEHOLDER + "』（待构建回填），实测 sha256=" + actual
                     + "。生产包必须回填后才可发布；拒绝以未校验分片启动。");
         }
-        if (!MessageDigest.isEqual(actual.getBytes(Locale.ROOT), entry.sha256.toLowerCase(Locale.ROOT).getBytes(Locale.ROOT))) {
+        if (!MessageDigest.isEqual(actual.getBytes(StandardCharsets.UTF_8), entry.sha256.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8))) {
             throw new IllegalStateException("分片 " + resource + " sha256 校验失败：manifest="
                     + entry.sha256 + "，实际=" + actual + "。产物与清单不匹配，拒绝装载。");
         }
@@ -243,6 +244,21 @@ public final class AdapterLoader {
         Files.write(t, bytes);
         t.toFile().deleteOnExit();
         return t;
+    }
+
+    /** 十六进制 sha256（小写，无分隔），与 manifest 的 sha256 字段格式一致。 */
+    private static String sha256(byte[] data) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            StringBuilder sb = new StringBuilder(data.length * 2);
+            for (byte b : md.digest(data)) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            // JDK 必带 SHA-256，理论不可达；保持 fail-closed
+            throw new IllegalStateException("JVM 缺少 SHA-256 MessageDigest", e);
+        }
     }
 
     private static void writeMeta(Path dir, RuntimeVersion rv, AdapterManifest.Entry e, String sha) throws IOException {

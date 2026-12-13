@@ -3,6 +3,9 @@
 // 与 root.gradle.kts 的 createNode 一一对应、顺序一致；两端必须同提交落盘（H 表9 逻辑独占单元）。
 
 pluginManagement {
+    // 收编 ReplayMod preprocessor 源码（上游 dc13fe6d5bd7，2026-11-03），
+    // CI 自行编译插件，彻底摆脱 JitPack 产物丢失/坐标变动问题。
+    includeBuild("preprocessor")
     repositories {
         maven("https://maven.fabricmc.net")
         mavenCentral()
@@ -13,9 +16,9 @@ pluginManagement {
         eachPlugin {
             when (requested.id.id) {
                 "com.replaymod.preprocess" -> {
-                    // 与 root.gradle.kts 同版本；回退到 Fallen-Breath 26.1-hack@2441400cbf43 时
-                    // 同步把 useModule 改为 "com.github.Fallen-Breath.preprocessor:preprocessor:${requested.version}"
-                    useModule("com.github.replaymod.preprocessor:preprocessor:${requested.version}")
+                    // 坐标与收编构建的 group:name 一致（com.github.replaymod:preprocessor），
+                    // 依赖替换会命中 includeBuild("preprocessor")，版本串仅作占位。
+                    useModule("com.github.replaymod:preprocessor:${requested.version}")
                 }
             }
         }

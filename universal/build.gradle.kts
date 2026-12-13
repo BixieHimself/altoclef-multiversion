@@ -49,6 +49,9 @@ dependencies {
     // 两者都不进入壳 jar，也都不参与 remap。这样壳对 Loader/Mixin 的具体版本零绑定。
     compileOnly("net.fabricmc:fabric-loader:${loaderVersion}")
     compileOnly("org.spongepowered:mixin:${mixinVersion}")
+    // VersionMixinPlugin 用到 org.objectweb.asm.tree.ClassNode（preApply/postApply 签名）；
+    // mixin 0.8.7 的 POM 不传递 asm-tree，必须显式给出。运行期同样由 Loader 的 Mixin 提供。
+    compileOnly("org.ow2.asm:asm-tree:9.7.1")
 }
 
 tasks.withType<AbstractArchiveTask>().configureEach {

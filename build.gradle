@@ -40,10 +40,11 @@ buildscript {
 
 plugins {
     id "maven-publish"
-    // 8.1.1 是 shadow（johnrengelman）最后正式版，marker 在 plugin portal 可解析；
-    // 仅用 shadow 配置 + shadowJar 任务，Gradle 9 下若报 getConvention/AbstractMethodError，
-    // 替代为 com.gradleup.shadow 9.x（需同步 root/settings 的 pluginManagement，本轮不动）。
-    id 'com.github.johnrengelman.shadow' version '8.1.1'
+    // Gradle 9 移除了 NormalizingCopyActionDecorator$StubbedFileCopyDetails.mode，
+    // johnrengelman 8.1.1 的 ShadowCopyAction.visitDir 会抛 MissingPropertyException（Runner 实证）。
+    // com.gradleup.shadow 9.6.1 是官方续作（包名仍 com.github.jengelman.gradle.plugins.shadow），
+    // 支持 Gradle 9.7+，shadowJar / shadow 配置保持同名。
+    id 'com.gradleup.shadow' version '9.6.1'
     // 1.2.2 marker 在 plugin portal 存在（2025-02-03 发布）；最新为 2.0.1，暂不跨大版本升级。
     id 'xyz.wagyourtail.jvmdowngrader' version '1.2.2'
 }
@@ -335,7 +336,13 @@ dependencies {
 tasks.named('shadowJar') {
     def shadowCfg = project.configurations.findByName('shadow')
     if (shadowCfg != null) {
-        configurations = [shadowCfg]
+        // gradleup shadow 9.x：configurations 是 ListProperty<Configuration>，接 Provider；
+        // 旧版（若回退到 8.1.1）仍是 List<Configuration>，直接赋值。
+        try {
+            configurations = project.configurations.named('shadow').map { [it] }
+        } catch (Throwable t) {
+            configurations = [shadowCfg]
+        }
     } else {
         logger.lifecycle("[T] ${project.name}: 无 shadow 配置，shadowJar 不打外部依赖")
     }

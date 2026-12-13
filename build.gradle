@@ -24,7 +24,10 @@ buildscript {
     project.ext.mcMajor = parts[0] as int
     project.ext.mcMinor = parts[1] as int
     project.ext.mcPatch = (parts.size() == 3 ? parts[2] : '0') as int
-    project.ext.mcVersion = mcMajor * 10000 + mcMinor * 100 + mcPatch
+    // preprocessor 插件 apply 后会覆盖 ext.mcVersion 为节点 int（如 26.1 -> 26010），
+    // 故语义版本另存独立名，后续断言/JDK 分档一律用 semanticVersion，杜绝读数被改。
+    project.ext.semanticVersion = mcMajor * 10000 + mcMinor * 100 + mcPatch
+    project.ext.mcVersion = semanticVersion
     // preprocessor 节点 int（5 位，只供 //#if MC >= 使用，与 root.gradle.kts createNode 严格一致）
     project.ext.nodeVersion = mcMajor == 1
             ? mcMajor * 10000 + mcMinor * 100 + mcPatch   // 1.21.4 -> 12104, 1.21.11 -> 12111
@@ -103,12 +106,12 @@ def mixinExtrasMojmap = "0.5.5"
 def requireValue = { Map table, String what ->
     def v = table[nodeVersion]
     if (!v) throw new GradleException(
-        "No ${what} for node ${project.name} (nodeVersion=${nodeVersion}, mcVersion=${mcVersion}); " +
+        "No ${what} for node ${project.name} (nodeVersion=${nodeVersion}, mcVersion=${semanticVersion}); " +
         "补齐表后再 include 该节点（禁止 yarn:null / TBD 坐标）")
     return v
 }
 
-def getJavaVersion(int v = mcVersion as int) {
+def getJavaVersion(int v = semanticVersion as int) {
     if (v >= 260000) return JavaVersion.VERSION_25   // 26.1-26.3（旧代码会误落 21 分支）
     if (v >= 12005) return JavaVersion.VERSION_21    // 1.20.5-1.21.11
     if (v >= 11700) return JavaVersion.VERSION_17
@@ -129,14 +132,14 @@ if (nv == null) {
 }
 assert nodeVersion == nv
         : "断言1失败：nodeVersion(${project.name}) != root.gradle.kts createNode"
-assert mcVersion == (mcMajor * 10000 + mcMinor * 100 + mcPatch)
-        : "断言1b失败：mcVersion 语义解析错误（${project.name} -> ${mcVersion}）"
+assert semanticVersion == (mcMajor * 10000 + mcMinor * 100 + mcPatch)
+        : "断言1b失败：semanticVersion 语义解析错误（${project.name} -> ${semanticVersion}）"
 if (project.name == "26.3") {
-    assert nodeVersion == 26030 && mcVersion == 260300 : "断言2失败：26.3 应为 26030/260300"
+    assert nodeVersion == 26030 && semanticVersion == 260300 : "断言2失败：26.3 应为 26030/260300"
 }
 assert getJavaVersion(260300) == JavaVersion.VERSION_25
 assert getJavaVersion(12111) == JavaVersion.VERSION_21 : "断言3失败：getJavaVersion 分支顺序/阈值量级错"
-assert (mcVersion >= 260000) == unobfuscated
+assert (semanticVersion >= 260000) == unobfuscated
 assert unobfuscated == (mappingsVersions[nodeVersion] == null && !useMojmap)
         : "断言4失败：mappings 归属与节点组不一致（会产出 yarn:null 或误把 1.21.11 划进 modern）"
 assert (!unobfuscated || mappingsVersions[nodeVersion] == null)

@@ -6,22 +6,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
 /**
  * Mixin 配置插件，被 altoclef-legacy.mixins.json / altoclef-modern.mixins.json 的 "plugin" 指向。
  *
- * **不 implements IMixinConfigPlugin、不 import org.spongepowered.***
- * Mixin 通过反射按方法名调用本类（Mixin 的 IMixinConfigPlugin 是接口，但其调用点是
- * 按签名反射分派的；本类提供与接口完全同签名的 public 方法，因此无需把 mixin 打进壳 jar）。
- * 契约方法（签名与 org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin 一致）：
- *   void onLoad(String mixinPackage)
- *   String getRefMapperConfig()
- *   boolean shouldApplyMixin(String targetClassName, String mixinClassName)
- *   void acceptTargets(Set<String> myTargets, Set<String> otherTargets)
- *   List<String> getMixins()
- *   void applyMixins(List<String> mixins)   // 新版本 Mixin 的可选扩展，有则被调
- * 待 Runner 实机验证：目标 Loader/Mixin 版本是否要求「必须 implements 接口」。
- * 若某档位报 "plugin does not implement IMixinConfigPlugin"，退路是 compileOnly mixin 并
- * implements IMixinConfigPlugin（方法体原样保留），壳其余逻辑不动。
+ * 真实 implements IMixinConfigPlugin：Mixin 在 MixinConfig 里把 plugin 强转为该接口，
+ * duck-typing 同签名方法会在实机 ClassCastException，故不再赌反射分派。
+ * mixin 由 universal/build.gradle.kts 的 compileOnly 提供，壳 jar 内不打进 mixin 库；
+ * 运行期接口由 Fabric Loader 携带的 Mixin 提供（各节点 Loader 档位均自带）。
+ * 契约方法：onLoad / getRefMapperConfig / shouldApplyMixin / acceptTargets / getMixins /
+ * preApply / postApply；applyMixins 为本类额外的动态列表过滤钩子（Mixin 不调用，供单测与
+ * 分片初始化使用）。
  *
  * 放行规则（精确，不做模糊包含）：
  *  - 本插件实例绑定的 config 族（由构造期探测的 RuntimeVersion.node().group() 决定）必须与
@@ -32,7 +30,7 @@ import java.util.Set;
  *    mixin 在同族内放行。
  *  - 1.21.11 是 mojmap 节点但 group=LEGACY、javaTarget=21，走 legacy config，绝不误判 modern。
  */
-public final class VersionMixinPlugin {
+public final class VersionMixinPlugin implements IMixinConfigPlugin {
 
     private final RuntimeVersion rv;
     private final String expectedGroup;
@@ -77,6 +75,7 @@ public final class VersionMixinPlugin {
     // IMixinConfigPlugin 契约方法（public，签名逐字对齐）
     // ------------------------------------------------------------------
 
+    @Override
     public void onLoad(String mixinPackage) {
         System.out.println("[AltoClef][mixin] " + configName + " onLoad(package=" + mixinPackage
                 + ") node=" + rv.node().id() + " group=" + rv.group().id()
@@ -93,11 +92,13 @@ public final class VersionMixinPlugin {
      * modern 配置（26.x 非 remap loom、mojmap 直编）返回 null = 无 refmap。
      * 1.21.11 虽是 mojmap 节点但仍属 legacy，这里仍返回 refmap 名（loom-remap 链路需要）。
      */
+    @Override
     public String getRefMapperConfig() {
         return RuntimeVersion.Group.MODERN.id().equals(expectedGroup) ? null : "altoclef-legacy.refmap.json";
     }
 
     /** 按 RuntimeVersion.node() 精确放行；族不符或包不符一律 false。 */
+    @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (!rv.group().id().equals(expectedGroup)) {
             return false;
@@ -119,6 +120,7 @@ public final class VersionMixinPlugin {
     }
 
     /** 只接受本族目标；他族目标（例如 net.minecraft 在 modern 下的新包）不接管。 */
+    @Override
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
         if (myTargets == null) {
             return;
@@ -134,8 +136,19 @@ public final class VersionMixinPlugin {
     }
 
     /** 动态追加 mixin（默认空；保留实现以完整覆盖接口契约）。 */
+    @Override
     public List<String> getMixins() {
         return Collections.unmodifiableList(new ArrayList<>(extraMixins));
+    }
+
+    @Override
+    public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        // 放行判定已在 shouldApplyMixin 完成，此处不做类节点改写。
+    }
+
+    @Override
+    public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+        // 不做后处理；目标类改写全部由各 mixin 自己负责。
     }
 
     /** 新版 Mixin 的可选钩子：在这里可按节点再过滤一次动态列表。 */

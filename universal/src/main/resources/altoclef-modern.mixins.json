@@ -9,12 +9,8 @@
     "AltoClefModernMixin",
     "BaritoneModernBridgeMixin",
     "v26_1.Minecraft261Mixin",
-    "v26_1.Minecraft261Mixin",
-    "v26_1.ServerRecipeSyncPayload261Mixin",
     "v26_2.Minecraft262Mixin",
-    "v26_2.ServerRecipeSyncPayload262Mixin",
     "v26_3.Minecraft263Mixin",
-    "v26_3.ServerRecipeSyncPayload263Mixin",
     "ServerConnectionLifecycleModernMixin",
     "ServerRecipeSyncModernMixin",
     "ServerTagSyncModernMixin"

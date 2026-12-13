@@ -727,6 +727,82 @@ return keepPrevious(nowTick, "本节点（" + nodeVersion + "）无 fabric:recip
         return commit(RecipeSource.FALLBACK_JSON, entries, nowTick);
     }
 
+    /**
+     * 读取 gen-recipe-fallback.py 产出的聚合保底清单（单个 classpath JSON，含 entries 数组）。
+     * 与 fromFallbackJson 的"目录里逐条配方 JSON"不同：生成器输出的是已解析好的 RecipeEntry 形状，
+     * 每条带 id/type/ingredientIds/outputId/outputCount/unresolvedIngredients，这里直接还原 DTO。
+     * 来源恒 FALLBACK_JSON，hasTrustedIds 为 false；解析失败保留上一代，不抛异常。
+     */
+    public ServerDataSnapshot fromFallbackBundle(ClassLoader loader, String resource, long nowTick) {
+        if (loader == null || resource == null || resource.isEmpty()) {
+            return keepPrevious(nowTick, "FALLBACK_JSON bundle 参数为空");
+        }
+        List<RecipeEntry> entries = new ArrayList<>();
+        try (InputStream in = loader.getResourceAsStream(resource)) {
+            if (in == null) {
+                return keepPrevious(nowTick, "FALLBACK_JSON 资源不存在: " + resource);
+            }
+            com.google.gson.JsonObject root = com.google.gson.JsonParser
+                    .parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+            com.google.gson.JsonElement arr = root.get("entries");
+            if (arr == null || !arr.isJsonArray()) {
+                return keepPrevious(nowTick, "FALLBACK_JSON bundle 缺 entries 数组: " + resource);
+            }
+            for (com.google.gson.JsonElement el : arr.getAsJsonArray()) {
+                RecipeEntry e = bundleEntry(el);
+                if (e != null) {
+                    entries.add(e);
+                }
+            }
+        } catch (Throwable t) {
+            return keepPrevious(nowTick, "FALLBACK_JSON bundle 解析失败: " + t.getClass().getSimpleName());
+        }
+        if (entries.isEmpty()) {
+            return keepPrevious(nowTick, "FALLBACK_JSON bundle 无有效条目: " + resource);
+        }
+        entries.sort(RECIPE_ORDER);
+        return commit(RecipeSource.FALLBACK_JSON, entries, nowTick);
+    }
+
+    /** 把生成器的一条 entry 还原成门面 DTO；字段缺失按空/默认值处理，绝不伪造配方 ID。 */
+    private static RecipeEntry bundleEntry(com.google.gson.JsonElement el) {
+        if (el == null || !el.isJsonObject()) {
+            return null;
+        }
+        try {
+            com.google.gson.JsonObject o = el.getAsJsonObject();
+            String id = o.has("id") && !o.get("id").isJsonNull() ? o.get("id").getAsString() : null;
+            if (id == null || id.isEmpty()) {
+                return null;
+            }
+            String type = o.has("type") ? o.get("type").getAsString() : "unknown";
+            String outputId = o.has("outputId") && !o.get("outputId").isJsonNull()
+                    ? o.get("outputId").getAsString() : null;
+            int count = o.has("outputCount") && o.get("outputCount").isJsonPrimitive()
+                    ? Math.max(1, o.get("outputCount").getAsInt()) : 1;
+            List<String> ingredients = new ArrayList<>();
+            if (o.has("ingredientIds") && o.get("ingredientIds").isJsonArray()) {
+                for (com.google.gson.JsonElement x : o.get("ingredientIds").getAsJsonArray()) {
+                    if (x.isJsonPrimitive()) {
+                        ingredients.add(x.getAsString());
+                    }
+                }
+            }
+            List<String> unresolved = new ArrayList<>();
+            if (o.has("unresolvedIngredients") && o.get("unresolvedIngredients").isJsonArray()) {
+                for (com.google.gson.JsonElement x : o.get("unresolvedIngredients").getAsJsonArray()) {
+                    if (x.isJsonPrimitive()) {
+                        unresolved.add(x.getAsString());
+                    }
+                }
+            }
+            return new RecipeEntry(id.contains(":") ? id : DEFAULT_NAMESPACE + ":" + id, null, type,
+                    List.copyOf(ingredients), normalizeMaybe(outputId), count, "", List.copyOf(unresolved));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 从 classpath 读（打包产物优先走这条）：基址形如 "data/minecraft/recipe/"。 */
     public ServerDataSnapshot fromFallbackJson(ClassLoader loader, String resourceBase, long nowTick) {
         if (loader == null || resourceBase == null) {

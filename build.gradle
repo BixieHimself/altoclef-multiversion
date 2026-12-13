@@ -287,6 +287,27 @@ dependencies {
     } else {
         addMappings("net.fabricmc:yarn:${requireValue(mappingsVersions, 'Yarn mapping')}:v2")
     }
+    // 1.21.11 守卫：loom 原生 officialMojangMappings() 返回的是自解析 Dependency；
+    // 若配置里出现 stringify 出来的 "loom:mappings:layered+hash.*" 外部模块坐标，
+    // 会在 loom 生成本地 mappings artifact 之前就被远程解析而失败，故 afterEvaluate 统一清掉。
+    // 不删 loom 自身加入的自解析依赖，也不改其它 9 节点的 Yarn 分支。
+    if (useMojmap) {
+        afterEvaluate {
+            def cfg = configurations.findByName('mappings')
+            if (cfg != null) {
+                def fake = cfg.dependencies.findAll { d ->
+                    d instanceof org.gradle.api.artifacts.ExternalModuleDependency
+                            && !(d instanceof org.gradle.api.artifacts.SelfResolvingDependency)
+                            && 'loom' == d.group && 'mappings' == d.name
+                            && (d.version ?: '').startsWith('layered+hash.')
+                }
+                fake.each { d ->
+                    cfg.dependencies.remove(d)
+                    logger.lifecycle("[T] ${project.name}: 移除 stringify 假坐标 loom:mappings:${d.version}（保留 loom 原生自解析依赖）")
+                }
+            }
+        }
+    }
     modDep("net.fabricmc:fabric-loader:${requireValue(loaderVersions, 'Fabric Loader')}")
 
     if (unobfuscated || useMojmap) {

@@ -114,6 +114,23 @@ jobs:
           bash tools/verify-adapter.sh --staging "$PWD/build/universal-staging" \
             --json diag/verify-adapter.json $extra 2>&1 | tee diag/verify-adapter.log
           echo "rc=${PIPESTATUS[0]}"
+      # ---------------- 离线保底配方清单：由各节点本地 MC jar 生成，注入壳 jar ----------------
+      - name: Gen offline recipe fallback（可选，失败不阻断）
+        id: gen_fallback
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          out="$PWD/build/universal-staging/recipe-fallback"
+          mkdir -p "$out"
+          for node in 1.21.1 1.21.3 1.21.4 1.21.5 1.21.8 1.21.10 1.21.11 26.1 26.2 26.3; do
+            jar="$(find "$HOME/.gradle/caches" "$PWD/versions" "$PWD/node-dist" -maxdepth 9 -type f -name '*.jar' 2>/dev/null \
+                    | grep -F "$node" | grep -vE 'sources|javadoc|adapter|baritone' | head -1)"
+            if [ -z "$jar" ]; then echo "[$node] 未找到本地 MC jar，跳过离线保底"; continue; fi
+            python3 tools/gen-recipe-fallback.py --jar "$jar" --mc "$node" --out-dir "$out" \
+              2>&1 | tee "diag/gen-fallback-$node.log" || echo "::warning::[$node] 保底生成失败（在线路径不受影响）"
+          done
+          echo "保底清单数=$(find "$out" -name 'recipe-fallback-*.json' | wc -l)"
+
       - name: 3/3 assemble-universal.sh（产单一交付 jar）
         id: assemble
         continue-on-error: true

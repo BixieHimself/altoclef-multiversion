@@ -1,5 +1,7 @@
 package adris.altoclef.universal;
 
+import net.fabricmc.api.ModInitializer;
+
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
@@ -7,11 +9,10 @@ import java.nio.file.Path;
 /**
  * 通用壳入口（fabric.mod.json entrypoints.main 指向本类）。
  *
- * 实现 Fabric 的 {@code net.fabricmc.api.ModInitializer} 语义（public 无参构造 + public void onInitialize()），
- * 但**不 implements 该接口、不 import fabric-loader**：壳 jar 因此不需要 fabric-loader 在编译期可见，
- * 也不会因 Loader API 在 0.15.11 ~ 0.19.5 之间的包移动而链接失败。Fabric 按名反射调用 onInitialize()，
- * 契约与实现接口等价（待 Runner 实机验证：各 Loader 档位是否都接受「duck-typed」ModInitializer；
- * 若某档位拒绝，退路是加 compileOnly fabric-loader 并 implements ModInitializer，壳逻辑不变）。
+ * 真实 implements ModInitializer：Fabric Loader 的 main entrypoint 会按 ModInitializer 类型适配，
+ * 只提供同签名方法（duck-typing）在实机会被入口点容器拒绝。fabric-loader 由
+ * universal/build.gradle.kts 的 compileOnly 提供，壳 jar 不打包它，也不参与 remap；
+ * 0.15.11 ~ 0.19.5 各档位该接口名稳定。
  *
  * 启动链（任一步失败都抛异常终止，绝不静默降级、绝不加载第二个分片）：
  *   FabricLoader -> minecraft 版本串 -> RuntimeVersion.detect()（节点/族/Java）
@@ -19,12 +20,13 @@ import java.nio.file.Path;
  *     -> AdapterLoader.load(gameDir, rv, manifest)
  *     -> handle.initialize()（反射宽松匹配：onInitialize() -> onInitialize(Object) -> onInitialize(RuntimeVersion)）
  */
-public final class UniversalEntrypoint {
+public final class UniversalEntrypoint implements ModInitializer {
 
     public UniversalEntrypoint() {
     }
 
-    /** Fabric 调用的入口，签名与 ModInitializer#onInitialize 一致。 */
+    /** Fabric 调用的入口（ModInitializer#onInitialize）。 */
+    @Override
     public void onInitialize() {
         RuntimeVersion rv;
         try {

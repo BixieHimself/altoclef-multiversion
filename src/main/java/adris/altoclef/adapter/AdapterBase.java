@@ -1,5 +1,6 @@
 package adris.altoclef.adapter;
 
+import adris.altoclef.multiversion.jeibridge.FabricNetworkingBridge;
 import adris.altoclef.multiversion.jeibridge.JeiCapabilityState;
 import adris.altoclef.multiversion.jeibridge.JeiProbeFacadeImpl;
 import adris.altoclef.multiversion.serverdata.RecipeSnapshotBuilder;
@@ -89,6 +90,7 @@ public final class AdapterBase {
     private volatile RegistrySnapshotBuilder registryBuilder;
     private volatile JeiCapabilityState jeiState;
     private volatile JeiProbeFacadeImpl jeiProbe;
+    private volatile FabricNetworkingBridge networkBridge;
     private volatile Object shellAdapter;
     private final AtomicBoolean initialized = new AtomicBoolean(false);
 
@@ -137,14 +139,33 @@ public final class AdapterBase {
 
         try {
             JeiCapabilityState state = new JeiCapabilityState();
-            JeiProbeFacadeImpl probe = new JeiProbeFacadeImpl(state, null);
+            // 真实网络实现：注册 fabric:recipe_sync 接收器、观察 jei:* 能力位、
+            // 订阅 INIT/JOIN/DISCONNECT、安装核心事件桥；任一步失败只降级不阻断启动。
+            FabricNetworkingBridge net = new FabricNetworkingBridge(nodeId, state);
+            net.install();
+            this.networkBridge = net;
+            JeiProbeFacadeImpl probe = new JeiProbeFacadeImpl(state, net.bridge());
             this.jeiState = state;
             this.jeiProbe = probe;
-            // 只做本地状态初始化：不 registerGlobalReceiver、不声明 channel、不发 request_cheat_permission。
-            log("JEI 能力探测已初始化（仅本地状态，channel 未声明，配方来源恒 vanilla/fabric:recipe_sync="
+            log("网络桥已安装（fabric:recipe_sync + JEI 能力垫片 + 核心事件桥，配方来源恒 vanilla/fabric:recipe_sync="
                     + probe.recipesComeFromVanillaOrFabricSync() + "）");
         } catch (Throwable t) {
-            log("JEI 能力探测初始化失败，按 ABSENT 处理: " + describe(t));
+            log("网络桥安装失败，按 ABSENT 处理（vanilla 展示数据仍可用）: " + describe(t));
+        }
+
+        // 离线保底：壳 jar 内若带 recipe-fallback/recipe-fallback-<node>.json 就先装一版，
+        // 之后 vanilla 包 / fabric:recipe_sync 到达时按 generation 覆盖（保底永不覆盖在线真值）。
+        try {
+            RecipeSnapshotBuilder rb = recipeBuilder;
+            ServerDataSnapshotStore st = store;
+            if (rb != null && st != null) {
+                ServerDataEvents.fallbackArrived(rb.fromFallbackBundle(
+                        AdapterBase.class.getClassLoader(),
+                        "recipe-fallback/recipe-fallback-" + nodeId + ".json",
+                        st.currentTick()));
+            }
+        } catch (Throwable t) {
+            log("离线保底加载失败（不影响在线路径）: " + describe(t));
         }
 
         installShellFacade();

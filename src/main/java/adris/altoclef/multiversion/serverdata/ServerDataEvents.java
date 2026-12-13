@@ -133,6 +133,19 @@ public final class ServerDataEvents {
         }
     }
 
+    /** 离线保底清单加载完成：提交整表并发布 RECIPES_UPDATED，来源 FALLBACK_JSON（ID 不可信）。 */
+    public static void fallbackArrived(ServerDataSnapshot snap) {
+        if (store == null || snap == null || snap.generation() <= store.generation()) {
+            return;
+        }
+        try {
+            store.publishRecipes(snap);
+            publish(EventApi.Events.RECIPES_UPDATED, snap);
+        } catch (Throwable t) {
+            log("fallbackArrived 失败，保留上一代快照", t);
+        }
+    }
+
     /**
      * fabric:recipe_sync（1.21.10+）解码完成：只接收已解码的 FacadeTypes.RecipeEntry，
      * 含真实配方 ID，覆盖 VANILLA_BOOK 展示表。刻意不提供任何接收 JEI DTO 的重载。

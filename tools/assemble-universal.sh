@@ -118,6 +118,21 @@ while IFS= read -r node; do
   else rm -f "$WORK/shell/adapters/altoclef-adapter-$node.jar"; echo "  - adapters/altoclef-adapter-$node.jar (缺失，未入包)"; fi
 done < <(python3 -c 'import json,sys;print("\n".join(json.load(open(sys.argv[1]))["nodes"]))' "$LOCK")
 
+# ---- 3.5 离线保底配方清单（可选）：由 gen-recipe-fallback.py 按版本产出，注入 recipe-fallback/ ----
+FALLBACK_SRC="${FALLBACK_DIR:-$STAGING/recipe-fallback}"
+mkdir -p "$WORK/shell/recipe-fallback"
+if [ -d "$FALLBACK_SRC" ]; then
+  for f in "$FALLBACK_SRC"/recipe-fallback-*.json; do
+    [ -s "$f" ] || continue
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1],encoding="utf-8")); assert isinstance(d.get("entries"),list), "缺 entries 数组"' "$f" \
+      || { echo "::error::保底清单格式错误 $f" >&2; exit 3; }
+    cp -f "$f" "$WORK/shell/recipe-fallback/$(basename "$f")"
+    echo "  + recipe-fallback/$(basename "$f")"
+  done
+else
+  echo "  - 无离线保底目录 $FALLBACK_SRC（在线数据路径不受影响）"
+fi
+
 # ---- 4. 重打包为单一交付 jar（确定性：固定时间戳与顺序）----
 if [ "$COMPLETE" = "true" ]; then
   FINAL="$DIST/altoclef-universal-$VERSION.jar"

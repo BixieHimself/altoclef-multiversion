@@ -16,9 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // 26.3 大分叉：目标类 InGameHud → Hud，注入点 render → extractRenderState(GuiGraphicsExtractor, DeltaTracker, …)
 // static_verified（方法名/类名），待 :26.3:runClient 实证；完整描述符与包路径须 javap MC 26.3 jar 后定稿，
 // 本分支故意不写未核实类型，避免编造描述符导致 26.3:compileJava 失败；require=0 保证不注入也不崩
-@Mixin(net.minecraft.client.gui.Hud.class)
+//$$ @Mixin(targets = "net.minecraft.client.gui.Hud", remap = false)
 //#else
-//$$ @Mixin(InGameHud.class)
+@Mixin(InGameHud.class)
 //#endif
 public final class ClientUIMixin {
     //#if MC >= 26030

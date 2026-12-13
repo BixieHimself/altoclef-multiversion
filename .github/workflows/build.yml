@@ -395,13 +395,15 @@ jobs:
             tail -40 tasks.txt
             exit 1
           fi
-          if grep -qE '^(remapJar|downgradeJar|replaceJar|remapSourcesJar)\b' tasks.txt; then
-            echo "::error::modern 命中 remap 类任务: $(grep -E '^(remapJar|downgradeJar|replaceJar|remapSourcesJar)\b' tasks.txt | tr '\n' ' ' | cut -c1-800)" >&2; exit 1; fi
+          if grep -qE '^(remapJar|replaceJar|remapSourcesJar)\b' tasks.txt; then
+            echo "::error::modern 命中 remap 类任务: $(grep -E '^(remapJar|replaceJar|remapSourcesJar)\b' tasks.txt | tr '\n' ' ' | cut -c1-800)" >&2; exit 1; fi
+          # downgradeJar 由 jvmdowngrader 插件在所有节点注册，存在不等于进入构建图；下方 graph 断言才是判据。
           ./gradlew ":${{ matrix.mc }}:build" --dry-run -Ptarget=modern --no-daemon -q $BARITONE_ARGS > graph.txt 2> graph.err
           rc=$?
           [ "$rc" -eq 0 ] || { echo "::error::modern dry-run rc=$rc: $(tail -12 graph.err | tr '\n' ' ' | cut -c1-800)"; exit 1; }
           grep -q ':jar' graph.txt || { echo "::error::modern build 未依赖 jar; graph: $(head -30 graph.txt | tr '\n' ' ' | cut -c1-800)" >&2; exit 1; }
-          ! grep -qE 'remapJar|downgradeJar|replaceJar' graph.txt
+          if grep -qE 'remapJar|downgradeJar|replaceJar' graph.txt; then
+            echo "::error::modern build 图含 remap/downgrade 任务: $(grep -E 'remapJar|downgradeJar|replaceJar' graph.txt | tr '\n' ' ' | cut -c1-800)" >&2; exit 1; fi
           python3 - <<'PY'
           import json,re
           d=json.load(open("src/main/resources/fabric.mod.json",encoding="utf-8")) if __import__("os").path.exists("src/main/resources/fabric.mod.json") else {}

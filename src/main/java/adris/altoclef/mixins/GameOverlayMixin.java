@@ -12,9 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#if MC >= 26030
 // 26.3 目标类 InGameHud → Hud；方法名 setOverlayMessage 未变（N 线中置信、static_verified）
 // 待 :26.3:runClient 实证，require=0 防止 26.3 上未注入即启动失败
-@Mixin(net.minecraft.client.gui.Hud.class)
+//$$ @Mixin(targets = "net.minecraft.client.gui.Hud", remap = false)
 //#else
-//$$ @Mixin(InGameHud.class)
+@Mixin(InGameHud.class)
 //#endif
 public class GameOverlayMixin {
 

@@ -62,12 +62,9 @@ tasks.withType<AbstractArchiveTask>().configureEach {
 tasks.jar {
     archiveBaseName.set("altoclef-universal")
     archiveClassifier.set("")
-    // 分片与清单、mixin config 已在 src/main/resources 中，随 jar 打包。
-    from("src/main/resources") {
-        include("adapters/**")
-        include("*.mixins.json")
-        include("fabric.mod.json")
-    }
+    // src/main/resources 已由 java 插件的 processResources 进入 jar；
+    // 再 from(...) 会让 mixin config 等条目重复，Gradle 9.8 默认无 duplicatesStrategy 直接失败。
+    // adapters/manifest.json、两个 *.mixins.json、fabric.mod.json 均随默认资源打包。
     manifest {
         attributes(
             "Implementation-Title" to "AltoClef Universal Shell",

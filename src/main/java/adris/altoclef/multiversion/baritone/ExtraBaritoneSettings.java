@@ -47,6 +47,7 @@ public final class ExtraBaritoneSettings {
     private final List<BiFunction<Double, BlockPos, Double>> globalHeuristics = new ArrayList<>();
     private boolean flowingWaterPass;
     private boolean interactionPaused;
+    private boolean canWalkOnEndPortal;
 
     private static Object real() {
         if (!checked) {
@@ -78,6 +79,7 @@ public final class ExtraBaritoneSettings {
     private static final Class<?>[] NONE = new Class<?>[0];
     private static final Class<?>[] BOOL = new Class<?>[]{boolean.class};
     private static final Class<?>[] PREDICATE = new Class<?>[]{Predicate.class};
+    private static final Class<?>[] BLOCKPOS = new Class<?>[]{BlockPos.class};
 
     @SuppressWarnings("unchecked")
     private static <T> T pick(String name, T local) {
@@ -170,7 +172,33 @@ public final class ExtraBaritoneSettings {
     }
 
     public void canWalkOnEndPortal(boolean value) {
+        canWalkOnEndPortal = value;
         call("canWalkOnEndPortal", BOOL, value);
+    }
+
+    public boolean isCanWalkOnEndPortal() {
+        Object v = invoke("isCanWalkOnEndPortal", NONE);
+        return v instanceof Boolean b ? b : canWalkOnEndPortal;
+    }
+
+    /** 无 hooks 时按本地登记的 avoid 规则判断，保持 canBreak/canPlace 语义不丢。 */
+    public boolean shouldAvoidBreaking(BlockPos pos) {
+        Object v = invoke("shouldAvoidBreaking", BLOCKPOS, pos);
+        if (v instanceof Boolean b) return b;
+        if (blocksToAvoidBreaking.contains(pos)) return true;
+        for (Predicate<BlockPos> p : breakAvoiders) {
+            if (p.test(pos)) return true;
+        }
+        return false;
+    }
+
+    public boolean shouldAvoidPlacingAt(BlockPos pos) {
+        Object v = invoke("shouldAvoidPlacingAt", BLOCKPOS, pos);
+        if (v instanceof Boolean b) return b;
+        for (Predicate<BlockPos> p : placeAvoiders) {
+            if (p.test(pos)) return true;
+        }
+        return false;
     }
 
     public void configurePlaceBucketButDontFall(boolean value) {

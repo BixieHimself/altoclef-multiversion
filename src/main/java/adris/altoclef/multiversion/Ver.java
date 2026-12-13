@@ -7,7 +7,6 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ArmorItem;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemCooldownManager;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
@@ -97,7 +96,7 @@ public final class Ver {
     }
 
     /** ItemCooldownManager#isCoolingDown 在 1.21+ 收 ItemStack，旧版收 Item。 */
-    public static boolean isCoolingDown(ItemCooldownManager manager, Item item) {
+    public static boolean isCoolingDown(Object manager, Item item) {
         if (manager == null || item == null) return false;
         for (Method m : manager.getClass().getMethods()) {
             if (!m.getName().equals("isCoolingDown") || m.getParameterCount() != 1) continue;

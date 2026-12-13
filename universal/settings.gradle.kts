@@ -13,7 +13,10 @@ pluginManagement {
 
 dependencyResolutionManagement {
     // 壳只依赖 Fabric Loader 与 Mixin 的 API jar（compileOnly），全部可在 maven.fabricmc.net 取到。
+    // 注意：org.spongepowered:mixin 的真身在 Sponge 官方仓库；Maven Central 上同名坐标是
+    // 554 字节的占位假货，必须排在 mavenCentral 之前（root 构建由 root.gradle.kts 提供该仓库）。
     repositories {
+        maven("https://repo.spongepowered.org/repository/maven-public/")
         maven("https://maven.fabricmc.net")
         mavenCentral()
     }

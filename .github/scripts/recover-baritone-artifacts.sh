@@ -69,8 +69,14 @@ while IFS=$'\t' read -r mc aid url; do
   if ! curl -sL "${AUTH[@]}" "$url" -o "$TMP/$mc.zip"; then echo "::warning::$mc 下载失败"; continue; fi
   if ! unzip -tq "$TMP/$mc.zip" >/dev/null 2>&1; then echo "::warning::$mc zip 损坏，跳过"; continue; fi
   mkdir -p "$TMP/x-$mc" && (cd "$TMP/x-$mc" && unzip -oq "$TMP/$mc.zip")
+  # artifact 内是标准 maven 树（cabaletta/baritone-unoptimized-fabric/<mc>/...），
+  # 直接合并到 local-maven 根；旧实现误把它塞进 $BASE/$mc 造成多套一层（Runner 实证）。
   mkdir -p "$BASE/$mc"
-  cp -r "$TMP/x-$mc"/. "$BASE/$mc"/
+  if [ -d "$TMP/x-$mc/cabaletta/baritone-unoptimized-fabric/$mc" ]; then
+    cp -r "$TMP/x-$mc/cabaletta/baritone-unoptimized-fabric/$mc"/. "$BASE/$mc"/
+  else
+    cp -r "$TMP/x-$mc"/. "$REPO_DIR"/
+  fi
   if [ -s "$BASE/$mc/baritone-unoptimized-fabric-$mc.jar" ]; then
     echo "[SCRIPT] $mc 恢复完成"
     recovered=$((recovered+1))

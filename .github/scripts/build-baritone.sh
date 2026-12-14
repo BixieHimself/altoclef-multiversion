@@ -314,6 +314,33 @@ else
   echo "::notice::${mc} 无 patches_repo，走上游 lock.sha 直构（remote 节点）"
 fi
 
+# ---- 4b. 本地预热依赖注入上游构建（用户口径：依赖落地，不再每次打 Maven Central 触发 429）----
+# 上游 clone 的 baritone 不读本仓 build.gradle/settings.gradle.kts，故用 Gradle init script 把
+# warm-deps.sh 预取的 local-maven 提到所有 project / buildscript / pluginManagement 仓库首位。
+LOCAL_MAVEN="$(cd "$(dirname "$workdir")" 2>/dev/null && pwd)/local-maven"
+if [ ! -d "$LOCAL_MAVEN" ]; then LOCAL_MAVEN="$(pwd)/local-maven"; fi
+INIT_GRADLE="$out/local-repo-init.gradle"
+mkdir -p "$out"
+if [ -d "$LOCAL_MAVEN" ]; then
+  cat > "$INIT_GRADLE" <<EOF
+// 自动生成：把预热依赖仓库注入上游 baritone 构建，避免冷缓存 429
+def warmed = new File("${LOCAL_MAVEN}").toURI()
+gradle.beforeSettings { st ->
+    try { st.pluginManagement.repositories.maven { url = warmed; name = 'LocalWarmedDeps' } } catch (Throwable ignored) {}
+}
+gradle.allprojects { pr ->
+    try { pr.buildscript.repositories.maven { url = warmed; name = 'LocalWarmedDeps' } } catch (Throwable ignored) {}
+    try { pr.repositories.maven { url = warmed; name = 'LocalWarmedDeps' } } catch (Throwable ignored) {}
+}
+EOF
+  INIT_ABS="$(cd "$(dirname "$INIT_GRADLE")" && pwd)/$(basename "$INIT_GRADLE")"
+  GRADLE_INIT=(-I "$INIT_ABS")
+  echo "::notice::上游构建注入预热仓库: $LOCAL_MAVEN (init=$INIT_ABS)"
+else
+  GRADLE_INIT=()
+  echo "::warning::无 local-maven，上游构建按原仓库解析（429 退避重试仍生效）"
+fi
+
 # ---- 5. wrapper / MC / JDK 契约断言（防上游漂移）----
 WRAPPER_VER="$(grep -oE 'gradle-[0-9]+\.[0-9]+(\.[0-9]+)?(-[a-z]+)?' "$workdir/gradle/wrapper/gradle-wrapper.properties" | head -1 || true)"
 echo "upstream wrapper=${WRAPPER_VER:-<unknown>}（上游 ./gradlew 自解析，不要求与本仓 9.8.0 一致；仅记录不拦截）"
@@ -332,7 +359,7 @@ grep -q 'unoptimizedJar' "$workdir/fabric/build.gradle" \
 # 且由"产物存在/zip 完整/BaritoneAPI.class/补丁 hook/class major"五级断言 fail-closed 兜底，
 # 并不回退到 :fabric:build/:fabric:jar，原语义不变。
 for _attempt in 1 2 3; do
-  if ( cd "$workdir" && ./gradlew :fabric:tasks --all --no-daemon -q > tasks.txt 2> tasks-err.txt ); then break; fi
+  if ( cd "$workdir" && ./gradlew "${GRADLE_INIT[@]}" :fabric:tasks --all --no-daemon -q > tasks.txt 2> tasks-err.txt ); then break; fi
   echo "::warning:::fabric:tasks --all 第 $_attempt 次失败（多为 429），$((_attempt*20))s 后重试"
   tail -6 "$workdir/tasks-err.txt" >&2 || true
   [ "$_attempt" -lt 3 ] && sleep $((_attempt*20))
@@ -357,7 +384,7 @@ echo "selected task: :fabric:$TASK（未混淆；proguard 之后不可用于本�
 # 对仓库限流做 3 次退避重试；失败判定不变，仍由后续五级产物断言 fail-closed。
 BUILD_OK=0
 for _r in 1 2 3; do
-  if ( cd "$workdir" && ./gradlew ":fabric:${TASK}" --no-daemon --stacktrace -Pmod_version="${bver}${suffix}" )        > "$out/remap-${_r}.log" 2>&1; then BUILD_OK=1; break; fi
+  if ( cd "$workdir" && ./gradlew "${GRADLE_INIT[@]}" ":fabric:${TASK}" --no-daemon --stacktrace -Pmod_version="${bver}${suffix}" )        > "$out/remap-${_r}.log" 2>&1; then BUILD_OK=1; break; fi
   echo "::warning:::fabric:remapJar 第 $_r 次失败，$((_r*30))s 后重试" >&2
   tail -20 "$out/remap-${_r}.log" >&2 || true
   [ "$_r" -lt 3 ] && sleep $((_r*30))

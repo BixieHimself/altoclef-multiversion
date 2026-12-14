@@ -389,7 +389,11 @@ for _r in 1 2 3; do
   tail -20 "$out/remap-${_r}.log" >&2 || true
   [ "$_r" -lt 3 ] && sleep $((_r*30))
 done
-[ "$BUILD_OK" -eq 1 ] || die ":fabric:remapJar 构建失败（3 次重试均失败）"
+if [ "$BUILD_OK" -ne 1 ]; then
+  echo "::error::remapJar 首因: $(grep -aE 'What went wrong|Could not|error:|FAILURE|429|Too Many Requests|Caused by' "$out/remap-1.log" 2>/dev/null | head -10 | tr '\n' ' ' | cut -c1-1400)" >&2
+  echo "::error::tasks 探测首因: $(grep -aE 'What went wrong|Could not|error:|FAILURE|429|Too Many Requests|Caused by' "$workdir/tasks-err.txt" 2>/dev/null | head -8 | tr '\n' ' ' | cut -c1-1000)" >&2
+  die ":fabric:remapJar 构建失败（3 次重试均失败）"
+fi
 
 # ---- 8. 定位产物（remapJar 无 classifier，落 fabric/build/libs；dist/ 为 proguard 后产物，不取）----
 # 上游 26.3 实测产物名为 baritone-fabric-<ver>.jar（archives_base_name=baritone，Unimined 命名），

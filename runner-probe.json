@@ -1,0 +1,560 @@
+{
+  "schema": "altoclef.probe/1",
+  "checked_at": "2026-12-14T22:13:19Z",
+  "runner": "Linux",
+  "commit": "1b30bc1df28a3e87b30fccf337c1e3810219e918",
+  "event": "workflow_dispatch",
+  "write_back_allowed": false,
+  "controls": {
+    "P01_cabaletta": "200",
+    "P18_mirancz": "200",
+    "all_ok": true
+  },
+  "probes": {
+    "P01": {
+      "id": "P01",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 6475,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "control",
+        "checked_at": "2026-12-14T22:13:19Z"
+      }
+    },
+    "P18": {
+      "id": "P18",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/MiranCZ/maven",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 15201,
+        "final_url": "https://api.github.com/repos/MiranCZ/maven",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "control",
+        "checked_at": "2026-12-14T22:13:19Z"
+      }
+    },
+    "P02": {
+      "id": "P02",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.11.3",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21372,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.11.3",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.11.3.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P03": {
+      "id": "P03",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.12.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21367,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.12.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.12.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P04": {
+      "id": "P04",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.13.1",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21607,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.13.1",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.13.1.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P05": {
+      "id": "P05",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.14.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 20714,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.14.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.14.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P06": {
+      "id": "P06",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.15.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21630,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.15.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.15.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P07": {
+      "id": "P07",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.16.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21366,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.16.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.16.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P08": {
+      "id": "P08",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.17.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21364,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.17.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.17.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P09": {
+      "id": "P09",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.18.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21354,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.18.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.18.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P10": {
+      "id": "P10",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.19.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21359,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.19.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.19.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P11": {
+      "id": "P11",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.20.0",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 21570,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.20.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "release",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "asset_name_expected": "baritone-unoptimized-fabric-1.20.0.jar",
+      "asset_count": 13,
+      "asset_name_ok": true
+    },
+    "P12": {
+      "id": "P12",
+      "status": "missing",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.13.0",
+        "http": 404,
+        "content_type": "application/json",
+        "size_download": 133,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/releases/tags/v1.13.0",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 404,
+        "role": "negative_control",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "negative_control": "passed"
+      }
+    },
+    "P13": {
+      "id": "P13",
+      "status": "html_instead_of_artifact",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-1.20.0.jar",
+        "http": 200,
+        "content_type": "text/html",
+        "size_download": 5061920,
+        "final_url": "https://release-assets.githubusercontent.com/github-production-release-asset/143175496/f66e869d-ab36-488f-9ba0-79769e9f4101?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-14T23%3A12%3A10Z&rscd=attachment%3B+filename%3Dbaritone-unoptimized-fabric-1.20.0.jar&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-14T22%3A12%3A01Z&ske=2026-12-14T23%3A12%3A10Z&sks=b&skv=2018-11-09&sig=VlqslUdokyHkKU3CvIB45amE5IqF1u267YkIKgBTWXk%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzI4NjcwMywibmJmIjoxNzk3Mjg2NDAzLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.gC4A1M06z0haVzFo5P5FZa-c6aSGDVoUtVqurVwboYY&response-content-disposition=attachment%3B%20filename%3Dbaritone-unoptimized-fabric-1.20.0.jar&response-content-type=application%2Foctet-stream",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "artifact",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "positive_note": "正向条目未达 available（html_instead_of_artifact），下游按 self_build 处理"
+      }
+    },
+    "P14": {
+      "id": "P14",
+      "status": "html_instead_of_artifact",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/checksums.txt",
+        "http": 200,
+        "content_type": "text/html",
+        "size_download": 918,
+        "final_url": "https://release-assets.githubusercontent.com/github-production-release-asset/143175496/e2bf9791-f78b-4fbb-9c5d-2be7c88f771d?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-12-14T23%3A08%3A33Z&rscd=attachment%3B+filename%3Dchecksums.txt&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-12-14T22%3A08%3A02Z&ske=2026-12-14T23%3A08%3A33Z&sks=b&skv=2018-11-09&sig=MV%2FO3xTFRMkQ5mD7swE6RzQPvnrQsrfZrDfhspR6cFg%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc5NzI4NjcwNCwibmJmIjoxNzk3Mjg2NDA0LCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.6yZEeKPFC4I1N5SjK1UsuakPzCG-Ac2AMuLW32tYXUQ&response-content-disposition=attachment%3B%20filename%3Dchecksums.txt&response-content-type=application%2Foctet-stream",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "artifact",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "positive_note": "正向条目未达 available（html_instead_of_artifact），下游按 self_build 处理"
+      }
+    },
+    "P15": {
+      "id": "P15",
+      "status": "missing",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-26.3.jar",
+        "http": 404,
+        "content_type": "text/plain",
+        "size_download": 9,
+        "final_url": "https://github.com/cabaletta/baritone/releases/download/v1.20.0/baritone-unoptimized-fabric-26.3.jar",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 404,
+        "role": "negative_control",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "negative_control": "passed"
+      }
+    },
+    "P16": {
+      "id": "P16",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/actions/artifacts?per_page=100",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 68596,
+        "final_url": "https://api.github.com/repos/cabaletta/baritone/actions/artifacts?per_page=100",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "actions",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "artifact_count": 100,
+      "names": [
+        "Artifacts",
+        "Mappings"
+      ],
+      "ttl_days_observed": [
+        90
+      ]
+    },
+    "P17": {
+      "id": "P17",
+      "status": "html_instead_of_artifact",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/cabaletta/baritone/actions/artifacts/16777276212/zip",
+        "http": 200,
+        "content_type": "text/html",
+        "size_download": 7861176,
+        "final_url": "https://productionresultssa14.blob.core.windows.net/actions-results/0b52cf01-5b6d-84e5-80a9-4d40f37f9bc4/workflow-job-run-adc7a4f7-eddf-5cae-b9c2-bb0981593ff1/artifacts/314ae71b8c8dc9c952f0ffc58e35e6d9a41b5cf4756471c7cab0c9476cd5d20b.zip?rscd=attachment%3B+filename%3D%22Artifacts.zip%22&rsct=application%2Fzip&se=2026-12-14T22%3A23%3A24Z&sig=nrR8KNStykY0oqaPhH2cdjHK8MKHBqyoiUrje0Rnj4I%3D&ske=2026-12-14T23%3A59%3A50Z&skoid=ca7593d4-ee42-46cd-af88-8b886a2f84eb&sks=b&skt=2026-12-14T19%3A59%3A50Z&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skv=2025-11-05&sp=r&spr=https&sr=b&st=2026-12-14T22%3A13%3A19Z&sv=2025-11-05",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "actions",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "positive_note": "正向条目未达 available（html_instead_of_artifact），下游按 self_build 处理"
+      }
+    },
+    "P19": {
+      "id": "P19",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/MiranCZ/maven/git/trees/main?recursive=1",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 51026,
+        "final_url": "https://api.github.com/repos/MiranCZ/maven/git/trees/main?recursive=1",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "tree",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "truncated": false,
+      "target_in_tree": true
+    },
+    "P20": {
+      "id": "P20",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/MiranCZ/maven/contents/cabaletta/baritone-unoptimized-fabric/maven-metadata-local.xml",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 1505,
+        "final_url": "https://api.github.com/repos/MiranCZ/maven/contents/cabaletta/baritone-unoptimized-fabric/maven-metadata-local.xml",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "metadata",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "release": null,
+      "dynamic_version_allowed": false
+    },
+    "P24": {
+      "id": "P24",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/MiranCZ/baritone_altoclef/contents/patches?ref=1.21.4",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 3963,
+        "final_url": "https://api.github.com/repos/MiranCZ/baritone_altoclef/contents/patches?ref=1.21.4",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "patches",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "patch_names": [
+        "0001-Add-altoclef-options.patch",
+        "0002-AltoClef-changes.patch",
+        "0003-BuilderProcess-changes.patch",
+        "0004-Properties-changes.patch"
+      ],
+      "count": 4
+    },
+    "P25": {
+      "id": "P25",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://api.github.com/repos/MiranCZ/baritone_altoclef/releases",
+        "http": 200,
+        "content_type": "application/json",
+        "size_download": 2,
+        "final_url": "https://api.github.com/repos/MiranCZ/baritone_altoclef/releases",
+        "control": "P01(cabaletta/baritone)=200",
+        "expect": 200,
+        "role": "releases",
+        "checked_at": "2026-12-14T22:13:19Z"
+      },
+      "is_empty_list": true
+    },
+    "P21": {
+      "id": "P21",
+      "status": "available",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar",
+        "http": 200,
+        "content_type": "application/java-archive",
+        "size_download": 1814466,
+        "final_url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar",
+        "control": "P18(MiranCZ/maven)=200",
+        "expect": 200,
+        "role": "pages",
+        "checked_at": "2026-12-14T22:13:19Z"
+      }
+    },
+    "P22": {
+      "id": "P22",
+      "status": "missing",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.4/baritone-unoptimized-fabric-1.21.4.jar",
+        "http": 404,
+        "content_type": "text/html",
+        "size_download": 9379,
+        "final_url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.4/baritone-unoptimized-fabric-1.21.4.jar",
+        "control": "P18(MiranCZ/maven)=200",
+        "expect": 404,
+        "role": "negative_control",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "negative_control": "passed"
+      }
+    },
+    "P23": {
+      "id": "P23",
+      "status": "missing",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/26.3/baritone-unoptimized-fabric-26.3.jar",
+        "http": 404,
+        "content_type": "text/html",
+        "size_download": 9379,
+        "final_url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/26.3/baritone-unoptimized-fabric-26.3.jar",
+        "control": "P18(MiranCZ/maven)=200",
+        "expect": 404,
+        "role": "negative_control",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "negative_control": "passed"
+      }
+    },
+    "P26": {
+      "id": "P26",
+      "status": "missing",
+      "evidence": {
+        "source": "curl raw HTTP",
+        "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized/1.21.1/",
+        "http": 404,
+        "content_type": "text/html",
+        "size_download": 9379,
+        "final_url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized/1.21.1/",
+        "control": "P18(MiranCZ/maven)=200",
+        "expect": 404,
+        "role": "negative_control",
+        "checked_at": "2026-12-14T22:13:19Z",
+        "negative_control": "passed"
+      }
+    }
+  },
+  "nodes": {
+    "1.21.1": {
+      "selected": "remote",
+      "mirancz": "available",
+      "official_release": "available",
+      "source": "MiranCZ/baritone_altoclef patched dist"
+    },
+    "1.21.3": {
+      "selected": "remote",
+      "mirancz": "missing",
+      "official_release": "available",
+      "probe": "P02"
+    },
+    "1.21.4": {
+      "selected": "self_build",
+      "mirancz": "missing",
+      "official_release": "available",
+      "source": "self_build_from_locked_branch"
+    },
+    "1.21.5": {
+      "selected": "remote",
+      "mirancz": "missing",
+      "official_release": "available",
+      "probe": "P03"
+    },
+    "1.21.8": {
+      "selected": "remote",
+      "mirancz": "missing",
+      "official_release": "available",
+      "probe": "P04"
+    },
+    "1.21.10": {
+      "selected": "remote",
+      "mirancz": "missing",
+      "official_release": "available",
+      "probe": "P06"
+    },
+    "1.21.11": {
+      "selected": "remote",
+      "mirancz": "missing",
+      "official_release": "available",
+      "probe": "P08"
+    },
+    "26.1": {
+      "selected": "self_build",
+      "mirancz": "missing",
+      "official_release": "missing",
+      "source": "self_build (26.x 无按 MC 命名的官方 Release asset)"
+    },
+    "26.2": {
+      "selected": "self_build",
+      "mirancz": "missing",
+      "official_release": "missing",
+      "source": "self_build (26.x 无按 MC 命名的官方 Release asset)"
+    },
+    "26.3": {
+      "selected": "self_build",
+      "mirancz": "missing",
+      "official_release": "missing",
+      "source": "self_build (26.x 无按 MC 命名的官方 Release asset)"
+    }
+  },
+  "negative_controls": [
+    "P12",
+    "P15",
+    "P22",
+    "P23",
+    "P26"
+  ],
+  "problems": [],
+  "result": "pass"
+}

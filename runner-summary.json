@@ -1,0 +1,288 @@
+{
+  "run_id": "49404698395",
+  "legend": "[RUNNER]=真实输出解析; [SCRIPT]=本地文件/日志判定; null=未产出日志，不得视为通过",
+  "gradle_result_counts": {
+    "BUILD SUCCESSFUL": 3,
+    "BUILD FAILED": 5,
+    "note": "统计范围为 diag/*.log；0/0 表示日志缺失，非‘全绿’"
+  },
+  "what_went_wrong_first_line": {
+    "config_projects_all": null,
+    "compile_1.21.4_legacy": null,
+    "compile_26.3_modern": "Execution failed for task ':1.21.10:compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').",
+    "compile_1.21.11_legacy": "Execution failed for task ':1.21.10:compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').",
+    "compile_1.21.1_legacy": "Execution failed for task ':1.21.1:compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin').",
+    "compile_26.1_modern": "Execution failed for task ':1.21.10:compileJava' (registered by plugin class 'org.gradle.api.plugins.JavaBasePlugin')."
+  },
+  "self_build": {
+    "1.21.4": {
+      "leg_rc": "0",
+      "jar_in_local_maven": "baritone-unoptimized-fabric-1.21.4.jar",
+      "verdict": "PASS"
+    },
+    "26.1": {
+      "leg_rc": "0",
+      "jar_in_local_maven": "baritone-unoptimized-fabric-26.1.jar",
+      "verdict": "PASS"
+    },
+    "26.2": {
+      "leg_rc": "0",
+      "jar_in_local_maven": "baritone-unoptimized-fabric-26.2.jar",
+      "verdict": "PASS"
+    },
+    "26.3": {
+      "leg_rc": "0",
+      "jar_in_local_maven": "baritone-unoptimized-fabric-26.3.jar",
+      "verdict": "PASS"
+    }
+  },
+  "self_build_jdk": {
+    "1.21.4": {
+      "expected": "temurin 21",
+      "actual": "temurin 21 (leg 内导出 JAVA_HOME_21_X64)"
+    },
+    "26.1": {
+      "expected": "zulu 25 (lock distribution)",
+      "actual": "zulu 25",
+      "matches_lock": "true"
+    },
+    "26.2": {
+      "expected": "zulu 25 (lock distribution)",
+      "actual": "zulu 25",
+      "matches_lock": "true"
+    },
+    "26.3": {
+      "expected": "zulu 25 (lock distribution)",
+      "actual": "zulu 25",
+      "matches_lock": "true"
+    }
+  },
+  "mappings_probe_1_21_11": {
+    "mappings_dependencies": [
+      {
+        "class": "org.gradle.api.internal.artifacts.dependencies.DefaultExternalModuleDependency_Decorated",
+        "coord": "loom:mappings:layered+hash.253056520"
+      }
+    ],
+    "fresh_officialMojangMappings": null,
+    "still_external_fake_coordinate": true,
+    "verdict": "FAIL_STILL_EXTERNAL(loom:mappings:layered+hash.* 被当外部模块解析)",
+    "note": "静态推断：官方 mappings loom.officialMojangMappings() 返回 loom 内部 LayeredMappingsDependency，须原样加入 mappings 配置；toString 后 create(String) 会变外部坐标 → diag17:931"
+  },
+  "local_maven_files": [
+    "cabaletta/baritone-unoptimized-fabric/maven-metadata.xml",
+    "cabaletta/baritone-unoptimized-fabric/1.21.8/REMOTE-origin.json",
+    "cabaletta/baritone-unoptimized-fabric/1.21.8/baritone-unoptimized-fabric-1.21.8.jar",
+    "cabaletta/baritone-unoptimized-fabric/1.21.8/baritone-unoptimized-fabric-1.21.8.jar.sha256",
+    "cabaletta/baritone-unoptimized-fabric/1.21.8/baritone-unoptimized-fabric-1.21.8.pom",
+    "cabaletta/baritone-unoptimized-fabric/1.21.4/BUILD-info.json",
+    "cabaletta/baritone-unoptimized-fabric/1.21.4/baritone-unoptimized-fabric-1.21.4.jar",
+    "cabaletta/baritone-unoptimized-fabric/1.21.4/baritone-unoptimized-fabric-1.21.4.pom",
+    "cabaletta/baritone-unoptimized-fabric/1.21.4/fabric-tasks.txt",
+    "cabaletta/baritone-unoptimized-fabric/1.21.3/REMOTE-origin.json",
+    "cabaletta/baritone-unoptimized-fabric/1.21.3/baritone-unoptimized-fabric-1.21.3.jar",
+    "cabaletta/baritone-unoptimized-fabric/1.21.3/baritone-unoptimized-fabric-1.21.3.jar.sha256",
+    "cabaletta/baritone-unoptimized-fabric/1.21.3/baritone-unoptimized-fabric-1.21.3.pom",
+    "cabaletta/baritone-unoptimized-fabric/26.2/BUILD-info.json",
+    "cabaletta/baritone-unoptimized-fabric/26.2/baritone-unoptimized-fabric-26.2.jar",
+    "cabaletta/baritone-unoptimized-fabric/26.2/baritone-unoptimized-fabric-26.2.pom",
+    "cabaletta/baritone-unoptimized-fabric/26.2/fabric-tasks.txt",
+    "cabaletta/baritone-unoptimized-fabric/1.21.5/REMOTE-origin.json",
+    "cabaletta/baritone-unoptimized-fabric/1.21.5/baritone-unoptimized-fabric-1.21.5.jar",
+    "cabaletta/baritone-unoptimized-fabric/1.21.5/baritone-unoptimized-fabric-1.21.5.jar.sha256",
+    "cabaletta/baritone-unoptimized-fabric/1.21.5/baritone-unoptimized-fabric-1.21.5.pom",
+    "cabaletta/baritone-unoptimized-fabric/26.1/BUILD-info.json",
+    "cabaletta/baritone-unoptimized-fabric/26.1/baritone-unoptimized-fabric-26.1.jar",
+    "cabaletta/baritone-unoptimized-fabric/26.1/baritone-unoptimized-fabric-26.1.pom",
+    "cabaletta/baritone-unoptimized-fabric/26.1/fabric-tasks.txt",
+    "cabaletta/baritone-unoptimized-fabric/26.3/BUILD-info.json",
+    "cabaletta/baritone-unoptimized-fabric/26.3/baritone-unoptimized-fabric-26.3.jar",
+    "cabaletta/baritone-unoptimized-fabric/26.3/baritone-unoptimized-fabric-26.3.pom",
+    "cabaletta/baritone-unoptimized-fabric/26.3/fabric-tasks.txt",
+    "cabaletta/baritone-unoptimized-fabric/1.21.1/REMOTE-origin.json",
+    "cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar",
+    "cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar.sha256",
+    "cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.pom",
+    "cabaletta/baritone-unoptimized-fabric/1.21.10/REMOTE-origin.json",
+    "cabaletta/baritone-unoptimized-fabric/1.21.10/baritone-unoptimized-fabric-1.21.10.jar",
+    "cabaletta/baritone-unoptimized-fabric/1.21.10/baritone-unoptimized-fabric-1.21.10.jar.sha256",
+    "cabaletta/baritone-unoptimized-fabric/1.21.10/baritone-unoptimized-fabric-1.21.10.pom",
+    "cabaletta/baritone-unoptimized-fabric/1.21.11/REMOTE-origin.json",
+    "cabaletta/baritone-unoptimized-fabric/1.21.11/baritone-unoptimized-fabric-1.21.11.jar",
+    "cabaletta/baritone-unoptimized-fabric/1.21.11/baritone-unoptimized-fabric-1.21.11.jar.sha256",
+    "cabaletta/baritone-unoptimized-fabric/1.21.11/baritone-unoptimized-fabric-1.21.11.pom"
+  ],
+  "local_maven_files_note": "local-maven 全量相对路径；应覆盖 10 节点各自的 <artifactId>-<mc>.jar/.pom（self_build 另含 BUILD-info.json/fabric-tasks.txt，remote 另含 .sha256/REMOTE-origin.json）",
+  "local_maven_nodes": {
+    "1.21.1": {
+      "source": "remote",
+      "tag_or_repo": "MiranCZ-maven",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": true,
+      "resolved_by_gradle": true
+    },
+    "1.21.3": {
+      "source": "remote",
+      "tag_or_repo": "v1.12.0",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": true,
+      "resolved_by_gradle": true
+    },
+    "1.21.4": {
+      "source": "self_build",
+      "tag_or_repo": "lock branch (build-baritone.sh)",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": null,
+      "resolved_by_gradle": true
+    },
+    "1.21.5": {
+      "source": "remote",
+      "tag_or_repo": "v1.14.0",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": true,
+      "resolved_by_gradle": true
+    },
+    "1.21.8": {
+      "source": "remote",
+      "tag_or_repo": "v1.15.0",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": true,
+      "resolved_by_gradle": true
+    },
+    "1.21.10": {
+      "source": "remote",
+      "tag_or_repo": "v1.16.0",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": true,
+      "resolved_by_gradle": true
+    },
+    "1.21.11": {
+      "source": "remote",
+      "tag_or_repo": "v1.17.0",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": true,
+      "resolved_by_gradle": true
+    },
+    "26.1": {
+      "source": "self_build",
+      "tag_or_repo": "lock branch (build-baritone.sh)",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": null,
+      "resolved_by_gradle": true
+    },
+    "26.2": {
+      "source": "self_build",
+      "tag_or_repo": "lock branch (build-baritone.sh)",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": null,
+      "resolved_by_gradle": true
+    },
+    "26.3": {
+      "source": "self_build",
+      "tag_or_repo": "lock branch (build-baritone.sh)",
+      "jar": true,
+      "pom": true,
+      "remote_origin_json": null,
+      "resolved_by_gradle": true
+    }
+  },
+  "local_maven_nodes_all_10_resolvable": true,
+  "remote_fetch": {
+    "step_rc": "0",
+    "all_6_remote_ready": true,
+    "detail": {
+      "checked_at": "2026-12-14T22:13:13Z",
+      "ok": 6,
+      "skipped": 0,
+      "failed": 0,
+      "nodes": [
+        {
+          "mc": "1.21.1",
+          "status": "OK",
+          "tag": "",
+          "asset": "baritone-unoptimized-fabric-1.21.1.jar",
+          "http": "",
+          "url": "https://mirancz.github.io/maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar",
+          "sha256": "2fa4a78e5224920840d98ef20156f9fb05812394f1ba95b78e45d628da2a0aae",
+          "jar": "local-maven/cabaletta/baritone-unoptimized-fabric/1.21.1/baritone-unoptimized-fabric-1.21.1.jar"
+        },
+        {
+          "mc": "1.21.3",
+          "status": "OK",
+          "tag": "v1.12.0",
+          "asset": "baritone-unoptimized-fabric-1.12.0.jar",
+          "http": "200",
+          "url": "https://github.com/cabaletta/baritone/releases/download/v1.12.0/baritone-unoptimized-fabric-1.12.0.jar",
+          "sha256": "a5e64ea7d196f7305666b52b2561fff5e8239c0d439ed31fc067ca29113e6911",
+          "jar": "local-maven/cabaletta/baritone-unoptimized-fabric/1.21.3/baritone-unoptimized-fabric-1.21.3.jar"
+        },
+        {
+          "mc": "1.21.5",
+          "status": "OK",
+          "tag": "v1.14.0",
+          "asset": "baritone-unoptimized-fabric-1.14.0.jar",
+          "http": "200",
+          "url": "https://github.com/cabaletta/baritone/releases/download/v1.14.0/baritone-unoptimized-fabric-1.14.0.jar",
+          "sha256": "bb97d15c0bce925a730c3e9f6e35dcc3d4bafe4b14ad6f853682f0f8d28f8a91",
+          "jar": "local-maven/cabaletta/baritone-unoptimized-fabric/1.21.5/baritone-unoptimized-fabric-1.21.5.jar"
+        },
+        {
+          "mc": "1.21.8",
+          "status": "OK",
+          "tag": "v1.15.0",
+          "asset": "baritone-unoptimized-fabric-1.15.0.jar",
+          "http": "200",
+          "url": "https://github.com/cabaletta/baritone/releases/download/v1.15.0/baritone-unoptimized-fabric-1.15.0.jar",
+          "sha256": "d82f590654a901d28a705c0a0f13d916350620301bd86dd33de8c0bcc3a8d5d1",
+          "jar": "local-maven/cabaletta/baritone-unoptimized-fabric/1.21.8/baritone-unoptimized-fabric-1.21.8.jar"
+        },
+        {
+          "mc": "1.21.10",
+          "status": "OK",
+          "tag": "v1.16.0",
+          "asset": "baritone-unoptimized-fabric-1.16.0.jar",
+          "http": "200",
+          "url": "https://github.com/cabaletta/baritone/releases/download/v1.16.0/baritone-unoptimized-fabric-1.16.0.jar",
+          "sha256": "71a984781b03640b69948b89221aeb226346d195f219e86c2f6b24bb4f4810ab",
+          "jar": "local-maven/cabaletta/baritone-unoptimized-fabric/1.21.10/baritone-unoptimized-fabric-1.21.10.jar"
+        },
+        {
+          "mc": "1.21.11",
+          "status": "OK",
+          "tag": "v1.17.0",
+          "asset": "baritone-unoptimized-fabric-1.17.0.jar",
+          "http": "200",
+          "url": "https://github.com/cabaletta/baritone/releases/download/v1.17.0/baritone-unoptimized-fabric-1.17.0.jar",
+          "sha256": "e6a737f4b603b43a17b00285a788d99e5ce0852897dbae7adc347ecc331efc93",
+          "jar": "local-maven/cabaletta/baritone-unoptimized-fabric/1.21.11/baritone-unoptimized-fabric-1.21.11.jar"
+        }
+      ]
+    },
+    "note": "status=FAIL 且 error 含 POLICY_DENIED 表示 403/429 策略拒绝，不是 asset missing"
+  },
+  "upstream_26_3_fabric_tasks": {
+    "remapJar_present": null,
+    "source": "staging-26.3/fabric-tasks.txt",
+    "note": "null=任务表未产出（自建腿失败且 clone 探测失败），不得推断为不存在"
+  },
+  "actionlint": {
+    "log": [
+      "\u001b[90m    | \u001b[0m\u001b[32m        ^~~~\u001b[0m",
+      "\u001b[33m.github/workflows/runner-diagnostics.yml\u001b[0m\u001b[90m:\u001b[0m294\u001b[90m:\u001b[0m9\u001b[90m: \u001b[0m\u001b[1mshellcheck reported issue in this script: SC2086:info:96:61: Double quote to prevent globbing and word splitting\u001b[0m\u001b[90m [shellcheck]",
+      "\u001b[0m\u001b[90m    |",
+      "\u001b[0m\u001b[90m294 | \u001b[0m        run: |",
+      "\u001b[90m    | \u001b[0m\u001b[32m        ^~~~\u001b[0m"
+    ],
+    "note": "空输出=通过；含 'command not found'=安装失败，非 workflow 错误"
+  },
+  "overall": "FAIL_OR_INCOMPLETE(按 3b/3c 段、4b 段与 4-9 段 What went wrong 定位；local_maven_nodes 标出缺哪个节点，mappings_probe_1_21_11 标出 mappings 卡点)"
+}

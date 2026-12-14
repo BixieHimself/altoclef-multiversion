@@ -174,6 +174,12 @@ version = "${project.name}-${project.mod_version}"
 group = project.maven_group
 
 repositories {
+    // 用户口径：依赖先落地到仓库内的 local-maven，再由 CI artifact 分发给 10 个 job，
+    // 避免每次构建并发打 Maven Central 触发 429。probe job 的 warm-deps.sh 负责填充。
+    maven {
+        name = "LocalWarmedDeps"
+        url = file("${rootDir}/local-maven")
+    }
     mavenCentral()
     maven {
         name = "AltoclefBaritoneRepo"

@@ -96,6 +96,16 @@ jobs:
               f.write(f"controls_ok={str(d['controls']['all_ok']).lower()}\n")
               f.write("self_build_nodes=" + ",".join(k for k,v in d["nodes"].items() if v["selected"]!="remote") + "\n")
           PY
+      - name: Warm dependencies into local-maven (single serial fetch)
+        run: bash .github/scripts/warm-deps.sh --repo local-maven
+      - name: Upload local dependency cache
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baritone-deps
+          path: local-maven/
+          retention-days: 30
+          if-no-files-found: warn
       - name: Upload probe.json
         if: always()
         uses: actions/upload-artifact@v4
@@ -181,7 +191,7 @@ jobs:
         if: steps.decide.outputs.build == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-key: baritone-${{ matrix.mc }}-${{ matrix.jdk }}
+          cache-key: altoclef-gradle-shared
       - name: Build unoptimized only (locked commit, :fabric:remapJar only)
         if: steps.decide.outputs.build == 'true'
         env:
@@ -253,7 +263,7 @@ jobs:
           test -n "${JAVA_HOME_21_X64:-}" || echo "::warning::JDK21 由 toolchain 自动发现，请确认日志中 toolchain 解析到 21"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          cache-key: altoclef-legacy-${{ matrix.mc }}
+          cache-key: altoclef-gradle-shared
       - name: Download all same-run baritone artifacts
         uses: actions/download-artifact@v4
         continue-on-error: true
@@ -390,7 +400,7 @@ jobs:
         run: java -version 2>&1 | grep -q 'version "25' || { java -version; exit 1; }
       - uses: gradle/actions/setup-gradle@v4
         with:
-          cache-key: altoclef-modern-${{ matrix.mc }}
+          cache-key: altoclef-gradle-shared
       - name: Download all same-run baritone artifacts
         uses: actions/download-artifact@v4
         continue-on-error: true

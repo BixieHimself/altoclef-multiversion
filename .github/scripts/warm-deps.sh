@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# .github/scripts/warm-deps.sh —— 把高频限流依赖预取到 local-maven 标准 maven 布局。
+#
+# 目的（用户口径）：把依赖下载到本地/别处，使每次构建不再频繁打 Maven Central 触发 429。
+# 本脚本只在 probe job 串行执行一次（带退避重试），产物作为 artifact 分发给下游 10 个 job；
+# build.gradle 的 repositories 首位挂 file 仓库，Gradle 优先命中本地，mavenCentral 仅兜底。
+#
+# 坐标清单来自 Runner 诊断日志中反复出现 429 的 jar；新增坐标只需往 DEPS 里加一行。
+# 生成最小 .pom（Gradle 的 maven 仓库解析对这些 jar 只要求文件存在与路径一致）。
+set -uo pipefail
+
+REPO_DIR="local-maven"
+CENTRAL="https://repo.maven.apache.org/maven2"
+PORTAL="https://plugins.gradle.org/m2"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) REPO_DIR="$2"; shift 2;;
+    -h|--help) sed -n '2,/^set -uo pipefail/p' "$0" | sed '$d'; exit 0;;
+    *) echo "FATAL unknown arg: $1" >&2; exit 2;;
+  esac
+done
+
+DEPS=(
+  "central|com.google.errorprone:error_prone_annotations:2.27.0"
+  "central|com.google.code.gson:gson:2.13.2"
+  "central|io.netty:netty-buffer:4.2.16.Final"
+  "central|com.google.guava:guava:33.4.8-jre"
+  "central|org.apache.commons:commons-lang3:3.17.0"
+  "central|org.ow2.asm:asm:9.7.1"
+  "central|org.ow2.asm:asm-tree:9.7.1"
+  "central|org.spongepowered:mixin:0.8.7"
+)
+
+fetch() {
+  local url="$1" dest="$2"
+  local n
+  for n in 1 2 3 4; do
+    if curl -fsSL --max-time 90 --retry 2 --retry-delay 5 "$url" -o "$dest.tmp"; then
+      mv "$dest.tmp" "$dest"
+      return 0
+    fi
+    echo "::warning::warm-deps 第 $n 次失败: $url"
+    [ "$n" -lt 4 ] && sleep $((n*15))
+  done
+  rm -f "$dest.tmp"
+  return 1
+}
+
+ok=0; fail=0
+for entry in "${DEPS[@]}"; do
+  src="${entry%%|*}"; coord="${entry#*|}"
+  IFS=: read -r group artifact version <<<"$coord"
+  gpath="${group//.//}"
+  base="$CENTRAL"; [ "$src" = "portal" ] && base="$PORTAL"
+  dir="$REPO_DIR/$gpath/$artifact/$version"
+  mkdir -p "$dir"
+  jar="$dir/$artifact-$version.jar"
+  pom="$dir/$artifact-$version.pom"
+  if [ -s "$jar" ] && [ -s "$pom" ]; then echo "[SCRIPT] 已存在 $coord"; ok=$((ok+1)); continue; fi
+  echo "[SCRIPT] 预取 $coord"
+  if fetch "$base/$gpath/$artifact/$version/$artifact-$version.jar" "$jar"; then
+    # 优先官方 pom；无 pom 时写最小占位（依赖元数据由 Gradle 缓存/其它仓库补足）
+    if ! fetch "$base/$gpath/$artifact/$version/$artifact-$version.pom" "$pom"; then
+      cat > "$pom" <<POM
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>$group</groupId><artifactId>$artifact</artifactId><version>$version</version>
+</project>
+POM
+    fi
+    ok=$((ok+1))
+  else
+    echo "::warning::warm-deps 放弃 $coord（mavenCentral 仍作兜底）"
+    rm -f "$jar" "$pom"
+    fail=$((fail+1))
+  fi
+done
+echo "[SCRIPT] warm-deps summary: ok=$ok fail=$fail repo=$REPO_DIR"
+# 非致命：即使个别坐标取不到，也不阻断 probe 与后续流程
+exit 0

@@ -20,7 +20,42 @@ public final class ChatReadMixin {
             at = @At("HEAD")
     )
     private void onChatMessage(SignedMessage message, GameProfile sender, MessageType.Parameters params, CallbackInfo ci) {
-        ChatMessageEvent evt = new ChatMessageEvent(message.getContent().getString(), sender.getName(), MessageTypeVer.getMessageType(params));
+        String senderName = senderName(sender);
+        ChatMessageEvent evt = new ChatMessageEvent(contentOf(message), senderName, MessageTypeVer.getMessageType(params));
         EventBus.publish(evt);
+    }
+
+    /** GameProfile 的 getName() 在较新 authlib 改为 name()；SignedMessage 的 getContent() 亦有变体。 */
+    private static String senderName(Object profile) {
+        for (String n : new String[]{"getName", "name"}) {
+            try {
+                java.lang.reflect.Method m = profile.getClass().getMethod(n);
+                m.setAccessible(true);
+                Object v = m.invoke(profile);
+                if (v != null) return v.toString();
+            } catch (Throwable ignored) { }
+        }
+        return "";
+    }
+
+    private static String contentOf(Object message) {
+        Object content = null;
+        for (String n : new String[]{"getContent", "content"}) {
+            try {
+                java.lang.reflect.Method m = message.getClass().getMethod(n);
+                m.setAccessible(true);
+                content = m.invoke(message);
+                if (content != null) break;
+            } catch (Throwable ignored) { }
+        }
+        if (content == null) return "";
+        try {
+            java.lang.reflect.Method gs = content.getClass().getMethod("getString");
+            gs.setAccessible(true);
+            Object v = gs.invoke(content);
+            return v == null ? "" : v.toString();
+        } catch (Throwable ignored) {
+            return content.toString();
+        }
     }
 }

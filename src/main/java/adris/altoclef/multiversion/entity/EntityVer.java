@@ -33,11 +33,9 @@ public class EntityVer {
 
     @Pattern
     public static Vec3d getPos(Entity entity) {
-        //#if MC >= 12111
+        // Runner 实证：1.21.10 的 Yarn 亦无 getPos()（改名早于 1.21.11），
+        // 故不再按版本宏写死，统一反射按名读取。
         return (Vec3d) Ver.getEntityPosVec(entity);
-        //#else
-        //$$ return entity.getPos();
-        //#endif
     }
 
     @Pattern

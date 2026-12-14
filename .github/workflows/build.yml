@@ -263,6 +263,11 @@ jobs:
           pattern: baritone-*
           merge-multiple: true
           path: local-maven
+      - name: Recover missing baritone coords from history artifacts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+        run: bash .github/scripts/recover-baritone-artifacts.sh --repo local-maven
       - name: Fill remote 6 nodes into local-maven (official release assets)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -393,6 +398,11 @@ jobs:
           pattern: baritone-*
           merge-multiple: true
           path: local-maven
+      - name: Recover missing baritone coords from history artifacts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+        run: bash .github/scripts/recover-baritone-artifacts.sh --repo local-maven
       - name: Fill remote 6 nodes into local-maven (official release assets)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -352,8 +352,17 @@ done
 echo "selected task: :fabric:$TASK（未混淆；proguard 之后不可用于本项目）"
 
 # ---- 7. 只跑 :fabric:remapJar（其依赖 shadowJar dev-shadow；绝不 :fabric:build / :fabric:createDist）----
-( cd "$workdir" && ./gradlew ":fabric:${TASK}" --no-daemon --stacktrace -Pmod_version="${bver}${suffix}" ) \
-  || die ":fabric:remapJar 构建失败"
+# 10 条腿并发时 Maven Central 持续 429，单次失败会让该节点 artifact 缺失，
+# 而 settings 恒 include 10 节点 → 下游所有 job 配置期解析缺的那条坐标全崩（Runner 实证 b2862b9）。
+# 对仓库限流做 3 次退避重试；失败判定不变，仍由后续五级产物断言 fail-closed。
+BUILD_OK=0
+for _r in 1 2 3; do
+  if ( cd "$workdir" && ./gradlew ":fabric:${TASK}" --no-daemon --stacktrace -Pmod_version="${bver}${suffix}" )        > "$out/remap-${_r}.log" 2>&1; then BUILD_OK=1; break; fi
+  echo "::warning:::fabric:remapJar 第 $_r 次失败，$((_r*30))s 后重试" >&2
+  tail -20 "$out/remap-${_r}.log" >&2 || true
+  [ "$_r" -lt 3 ] && sleep $((_r*30))
+done
+[ "$BUILD_OK" -eq 1 ] || die ":fabric:remapJar 构建失败（3 次重试均失败）"
 
 # ---- 8. 定位产物（remapJar 无 classifier，落 fabric/build/libs；dist/ 为 proguard 后产物，不取）----
 # 上游 26.3 实测产物名为 baritone-fabric-<ver>.jar（archives_base_name=baritone，Unimined 命名），

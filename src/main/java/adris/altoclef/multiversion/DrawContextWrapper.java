@@ -4,7 +4,6 @@ import adris.altoclef.mixins.DrawableHelperInvoker;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.util.math.MatrixStack;
 import org.jetbrains.annotations.Nullable;
 
@@ -37,7 +36,7 @@ public class DrawContextWrapper {
     //$$ }
     //#endif
 
-    private RenderLayer renderLayer = null;
+    private Object renderLayer = null;
 
     /** 按名字与实参类型在运行时挑 DrawContext 方法；1.21.8 起 fill/line 的 RenderLayer 重载有变。 */
     private static boolean invokeDraw(Object ctx, String name, Object... args) {
@@ -67,7 +66,7 @@ public class DrawContextWrapper {
     }
 
     // used only 1.20.1 and later... can pass null in earlier versions
-    public void setRenderLayer(RenderLayer renderLayer) {
+    public void setRenderLayer(Object renderLayer) {
         this.renderLayer = renderLayer;
     }
 
@@ -111,12 +110,46 @@ public class DrawContextWrapper {
     }
 
 
-    public MatrixStack getMatrices() {
+    /** 取当前矩阵栈对象：1.21.8+ Yarn 为 Matrix3x2fStack，旧版为 MatrixStack，故只作 Object。 */
+    private Object matricesRaw() {
         //#if MC >= 12001
-        return context.getMatrices();
+        for (Method m : context.getClass().getMethods()) {
+            if (m.getName().equals("getMatrices") && m.getParameterCount() == 0) {
+                try { m.setAccessible(true); return m.invoke(context); } catch (Throwable ignored) { return null; }
+            }
+        }
+        return null;
         //#else
         //$$ return matrices;
         //#endif
+    }
+
+    private static boolean matrixCall(Object stack, String name, Object... args) {
+        if (stack == null) return false;
+        for (Method m : stack.getClass().getMethods()) {
+            if (!m.getName().equals(name) || m.getParameterCount() != args.length) continue;
+            Class<?>[] ps = m.getParameterTypes();
+            boolean ok = true;
+            for (int i = 0; i < ps.length; i++) {
+                if (ps[i].isPrimitive()) {
+                    if (!(args[i] instanceof Float) && !(args[i] instanceof Integer)) { ok = false; break; }
+                } else if (args[i] != null && !ps[i].isInstance(args[i])) { ok = false; break; }
+            }
+            if (!ok) continue;
+            try { m.setAccessible(true); m.invoke(stack, args); return true; } catch (Throwable ignored) { }
+        }
+        return false;
+    }
+
+    public void pushMatrix() { matrixCall(matricesRaw(), "push"); }
+
+    public void popMatrix() { matrixCall(matricesRaw(), "pop"); }
+
+    /** MatrixStack#scale(float,float,float) / Matrix3x2fStack#scale(float,float) 都按实参数适配。 */
+    public void scaleMatrix(float x, float y, float z) {
+        Object stack = matricesRaw();
+        if (matrixCall(stack, "scale", x, y, z)) return;
+        matrixCall(stack, "scale", x, y);
     }
 
     public int getScaledWindowWidth() {

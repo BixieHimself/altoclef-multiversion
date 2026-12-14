@@ -7,6 +7,9 @@ pluginManagement {
     // CI 自行编译插件，彻底摆脱 JitPack 产物丢失/坐标变动问题。
     includeBuild("preprocessor")
     repositories {
+        // 用户口径：warm-deps.sh 预取的高频 429 依赖随 artifact 落到 local-maven，
+        // 插件 classpath 也优先从这里取，避免每次构建并发打 plugins.gradle.org / Maven Central。
+        maven { url = uri(file("local-maven")) }
         maven("https://maven.fabricmc.net")
         mavenCentral()
         gradlePluginPortal()

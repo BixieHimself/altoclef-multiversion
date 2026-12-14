@@ -14,7 +14,8 @@ libdir="versions/$mc/build/libs"
 # 白名单：只认 altoclef-<mc>-*.jar，排除 sources/dev/downgraded/transformed/javadoc
 mapfile -t candidates < <(find "$libdir" -maxdepth 1 -type f -name "altoclef-${mc}-*.jar" \
   ! -name '*sources*' ! -name '*dev*' ! -name '*downgraded*' \
-  ! -name '*transformed*' ! -name '*javadoc*' | sort)
+  ! -name '*transformed*' ! -name '*javadoc*' ! -name '*-all.jar' \
+  ! -name '*-shadow.jar' | sort)
 [ "${#candidates[@]}" -eq 1 ] || { echo "expected 1 final jar, got ${#candidates[@]}: ${candidates[*]:-none}" >&2; exit 1; }
 src="${candidates[0]}"
 echo "source jar: $src"

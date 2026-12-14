@@ -1,4 +1,5 @@
 package adris.altoclef.mixins;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.BlockBrokenEvent;
@@ -28,7 +29,7 @@ public class BlockModifiedByPlayerMixin {
     //#else
     //$$ public void onBlockBroken(World world, BlockPos pos, BlockState state, PlayerEntity player, CallbackInfo ci) {
     //#endif
-        if (player.getWorld() == world) {
+        if (EntityVer.getWorld(player) == world) {
             BlockBrokenEvent evt = new BlockBrokenEvent();
             evt.blockPos = pos;
             evt.blockState = state;

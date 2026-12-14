@@ -1,4 +1,5 @@
 package adris.altoclef.util.helpers;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
@@ -276,7 +277,7 @@ public interface LookHelper {
         }
 
         // Get the world of the entity
-        World world = entity.getWorld();
+        World world = EntityVer.getWorld(entity);
 
         // Create a raycast context with the start and end points, shape type, fluid handling, and entity performing the raycast
         RaycastContext context = new RaycastContext(start, end, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, entity);

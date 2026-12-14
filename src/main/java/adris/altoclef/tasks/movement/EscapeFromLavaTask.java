@@ -1,4 +1,5 @@
 package adris.altoclef.tasks.movement;
+import adris.altoclef.multiversion.entity.EntityVer;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.multiversion.FoodComponentWrapper;
@@ -196,7 +197,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         Vec3d rotationVector = getRotationVector(pitch,yaw);
 
         Vec3d vec3d3 = cameraPos.add(rotationVector.x * maxDistance, rotationVector.y * maxDistance, rotationVector.z * maxDistance);
-        return mod.getPlayer().getWorld()
+        return EntityVer.getWorld(mod.getPlayer())
                 .raycast(
                         new RaycastContext(
                                 cameraPos, vec3d3, RaycastContext.ShapeType.OUTLINE,

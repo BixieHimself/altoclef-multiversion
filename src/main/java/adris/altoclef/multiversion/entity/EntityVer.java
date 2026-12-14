@@ -41,6 +41,11 @@ public class EntityVer {
     }
 
     @Pattern
+    public static net.minecraft.world.World getWorld(Entity entity) {
+        return (net.minecraft.world.World) Ver.getEntityWorld(entity);
+    }
+
+    @Pattern
     public BlockPos getLandingPos(Entity entity) {
         //#if MC >= 11701
         return entity.getSteppingPos();

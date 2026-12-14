@@ -31,8 +31,10 @@ dst="$out/altoclef-${mc}-${ver}.jar"
 cp "$src" "$dst"
 unzip -tq "$dst" >/dev/null
 unzip -p "$dst" fabric.mod.json | grep -q "$mc" || echo "::warning::fabric.mod.json 未显式含 $mc，人工复核" >&2
-# class major：取 jar 内任意一个 .class 的偏移 6（大端 2 字节）
-cls="$(unzip -Z1 "$dst" | grep -m1 '\.class$')"
+# class major：必须取本模组自己的类；jar 内含 Jackson 等 multi-release 依赖
+# （META-INF/versions/11/... major 55），取"任意 .class"会误判（Runner 实证 1.21.3/4/5/8）。
+cls="$(unzip -Z1 "$dst" | grep -m1 '^adris/altoclef/.*\.class$')"
+[ -n "$cls" ] || { echo "::error::jar 内无 adris/altoclef 业务类，无法校验 class major" >&2; exit 1; }
 major="$(unzip -p "$dst" "$cls" | od -An -tu1 -j6 -N2 | awk '{print $1*256+$2}')"
 expect=65; [ "$non_remap" -eq 1 ] && expect=69
 [ "$major" = "$expect" ] || { echo "::error::class major $major != $expect ($cls)" >&2; exit 1; }

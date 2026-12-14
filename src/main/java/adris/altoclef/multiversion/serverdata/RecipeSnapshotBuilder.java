@@ -161,6 +161,55 @@ public final class RecipeSnapshotBuilder {
         }
         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
         //#endif
+
+private static Iterable<?> asIterableOrEmpty(Object candidate) {
+    Iterable<?> it = asIterable(candidate);
+    return it == null ? List.of() : it;
+}
+
+private static List<String> iterableIds(Object candidate) {
+    List<String> out = new ArrayList<>();
+    if (candidate == null) {
+        return out;
+    }
+    try {
+        for (String m : PROPERTY_SET_METHODS) {
+            Object v = invokeFirst(candidate, m);
+            if (v instanceof Iterable<?> i) {
+                for (Object o : i) {
+                    String id = renderId(o);
+                    if (id != null && !id.isEmpty()) {
+                        out.add(id);
+                    }
+                }
+                return List.copyOf(out);
+            }
+            if (v instanceof java.util.stream.Stream<?> s) {
+                try (java.util.stream.Stream<?> stream = s) {
+                    java.util.Iterator<?> iter = stream.iterator();
+                    while (iter.hasNext()) {
+                        String id = renderId(iter.next());
+                        if (id != null && !id.isEmpty()) {
+                            out.add(id);
+                        }
+                    }
+                }
+                return List.copyOf(out);
+            }
+        }
+        if (candidate instanceof Iterable<?> i) {
+            for (Object o : i) {
+                String id = renderId(o);
+                if (id != null && !id.isEmpty()) {
+                    out.add(id);
+                }
+            }
+        }
+    } catch (Throwable t) {
+        // 反射取展示数据的失败属可降级噪声，结果可能为空，由上层决定保留上一代。
+    }
+    return List.copyOf(out);
+}
     }
 
     //#if MC < 12102
@@ -416,54 +465,6 @@ private List<RecipeEntry> displayEntriesFromPacket(Object packet) {
     return out;
 }
 
-private static Iterable<?> asIterableOrEmpty(Object candidate) {
-    Iterable<?> it = asIterable(candidate);
-    return it == null ? List.of() : it;
-}
-
-private static List<String> iterableIds(Object candidate) {
-    List<String> out = new ArrayList<>();
-    if (candidate == null) {
-        return out;
-    }
-    try {
-        for (String m : PROPERTY_SET_METHODS) {
-            Object v = invokeFirst(candidate, m);
-            if (v instanceof Iterable<?> i) {
-                for (Object o : i) {
-                    String id = renderId(o);
-                    if (id != null && !id.isEmpty()) {
-                        out.add(id);
-                    }
-                }
-                return List.copyOf(out);
-            }
-            if (v instanceof java.util.stream.Stream<?> s) {
-                try (java.util.stream.Stream<?> stream = s) {
-                    java.util.Iterator<?> iter = stream.iterator();
-                    while (iter.hasNext()) {
-                        String id = renderId(iter.next());
-                        if (id != null && !id.isEmpty()) {
-                            out.add(id);
-                        }
-                    }
-                }
-                return List.copyOf(out);
-            }
-        }
-        if (candidate instanceof Iterable<?> i) {
-            for (Object o : i) {
-                String id = renderId(o);
-                if (id != null && !id.isEmpty()) {
-                    out.add(id);
-                }
-            }
-        }
-    } catch (Throwable t) {
-        // 反射取展示数据的失败属可降级噪声，结果可能为空，由上层决定保留上一代。
-    }
-    return List.copyOf(out);
-}
     //#endif
 
     // ------------------------------------------------------------------

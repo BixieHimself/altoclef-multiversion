@@ -72,21 +72,27 @@ public class ConstructNetherPortalSpeedrunTask extends adris.altoclef.tasksystem
     };
     // How the lava will be placed to make the portal. (place relative to origin AND what direction it is placed on)
     // !! Also represents the ORDER at which the lava will be placed.
+    /** 1.21.1 起 Direction.fromVector(int,int,int,Direction) 四参重载移除，统一走三参 + 默认。 */
+    private static Direction directionFromVector(int x, int y, int z, Direction fallback) {
+        Direction d = Direction.fromVector(x, y, z);
+        return d == null ? fallback : d;
+    }
+
     private static final LavaTarget[] PORTAL_FRAME_LAVA = new LavaTarget[]{
             // Left side
-            new LavaTarget(0, 0, -1, Direction.fromVector(-1, 0, 0, Direction.DOWN)),
-            new LavaTarget(0, 1, -1, Direction.fromVector(-1, 0, 0, Direction.DOWN)),
-            new LavaTarget(0, 2, -1, Direction.fromVector(0, 1, 0, Direction.DOWN)),
+            new LavaTarget(0, 0, -1, directionFromVector(-1, 0, 0, Direction.DOWN)),
+            new LavaTarget(0, 1, -1, directionFromVector(-1, 0, 0, Direction.DOWN)),
+            new LavaTarget(0, 2, -1, directionFromVector(0, 1, 0, Direction.DOWN)),
             // Right side
-            new LavaTarget(0, 0, 2, Direction.fromVector(-1, 0, 0, Direction.DOWN)),
-            new LavaTarget(0, 1, 2, Direction.fromVector(0, 1, 0, Direction.DOWN)),
-            new LavaTarget(0, 2, 2, Direction.fromVector(0, 1, 0, Direction.DOWN)),
+            new LavaTarget(0, 0, 2, directionFromVector(-1, 0, 0, Direction.DOWN)),
+            new LavaTarget(0, 1, 2, directionFromVector(0, 1, 0, Direction.DOWN)),
+            new LavaTarget(0, 2, 2, directionFromVector(0, 1, 0, Direction.DOWN)),
             // Bottom
-            new LavaTarget(0, -1, 0, Direction.fromVector(0, 1, 0, Direction.DOWN)),
-            new LavaTarget(0, -1, 1, Direction.fromVector(0, 1, 0, Direction.DOWN)),
+            new LavaTarget(0, -1, 0, directionFromVector(0, 1, 0, Direction.DOWN)),
+            new LavaTarget(0, -1, 1, directionFromVector(0, 1, 0, Direction.DOWN)),
             // Top
-            new LavaTarget(0, 3, 0, Direction.fromVector(0, 0, 1, Direction.DOWN)),
-            new LavaTarget(0, 3, 1, Direction.fromVector(0, 0, 1, Direction.DOWN))
+            new LavaTarget(0, 3, 0, directionFromVector(0, 0, 1, Direction.DOWN)),
+            new LavaTarget(0, 3, 1, directionFromVector(0, 0, 1, Direction.DOWN))
     };
     private static final Vec3i[] PORTAL_INTERIOR = new Vec3i[]{
             new Vec3i(0, 0, 0),

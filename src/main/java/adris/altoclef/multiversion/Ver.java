@@ -90,6 +90,13 @@ public final class Ver {
         return v instanceof Number n ? n.floatValue() : 0f;
     }
 
+    /** Entity 所在世界：1.21.10 起 getWorld() 改名为 getEntityWorld()/world 字段，按名反射。 */
+    public static Object getEntityWorld(Object entity) {
+        Object v = noArg(entity, "getEntityWorld", "getWorld", "getWorldNullable");
+        if (v != null) return v;
+        return field(entity, "world", "clientWorld", "level");
+    }
+
     /** World#getTopYInclusive() 优先；老版本 getTopY() 无参；再退化 bottomY+height。 */
     public static int getTopY(World world) {
         Object inc = noArg(world, "getTopYInclusive");

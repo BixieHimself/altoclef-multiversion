@@ -154,41 +154,8 @@ public final class JeiNetworkBridge {
         // 刻意留空：转移请求由服务端 JEI 处理；本桥接不构造 ItemStack、不回包。
     }
 
-    // ------------------------------------------------------------------
-    // 版本语义标签（编译期常量，供 Mixin/分片选择行为；不产生 MC 类型依赖）
-    // ------------------------------------------------------------------
-
-    /**
-     * true 表示"配方存于服务端，客户端只收到展示数据"。此档下本桥接永不把 jei:* 当配方源，
-     * 完整配方只能来自 fabric:recipe_sync 或离线 JSON 保底。
-     */
-    //#if MC >= 12102
-public static final boolean RECIPES_SERVER_SIDE = true;
-    //#else
-    //$$ public static final boolean RECIPES_SERVER_SIDE = false;
-    //#endif
-
-    /** 1.21.10+ Fabric API 提供 fabric:recipe_sync（按 serializer 分组下发完整配方）。 */
-    //#if MC >= 12110
-    //$$ public static final String FABRIC_RECIPE_SYNC_CHANNEL = "fabric:recipe_sync";
-    //$$ public static final boolean FABRIC_RECIPE_SYNC_AVAILABLE = true;
-    //#else
-public static final String FABRIC_RECIPE_SYNC_CHANNEL = "";
-public static final boolean FABRIC_RECIPE_SYNC_AVAILABLE = false;
-    //#endif
-
-    /**
-     * 26.1+ 无混淆、official 名即运行名：配套 Mixin 必须写 remap = false，且不需要 refmap。
-     * channel 名是纯字符串常量，不参与 remap，故 legacy/modern 的协议完全一致；
-     * 需要 remap=false 的只有 MC 类引用（ClientPacketListener 等），由 W2/W4 的 mixin 按同阈值切换。
-     */
-    //#if MC >= 26010
-    //$$ public static final boolean OFFICIAL_NAMES = true;
-    //$$ public static final boolean MIXIN_REMAP = false;
-    //#else
-public static final boolean OFFICIAL_NAMES = false;
-public static final boolean MIXIN_REMAP = true;
-    //#endif
+    // 版本语义标签改由 AdapterBase/分片按节点运行时给出；
+    // 这些常量在本文件无任何引用，且 //#if 展开在 1.21.1 上会产生重复定义（Runner 实证），故移除。
 
     /** 断言：任何节点、任何四态下配方来源都必须是 vanilla/fabric-sync/离线 JSON，绝不来自 JEI。 */
     public static void assertVanillaRecipeSourcing() {

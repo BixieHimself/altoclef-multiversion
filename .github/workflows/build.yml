@@ -282,8 +282,19 @@ jobs:
           MC: ${{ matrix.mc }}
         run: |
           set +e
-          ./gradlew ":${{ matrix.mc }}:tasks" --all -Ptarget=legacy --no-daemon -q $BARITONE_ARGS > tasks.txt 2> tasks.err
-          rc=$?
+          # 10 个 job 并发冷缓存解析同一批 Gradle 插件依赖时 Maven Central 会回 429；
+          # Runner 实证：单条 429 会让整个 job 的契约检查挂掉。仅对限流/网络抖动做退避重试。
+          for attempt in 1 2 3; do
+            ./gradlew ":${{ matrix.mc }}:tasks" --all -Ptarget=legacy --no-daemon -q $BARITONE_ARGS > tasks.txt 2> tasks.err
+            rc=$?
+            [ "$rc" -eq 0 ] && break
+            if [ "$attempt" -lt 3 ] && grep -qE '429|Too Many Requests|Could not download|Could not GET|Connection reset|Read timed out' tasks.err; then
+              echo "::warning::legacy gradle tasks 第 $attempt 次遇仓库限流，$((attempt*20))s 后重试"
+              sleep $((attempt*20))
+              continue
+            fi
+            break
+          done
           if [ "$rc" -ne 0 ]; then
             echo "::error::legacy gradle tasks rc=$rc"
             echo "::error::stderr tail: $(tail -12 tasks.err | tr '\n' ' ' | cut -c1-800)"
@@ -321,7 +332,13 @@ jobs:
           fi
           exit $rc
       - name: Collect + name altoclef-<mc>-<ver>.jar + class major 65
-        run: bash .github/scripts/collect-jar.sh --mc "${{ matrix.mc }}" --version "${{ inputs.altoclef_version }}" --out out
+        run: |
+          bash .github/scripts/collect-jar.sh --mc "${{ matrix.mc }}" --version "${{ inputs.altoclef_version }}" --out out 2>&1 | tee collect.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::collect rc=$rc: $(tail -8 collect.log | tr '\n' ' ' | cut -c1-900)"
+            exit $rc
+          fi
       - name: Optional runClient smoke (1.21.11)
         if: matrix.mc == '1.21.11' && vars.RUN_CLIENT_SMOKE == 'true'
         run: |
@@ -391,8 +408,18 @@ jobs:
       - name: Pre-build contract checks (modern 不得有 remapJar/downgradeJar/replaceJar)
         run: |
           set +e
-          ./gradlew ":${{ matrix.mc }}:tasks" --all -Ptarget=modern --no-daemon -q $BARITONE_ARGS > tasks.txt 2> tasks.err
-          rc=$?
+          # 同 legacy：并发冷缓存 429 退避重试。
+          for attempt in 1 2 3; do
+            ./gradlew ":${{ matrix.mc }}:tasks" --all -Ptarget=modern --no-daemon -q $BARITONE_ARGS > tasks.txt 2> tasks.err
+            rc=$?
+            [ "$rc" -eq 0 ] && break
+            if [ "$attempt" -lt 3 ] && grep -qE '429|Too Many Requests|Could not download|Could not GET|Connection reset|Read timed out' tasks.err; then
+              echo "::warning::modern gradle tasks 第 $attempt 次遇仓库限流，$((attempt*20))s 后重试"
+              sleep $((attempt*20))
+              continue
+            fi
+            break
+          done
           if [ "$rc" -ne 0 ]; then
             echo "::error::modern gradle tasks rc=$rc"
             echo "::error::stderr tail: $(tail -12 tasks.err | tr '\n' ' ' | cut -c1-800)"
@@ -437,7 +464,13 @@ jobs:
           fi
           exit $rc
       - name: Collect + name altoclef-<mc>-<ver>.jar + class major 69
-        run: bash .github/scripts/collect-jar.sh --mc "${{ matrix.mc }}" --version "${{ inputs.altoclef_version }}" --out out --non-remap
+        run: |
+          bash .github/scripts/collect-jar.sh --mc "${{ matrix.mc }}" --version "${{ inputs.altoclef_version }}" --out out --non-remap 2>&1 | tee collect.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::collect rc=$rc: $(tail -8 collect.log | tr '\n' ' ' | cut -c1-900)"
+            exit $rc
+          fi
       - name: runClient smoke（26.x 唯一运行时门禁）
         if: matrix.mc == '26.3' || matrix.mc == '26.1'
         continue-on-error: ${{ vars.RUN_CLIENT_REQUIRED != 'true' }}

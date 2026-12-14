@@ -213,8 +213,9 @@ public final class RecipeSnapshotBuilder {
 //$$                     Object stacks = invokeFirst(ing, INGREDIENT_STACK_METHODS);
 //$$                     if (stacks instanceof java.util.stream.Stream<?> stream) {
 //$$                         try (java.util.stream.Stream<?> s = stream) {
-//$$                             for (Object o : (Iterable<?>) s::iterator) {
-//$$                                 String iid = itemIdOfStack(o);
+//$$                             java.util.Iterator<?> it = s.iterator();
+//$$                             while (it.hasNext()) {
+//$$                                 String iid = itemIdOfStack(it.next());
 //$$                                 if (iid != null) {
 //$$                                     ingredients.add(iid);
 //$$                                     matched = true;

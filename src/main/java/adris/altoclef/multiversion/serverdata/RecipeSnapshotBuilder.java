@@ -161,6 +161,7 @@ public final class RecipeSnapshotBuilder {
         }
         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
         //#endif
+    }
 
 private static Iterable<?> asIterableOrEmpty(Object candidate) {
     Iterable<?> it = asIterable(candidate);
@@ -210,7 +211,6 @@ private static List<String> iterableIds(Object candidate) {
     }
     return List.copyOf(out);
 }
-    }
 
     //#if MC < 12102
 //$$     /**

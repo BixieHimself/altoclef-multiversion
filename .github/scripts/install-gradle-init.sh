@@ -38,16 +38,12 @@ def addWarmedFirst = { handler, label ->
         println "[AltoClef][init] " + label + " 注入预热仓库失败（非静默）: " + t
     }
 }
-gradle.beforeSettings { st ->
-    addWarmedFirst(st.pluginManagement.repositories, 'pluginManagement')
-    // settings 的 dependencyResolutionManagement 容器在部分 Gradle 版本不可写；
-    // 写入失败不吞异常，仅提示，避免把 no-op 误当成已注入。
-    try {
-        addWarmedFirst(st.dependencyResolutionManagement.repositories, 'dependencyResolutionManagement')
-    } catch (Throwable t) {
-        println "[AltoClef][init] dependencyResolutionManagement 不可写（已忽略，非静默）: " + t
-    }
-}
+// 刻意不碰 settings 级的 pluginManagement / dependencyResolutionManagement：
+// Runner 实证（run 49647702139）在 beforeSettings 里访问 st.pluginManagement.repositories
+// 会让 settings.gradle.kts 的 pluginManagement { repositories { ... } } 块不再注册，
+// 最终插件仓库只剩 LocalWarmedDeps，导致 org.jetbrains.kotlin.jvm 等 plugin marker 无法解析
+// （"Searched in the following repositories: LocalWarmedDeps"）。settings.gradle.kts 已把
+// file("local-maven") 放在 pluginManagement 首位，无需 init 再注入。
 gradle.allprojects { pr ->
     addWarmedFirst(pr.buildscript.repositories, 'buildscript:' + pr.name)
     addWarmedFirst(pr.repositories, 'project:' + pr.name)

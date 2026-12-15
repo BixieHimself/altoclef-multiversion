@@ -29,6 +29,9 @@ DEPS=(
   "central|org.ow2.asm:asm:9.7.1"
   "central|org.ow2.asm:asm-tree:9.7.1"
   "central|org.spongepowered:mixin:0.8.7"
+  "central|com.google.code.findbugs:jsr305:3.0.2"
+  "central|org.checkerframework:checker-qual:3.42.0"
+  "central|com.google.j2objc:j2objc-annotations:3.0.0"
 )
 
 fetch() {

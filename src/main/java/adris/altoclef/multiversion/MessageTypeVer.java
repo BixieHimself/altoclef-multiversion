@@ -4,18 +4,18 @@ import net.minecraft.network.message.MessageType;
 
 public class MessageTypeVer {
 
-    //#if MC >= 11904
+//#if MC >= 11904
     public static MessageType getMessageType(MessageType.Parameters parameters) {
-    //#else
+//#else
     //$$ public static MessageType getMessageType(Object obj) {
-    //#endif
+//#endif
 
-        //#if MC >= 12005
+//#if MC >= 12005
         return parameters.type().value();
-        //#elseif MC >= 11904
+//#elseif MC >= 11904
         //$$ return parameters.type();
-        //#else
+//#else
         //$$ throw new IllegalStateException("Cannot get message type from params since they do not exist in this version!");
-        //#endif
+//#endif
     }
 }

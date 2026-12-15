@@ -8,11 +8,11 @@ public class BlockTagVer {
 
 
     public static boolean isWool(Block block) {
-        //#if MC >= 11802
+//#if MC >= 11802
         return block.getDefaultState().isIn(BlockTags.WOOL);
-        //#else
+//#else
         //$$ return BlockTags.WOOL.contains(block);
-        //#endif
+//#endif
     }
 
 }

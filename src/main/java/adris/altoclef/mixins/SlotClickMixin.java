@@ -24,7 +24,7 @@ import java.util.List;
 @Mixin(ScreenHandler.class)
 public abstract class SlotClickMixin {
 
-    //#if MC >= 11701
+//#if MC >= 11701
     @Redirect(
             method = "internalOnSlotClick",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/screen/ScreenHandler;internalOnSlotClick(IILnet/minecraft/screen/slot/SlotActionType;Lnet/minecraft/entity/player/PlayerEntity;)V"),
@@ -52,6 +52,6 @@ public abstract class SlotClickMixin {
             }
         }
     }
-    //#endif
+//#endif
 
 }

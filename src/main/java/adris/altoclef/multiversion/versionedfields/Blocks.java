@@ -11,7 +11,7 @@ public abstract class Blocks extends net.minecraft.block.Blocks {
 
     public static final Block UNSUPPORTED = VersionedFieldHelper.createUnsafeUnsupportedBlock();
 
-    //#if MC <= 11802
+//#if MC <= 11802
     //$$ public static final Block MANGROVE_PROPAGULE = UNSUPPORTED;
     //$$ public static final Block CHERRY_LEAVES = UNSUPPORTED;
     //$$ public static final Block MANGROVE_SIGN = UNSUPPORTED;
@@ -23,9 +23,9 @@ public abstract class Blocks extends net.minecraft.block.Blocks {
     //$$ public static final Block SCULK = UNSUPPORTED;
     //$$ public static final Block SCULK_VEIN = UNSUPPORTED;
     //$$ public static final Block SCULK_SHRIEKER = UNSUPPORTED;
-    //#endif
+//#endif
 
-    //#if MC <= 11605
+//#if MC <= 11605
     //$$ public static Block FLOWERING_AZALEA = UNSUPPORTED;
     //$$ public static Block AZALEA = UNSUPPORTED;
     //$$ public static Block POWDER_SNOW = UNSUPPORTED;
@@ -62,6 +62,6 @@ public abstract class Blocks extends net.minecraft.block.Blocks {
     //$$ public static Block DEEPSLATE = UNSUPPORTED;
     //$$ public static Block COBBLED_DEEPSLATE = UNSUPPORTED;
     //$$ public static Block DRIPSTONE_BLOCK = UNSUPPORTED;
-    //#endif
+//#endif
 
 }

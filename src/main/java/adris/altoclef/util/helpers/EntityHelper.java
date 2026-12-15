@@ -96,11 +96,11 @@ public class EntityHelper {
             if (damageAmount <= 0.0) {
                 damageAmount = 0.0;
             } else {
-                //#if MC >= 12100
+//#if MC >= 12100
                 k = EnchantmentHelper.getProtectionAmount(null, player, src);
-                //#else
+//#else
                 //$$ k = EnchantmentHelper.getProtectionAmount(player.getArmorItems(), src);
-                //#endif
+//#endif
                 if (k > 0) {
                     damageAmount = DamageUtil.getInflictedDamage((float) damageAmount, (float) k);
                 }

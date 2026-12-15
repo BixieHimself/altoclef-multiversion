@@ -18,15 +18,15 @@ public class MethodWrapper {
 
 
     public static Entity getRenderedEntity(MobSpawnerLogic logic, World world, BlockPos pos) {
-        //#if MC>12002
+//#if MC>12002
         return logic.getRenderedEntity(world, pos);
-        //#elseif MC >= 11904
+//#elseif MC >= 11904
         //$$ return logic.getRenderedEntity(world,Random.create() ,pos);
-        //#elseif MC >= 11701
+//#elseif MC >= 11701
         //$$ return logic.getRenderedEntity(world);
-        //#else
+//#else
         //$$ return logic.getRenderedEntity();
-        //#endif
+//#endif
     }
 
     public static float getDamageLeft(LivingEntity armorWearer, double damage, DamageSource source, double armor, double armorToughness) {
@@ -34,13 +34,13 @@ public class MethodWrapper {
     }
 
     public static float getDamageLeft(LivingEntity armorWearer, float damage, DamageSource source, float armor, float armorToughness) {
-        //#if MC >= 12100
+//#if MC >= 12100
         return DamageUtil.getDamageLeft(armorWearer, damage, source, armor, armorToughness);
-        //#elseif MC>=12005
+//#elseif MC>=12005
         //$$ return DamageUtil.getDamageLeft(damage, source, armor, armorToughness);
-        //#else
+//#else
         //$$ return DamageUtil.getDamageLeft(damage,armor,armorToughness);
-        //#endif
+//#endif
     }
 
 

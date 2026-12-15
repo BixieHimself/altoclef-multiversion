@@ -7,11 +7,11 @@ public class DamageSourceVer {
 
 
     public static DamageSource getFallDamageSource(World world) {
-        //#if MC >= 11904
+//#if MC >= 11904
         return world.getDamageSources().fall();
-        //#else
+//#else
         //$$ return DamageSource.FALL;
-        //#endif
+//#endif
     }
 
 }

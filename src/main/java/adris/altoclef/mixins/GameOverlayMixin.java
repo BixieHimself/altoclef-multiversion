@@ -18,18 +18,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#endif
 public class GameOverlayMixin {
 
-    //#if MC >= 26030
+//#if MC >= 26030
     @Inject(
             method = "setOverlayMessage",
             at = @At("HEAD"),
             require = 0
     )
-    //#else
+//#else
     //$$ @Inject(
     //$$         method = "setOverlayMessage",
     //$$         at = @At("HEAD")
     //$$ )
-    //#endif
+//#endif
     public void onSetOverlayMessage(Text message, boolean tinted, CallbackInfo ci) {
         String text = message.getString();
         EventBus.publish(new GameOverlayEvent(text));

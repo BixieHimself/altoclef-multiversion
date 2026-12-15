@@ -21,15 +21,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#endif
 public abstract class ServerConfigurationTagMixin {
 
-    //#if MC >= 26010
+//#if MC >= 26010
     //$$ @Inject(method = "handleUpdateTags", at = @At("RETURN"), remap = false, require = 0)
     //$$ private void altoClefAfterConfigTags(CallbackInfo ci) {
     //$$     ServerDataEvents.registryRefresh();
     //$$ }
-    //#else
+//#else
     @Inject(method = "onSynchronizeTags", at = @At("RETURN"), require = 0)
     private void altoClefAfterConfigTags(CallbackInfo ci) {
         ServerDataEvents.registryRefresh();
     }
-    //#endif
+//#endif
 }

@@ -21,15 +21,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#endif
 public abstract class ServerRecipeSyncMixin {
 
-    //#if MC >= 26010
+//#if MC >= 26010
     //$$ @Inject(method = "handleUpdateRecipes", at = @At("RETURN"), remap = false)
     //$$ private void altoClefAfterRecipes(CallbackInfo ci) {
     //$$     ServerDataEvents.recipesArrived(this);
     //$$ }
-    //#else
+//#else
     @Inject(method = "onSynchronizeRecipes", at = @At("RETURN"))
     private void altoClefAfterRecipes(CallbackInfo ci) {
         ServerDataEvents.recipesArrived(this);
     }
-    //#endif
+//#endif
 }

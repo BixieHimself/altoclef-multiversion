@@ -26,29 +26,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(InGameHud.class)
 //#endif
 public final class ClientUIMixin {
-    //#if MC >= 26030
+//#if MC >= 26030
     // 26.3 大分叉：目标类 Hud，注入点 extractRenderState(GuiGraphicsExtractor, DeltaTracker, …)。
     // 在 javap 实证真实描述符前不写 @Inject：handler 签名不匹配的校验错误不受 require=0 保护，
     // 空实现 + 错签名是最差组合。26.3 暂不发布 ClientRenderEvent，实证后按真签名补回。
-    //#else
+//#else
     //$$ @Inject(
     //$$         method = "render",
     //$$         at = @At("TAIL")
     //$$ )
-    //#if MC >= 12100
+//#if MC >= 12100
     //$$ private void clientRender(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
     //$$     EventBus.publish(new ClientRenderEvent(DrawContextWrapper.of(context), Ver.getTickDelta(tickCounter)));
     //$$ }
-    //#else
-    //#if MC >= 12001
+//#else
+//#if MC >= 12001
     //$$ private void clientRender(DrawContext obj, float tickDelta, CallbackInfo ci) {
-    //#else
+//#else
     //$$ private void clientRender(MatrixStack obj, float tickDelta, CallbackInfo ci) {
-    //#endif
+//#endif
     //$$    EventBus.publish(new ClientRenderEvent(DrawContextWrapper.of(obj), tickDelta));
     //$$ }
-    //#endif
-    //#endif
+//#endif
+//#endif
 
 
 }

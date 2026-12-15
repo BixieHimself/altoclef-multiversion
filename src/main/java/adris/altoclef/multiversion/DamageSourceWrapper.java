@@ -24,27 +24,27 @@ public class DamageSourceWrapper {
     }
 
     public boolean bypassesArmor() {
-        //#if MC >= 11904
+//#if MC >= 11904
         return source.isIn(net.minecraft.registry.tag.DamageTypeTags.BYPASSES_ARMOR);
-        //#else
+//#else
         //$$ return source.bypassesArmor();
-        //#endif
+//#endif
     }
 
     public boolean bypassesShield() {
-        //#if MC >= 11904
+//#if MC >= 11904
         return source.isIn(net.minecraft.registry.tag.DamageTypeTags.BYPASSES_SHIELD);
-        //#else
+//#else
         //$$ return source.isUnblockable();
-        //#endif
+//#endif
     }
 
     public boolean isOutOfWorld() {
-        //#if MC >= 11904
+//#if MC >= 11904
         return source.isOf(net.minecraft.entity.damage.DamageTypes.OUT_OF_WORLD);
-        //#else
+//#else
         //$$ return source.isOutOfWorld();
-        //#endif
+//#endif
     }
 
 }

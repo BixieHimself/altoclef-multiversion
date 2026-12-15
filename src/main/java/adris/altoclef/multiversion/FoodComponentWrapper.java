@@ -23,18 +23,18 @@ public class FoodComponentWrapper {
     }
 
     public int getHunger() {
-        //#if MC >= 12005
+//#if MC >= 12005
         return component.nutrition();
-        //#else
+//#else
         //$$ return component.getHunger();
-        //#endif
+//#endif
     }
 
     public float getSaturationModifier() {
-        //#if MC >= 12005
+//#if MC >= 12005
         return component.saturation();
-        //#else
+//#else
         //$$ return component.getSaturationModifier();
-        //#endif
+//#endif
     }
 }

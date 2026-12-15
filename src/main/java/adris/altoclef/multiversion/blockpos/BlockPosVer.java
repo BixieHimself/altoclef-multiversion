@@ -13,92 +13,92 @@ public class BlockPosVer {
 
 
     public static double getSquaredDistance(BlockPos pos, Position obj) {
-        //#if MC >= 11802
+//#if MC >= 11802
         return pos.getSquaredDistance(obj);
-        //#else
+//#else
         //$$ return pos.getSquaredDistance(obj.getX(), obj.getY(), obj.getZ(), true);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i north(Vec3i blockPos) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.north();
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.NORTH, 1);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i north(Vec3i blockPos, int amount) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.north(amount);
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.NORTH, amount);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i east(Vec3i blockPos) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.east();
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.EAST, 1);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i east(Vec3i blockPos, int amount) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.east(amount);
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.EAST, amount);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i west(Vec3i blockPos) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.west();
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.WEST, 1);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i west(Vec3i blockPos, int amount) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.west(amount);
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.WEST, amount);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i south(Vec3i blockPos) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.south();
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.SOUTH, 1);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i south(Vec3i blockPos, int amount) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.south(amount);
-        //#else
+//#else
         //$$ return blockPos.offset(Direction.SOUTH, amount);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3i add(Vec3i blockPos, int x, int y, int z) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return blockPos.add(x,y,z);
-        //#else
+//#else
         //$$ return adris.altoclef.multiversion.blockpos.BlockPosHelper.add(blockPos,x,y,z);
-        //#endif
+//#endif
     }
 
 

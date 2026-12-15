@@ -18,11 +18,11 @@ public class LivingEntityVer {
 
     @Pattern
     private static boolean isSuitableFor(Item item, BlockState state) {
-        //#if MC >= 12005
+//#if MC >= 12005
         return item.getDefaultStack().isSuitableFor(state);
-        //#else
+//#else
         //$$ return item.isSuitableFor(state);
-        //#endif
+//#endif
     }
 
 }

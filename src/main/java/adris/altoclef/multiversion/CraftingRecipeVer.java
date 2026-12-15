@@ -9,11 +9,11 @@ public class CraftingRecipeVer {
 
     @Pattern
     private static ItemStack getOutput(CraftingRecipe craftingRecipe) {
-        //#if MC >= 11904
+//#if MC >= 11904
         return RecipeCompat.resultStack(craftingRecipe, null);
-        //#else
+//#else
         //$$ return craftingRecipe.getOutput();
-        //#endif
+//#endif
     }
 
 }

@@ -14,17 +14,17 @@ public class Entities {
     static {
         UNSUPPORTED = VersionedFieldHelper.getUnsupportedEntityClass();
 
-        //#if MC >= 11904
+//#if MC >= 11904
         WARDEN = net.minecraft.entity.mob.WardenEntity.class;
-        //#else
+//#else
         //$$ WARDEN = UNSUPPORTED;
-        //#endif
+//#endif
 
-        //#if MC >= 11701
+//#if MC >= 11701
         GLOW_SQUID = net.minecraft.entity.passive.GlowSquidEntity.class;
-        //#else
+//#else
         //$$ GLOW_SQUID = UNSUPPORTED;
-        //#endif
+//#endif
     }
 
 

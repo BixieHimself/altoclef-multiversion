@@ -37,13 +37,17 @@ DEPS=(
 fetch() {
   local url="$1" dest="$2"
   local n
-  for n in 1 2 3 4; do
-    if curl -fsSL --max-time 90 --retry 2 --retry-delay 5 "$url" -o "$dest.tmp"; then
+  # 快失败：Runner 实证（run 49650732926）11 个坐标串行 + 4 次 90s 重试在 Maven Central
+  # 限流时会把 probe 的 15 分钟超时耗光，warm-deps 自身被 cancelled，反而拖垮整条链。
+  # 单个坐标最多 2 次短超时尝试；缺件由 mavenCentral 兜底（本脚本 exit 0 非致命），
+  # 也不再对已限流的仓库自激加压。
+  for n in 1 2; do
+    if curl -fsSL --max-time 25 --connect-timeout 8 "$url" -o "$dest.tmp"; then
       mv "$dest.tmp" "$dest"
       return 0
     fi
     echo "::warning::warm-deps 第 $n 次失败: $url"
-    [ "$n" -lt 4 ] && sleep $((n*15))
+    [ "$n" -lt 2 ] && sleep 5
   done
   rm -f "$dest.tmp"
   return 1

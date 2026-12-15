@@ -7,14 +7,14 @@ import net.minecraft.util.Identifier;
 
 public record WrappedRecipeEntry(Identifier id, Recipe<?> value) {
 
-    //#if MC>12001
+//#if MC>12001
     public Object asRecipe() {
         return RecipeCompat.asRecipeEntry(this);
     }
-    //#else
+//#else
     //$$ public Recipe<?> asRecipe(){
     //$$     return value;
     //$$ }
-    //#endif
+//#endif
 
 }

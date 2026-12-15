@@ -11,15 +11,15 @@ public class ConnectScreenVer {
 
     // some weird bugs with patterns cuz 1.19.4 is missing the quickPlay argument
     public static void connect(Screen screen, MinecraftClient client, ServerAddress address, ServerInfo info, boolean quickPlay) {
-        //#if MC >= 12005
+//#if MC >= 12005
         ConnectScreen.connect(screen, client, address, info, quickPlay,null);
-        //#elseif MC >= 12001
+//#elseif MC >= 12001
         //$$ ConnectScreen.connect(screen, client, address, info, quickPlay);
-        //#elseif MC >= 11701
+//#elseif MC >= 11701
         //$$ ConnectScreen.connect(screen, client, address, info);
-        //#else
+//#else
         //$$ new ConnectScreen(screen,client, address.getAddress(), address.getPort());
-        //#endif
+//#endif
     }
 
 }

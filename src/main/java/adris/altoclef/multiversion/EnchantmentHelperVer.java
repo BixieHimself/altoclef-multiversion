@@ -8,11 +8,11 @@ public class EnchantmentHelperVer {
 
     @Pattern
     public boolean hasBindingCurse(ItemStack stack) {
-        //#if MC >= 12100
+//#if MC >= 12100
         return EnchantmentHelper.hasAnyEnchantmentsWith(stack, net.minecraft.component.EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE);
-        //#else
+//#else
         //$$ return EnchantmentHelper.hasBindingCurse(stack);
-        //#endif
+//#endif
     }
 
 }

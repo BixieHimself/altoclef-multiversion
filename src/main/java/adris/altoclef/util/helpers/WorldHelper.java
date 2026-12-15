@@ -311,11 +311,11 @@ public interface WorldHelper {
         return !altoClef.getBlockScanner().isUnreachable(pos);
     }
 
-    //#if MC >= 11802
+//#if MC >= 11802
     static boolean isOcean(RegistryEntry<Biome> b) {
-    //#else
+//#else
     //$$ static boolean isOcean(Biome b) {
-    //#endif
+//#endif
         return (WorldVer.isBiome(b,BiomeKeys.OCEAN)
                 || WorldVer.isBiome(b,BiomeKeys.COLD_OCEAN)
                 || WorldVer.isBiome(b,BiomeKeys.DEEP_COLD_OCEAN)

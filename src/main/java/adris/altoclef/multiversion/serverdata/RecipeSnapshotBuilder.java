@@ -140,7 +140,7 @@ public final class RecipeSnapshotBuilder {
      * 此时返回上一版快照、generation 不变。入参一律按 Object 处理，零 MC 编译期引用。
      */
     public ServerDataSnapshot fromVanillaPacket(Object recipeManagerOrPacket, long nowTick) {
-        //#if MC < 12102
+//#if MC < 12102
 //$$ // <=1.21.1：客户端 RecipeManager 持全量配方与真实 ID，反射逐条取 id / 产物 / 原料。
 //$$         if (recipeManagerOrPacket == null) {
 //$$             return keepPrevious(nowTick, "vanilla 包 RETURN 但 recipeManager 为 null");
@@ -154,7 +154,7 @@ public final class RecipeSnapshotBuilder {
 //$$         entries.sort(RECIPE_ORDER);
 //$$         vanillaFullTrusted = true;
 //$$         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
-        //#else
+//#else
         // 1.21.2+：包只含 itemSets / stonecutterRecipes，客户端拿不到配方 ID 与 NetworkRecipeId
         // （NetworkRecipeId 由 ClientRecipeContainer 内部分配，公开 API 不暴露）。
         // 这里产出「按产物聚合的展示条目」，id 恒 null；完整带 ID 的表由 FABRIC_SYNC 覆盖。
@@ -165,10 +165,10 @@ public final class RecipeSnapshotBuilder {
                     + recipeManagerOrPacket.getClass().getName() + "）");
         }
         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
-        //#endif
+//#endif
     }
 
-    //#if MC < 12102
+//#if MC < 12102
 //$$     /**
 //$$      * <=1.21.1：RecipeManager -> Iterable<RecipeEntry(holder)> -> id / 产物 / ingredients。
 //$$      * 每个反射步骤独立 try/catch；单条失败只记 unresolved，不中断整表，也不抛。
@@ -373,7 +373,7 @@ public final class RecipeSnapshotBuilder {
 //$$             "core.registries.BuiltInRegistries",
 //$$             "core.Registry"
 //$$     };
-    //#else
+//#else
 
 private static Iterable<?> asIterableOrEmpty(Object candidate) {
     Iterable<?> it = asIterable(candidate);
@@ -471,7 +471,7 @@ private List<RecipeEntry> displayEntriesFromPacket(Object packet) {
     return out;
 }
 
-    //#endif
+//#endif
 
     // ------------------------------------------------------------------
     // 反射工具：全部 JDK 类型，任何异常都在内部吞掉并返回 null / 空
@@ -680,7 +680,7 @@ private List<RecipeEntry> displayEntriesFromPacket(Object packet) {
      * 保证 FABRIC_SYNC 快照里每条 RecipeEntry.hasId() 都为 true。
      */
     public ServerDataSnapshot fromFabricSync(List<RecipeEntry> decoded, long nowTick) {
-        //#if MC >= 12110
+//#if MC >= 12110
 //$$         if (decoded == null || decoded.isEmpty()) {
 //$$             return keepPrevious(nowTick, "fabric:recipe_sync 空载荷");
 //$$         }
@@ -696,10 +696,10 @@ private List<RecipeEntry> displayEntriesFromPacket(Object packet) {
 //$$         }
 //$$         entries.sort(RECIPE_ORDER);
 //$$         return commit(RecipeSource.FABRIC_SYNC, entries, nowTick);
-        //#else
+//#else
 // 1.21.1~1.21.8 节点没有该 channel；即便被误调用也拒绝伪造可信来源。
 return keepPrevious(nowTick, "本节点（" + nodeVersion + "）无 fabric:recipe_sync，忽略入站");
-        //#endif
+//#endif
     }
 
     // ------------------------------------------------------------------

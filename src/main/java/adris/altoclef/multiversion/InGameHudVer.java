@@ -5,11 +5,11 @@ import net.minecraft.client.MinecraftClient;
 public class InGameHudVer {
 
     public static boolean shouldShowDebugHud() {
-        //#if MC > 12001
+//#if MC > 12001
         return MinecraftClient.getInstance().inGameHud.getDebugHud().shouldShowDebugHud();
-        //#else
+//#else
         //$$ return MinecraftClient.getInstance().options.debugEnabled;
-        //#endif
+//#endif
     }
 
 }

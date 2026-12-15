@@ -5,7 +5,7 @@ import net.minecraft.util.math.BlockPos;
 
 public class WorldHelper {
 
-    //#if MC <= 11605
+//#if MC <= 11605
     //$$ public static int getTopY(World world) {
     //$$     return 255;
     //$$ }
@@ -20,6 +20,6 @@ public class WorldHelper {
     //$$ private static boolean isOutOfHeightLimit(int y) {
     //$$      return y < getBottomY(null) || y >= getTopY(null);
     //$$   }
-    //#endif
+//#endif
 
 }

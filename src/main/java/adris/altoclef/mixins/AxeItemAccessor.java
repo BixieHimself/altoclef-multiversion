@@ -9,9 +9,9 @@ import java.util.Set;
 @Mixin(AxeItem.class)
 public interface AxeItemAccessor {
 
-    //#if MC <= 11605
+//#if MC <= 11605
     //$$ @Accessor("field_23139")
     //$$ Set<net.minecraft.block.Material> getEffectiveMaterials();
-    //#endif
+//#endif
 
 }

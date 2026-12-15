@@ -5,7 +5,7 @@ package adris.altoclef.multiversion.item;
 public class ItemHelper {
 
 
-    //#if MC <= 11605
+//#if MC <= 11605
 //$$ import adris.altoclef.mixins.AxeItemAccessor;
 //$$ import adris.altoclef.mixins.MiningToolItemAccessor;
 //$$ import net.minecraft.block.Block;
@@ -32,6 +32,6 @@ public class ItemHelper {
     //$$     return item.isSuitableFor(state);
     //$$ }
     //$$
-    //#endif
+//#endif
 
 }

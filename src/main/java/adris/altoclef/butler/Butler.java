@@ -65,14 +65,14 @@ public class Butler {
     }
 
     private static boolean shouldAccept(MessageType messageType) {
-        //#if MC >= 11904
+//#if MC >= 11904
         return messageType.chat().style().isItalic()
                 && messageType.chat().style().getColor() != null
                 && Objects.equals(messageType.chat().style().getColor().getName(), "gray");
-        //#else
+//#else
         //$$ //it doesnt look like previous versions did any type of checking
         //$$ return true;
-        //#endif
+//#endif
     }
 
     private void receiveMessage(String msg, String receiver) {

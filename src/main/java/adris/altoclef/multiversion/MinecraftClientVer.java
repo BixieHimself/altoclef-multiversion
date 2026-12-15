@@ -7,11 +7,11 @@ public class MinecraftClientVer {
 
     @Pattern
     private static float getTickDelta(MinecraftClient client) {
-        //#if MC >= 12100
+//#if MC >= 12100
         return client.getRenderTickCounter().getTickDelta(true);
-        //#else
+//#else
         //$$ return client.getTickDelta();
-        //#endif
+//#endif
     }
 
 }

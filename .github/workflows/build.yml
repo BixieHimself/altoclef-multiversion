@@ -47,7 +47,8 @@ jobs:
   # ---------- 0. probe：P01–P26，四级分类 + 5 条负向对照，probe.json 恒写 ----------
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 串行预取 11 个坐标 + P01–P26 探测；15 分钟会在中央仓库限流时被 warm-deps 耗光。
+    timeout-minutes: 25
     outputs:
       result: ${{ steps.probe.outputs.result }}
       controls_ok: ${{ steps.schema.outputs.controls_ok }}

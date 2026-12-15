@@ -10,45 +10,45 @@ public class PlayerVer {
 
 
     public static void sendChatMessage(ClientPlayerEntity player,String content) {
-        //#if MC >= 11904
+//#if MC >= 11904
         player.networkHandler.sendChatMessage(content);
-        //#else
+//#else
         //$$ player.sendChatMessage(content);
-        //#endif
+//#endif
     }
 
     public static void sendChatCommand(ClientPlayerEntity player,String content) {
-        //#if MC >= 11904
+//#if MC >= 11904
         player.networkHandler.sendChatCommand(content);
-        //#else
+//#else
         //$$ player.sendChatMessage("/"+content);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static ItemStack getCursorStack(PlayerEntity player) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return player.currentScreenHandler.getCursorStack();
-        //#else
+//#else
         //$$ return player.inventory.getCursorStack();
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Inventory getInventory(PlayerEntity player) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return player.getInventory();
-        //#else
+//#else
         //$$ return player.inventory;
-        //#endif
+//#endif
     }
 
     public static boolean inPowderedSnow(PlayerEntity player) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return player.inPowderSnow;
-        //#else
+//#else
         //$$ return false;
-        //#endif
+//#endif
     }
 
 

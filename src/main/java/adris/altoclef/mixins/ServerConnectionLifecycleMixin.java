@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#endif
 public abstract class ServerConnectionLifecycleMixin {
 
-    //#if MC >= 26010
+//#if MC >= 26010
     //$$ @Inject(method = "onGameJoin", at = @At("RETURN"), remap = false, require = 0)
     //$$ private void altoClefOnJoin(CallbackInfo ci) {
     //$$     ServerDataEvents.joined();
@@ -24,7 +24,7 @@ public abstract class ServerConnectionLifecycleMixin {
     //$$ private void altoClefOnDisconnect(CallbackInfo ci) {
     //$$     ServerDataEvents.disconnect();
     //$$ }
-    //#else
+//#else
     @Inject(method = "onGameJoin", at = @At("RETURN"))
     private void altoClefOnJoin(CallbackInfo ci) {
         ServerDataEvents.joined();
@@ -34,5 +34,5 @@ public abstract class ServerConnectionLifecycleMixin {
     private void altoClefOnDisconnect(CallbackInfo ci) {
         ServerDataEvents.disconnect();
     }
-    //#endif
+//#endif
 }

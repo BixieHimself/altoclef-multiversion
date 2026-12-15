@@ -31,11 +31,11 @@ public class BlockModifiedByPlayerMixin {
             method = "onBreak",
             at = @At("HEAD")
     )
-    //#if MC>12002
+//#if MC>12002
     public void onBlockBroken(World world, BlockPos pos, BlockState state, PlayerEntity player, CallbackInfoReturnable<BlockState> cir) {
-    //#else
+//#else
     //$$ public void onBlockBroken(World world, BlockPos pos, BlockState state, PlayerEntity player, CallbackInfo ci) {
-    //#endif
+//#endif
         if (EntityVer.getWorld(player) == world) {
             BlockBrokenEvent evt = new BlockBrokenEvent();
             evt.blockPos = pos;

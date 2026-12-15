@@ -28,14 +28,30 @@ Because I rewrote a good portion of the `BeatMinecraftTask` a lot of the config 
 I am currently using the [replay mod preprocessor](https://github.com/ReplayMod/preprocessor) to keep the mod updated across multiple versions at the same time.
 
 ### Versions
-Thanks to that, the mod is currently available on **fabric** for (basically) all versions between `1.21.1` and `1.16.5` (inclusive).
+This fork targets **fabric only**, covering **1.21 ~ 26.3**. The exact node set is strictly
+limited to the Minecraft versions for which Baritone actually has a branch in that range:
 
-(If there is a specific version in this range that you would like to use, and it isn't supported you can try creating an issue).
+| Group | Nodes |
+|-------|-------|
+| legacy (Java 21) | `1.21.1` `1.21.3` `1.21.4` `1.21.5` `1.21.8` `1.21.10` `1.21.11` |
+| modern (Java 25) | `26.1` `26.2` `26.3` |
 
+`1.21` is covered by the `1.21.1` node; `1.21.2`, `1.21.7`, `1.21.9`, `26.1.1` and `26.1.2`
+reuse the neighbouring node's adapter by protocol number. `26.4` and snapshots are not targeted.
+`1.21.11` uses Mojmap but stays in the legacy/Java 21 group; `26.x` uses official names,
+a non-remapping Loom and Java 25.
 
-> [!NOTE]   
-> All of the versions use the "same release" of Altoclef, although some of them use older versions of baritone.
-You can check out the baritone [here](https://github.com/MiranCZ/baritone_altoclef)
+> [!NOTE]
+> All nodes use the same AltoClef release; Baritone versions differ per node.
+> The core does not hardcode blocks, items or recipes — they are read from the runtime
+> registries, server-distributed tags/recipe data and an offline fallback catalogue.
+
+### Universal jar
+Unlike the upstream `MarvionKirito/altoclef` README (Fabric only, `1.19.2-1.19.4`,
+`altoclef-4.0-SNAPSHOT.jar`, **"you will need to copy over both jar files"**), this fork
+ships **one** jar: `altoclef-universal-<altoclefVersion>.jar`. It detects the running
+Minecraft version at launch and loads only the matching embedded adapter shard.
+You do **not** need to copy two jars, and you do **not** need to put Baritone in `mods`.
 
 
 ## How it works
@@ -50,25 +66,16 @@ or this [Video explanation](https://youtu.be/q5OmcinQ2ck?t=387)
 configurations will interfere with altoclef and introduce bugs. This will be fixed in the future.
 
 
-Here is a list of links for download of the latest versions for convenience. 
+Download the single universal jar from the [Releases](https://github.com/BixieHimself/altoclef-multiversion/releases)
+page (or the latest successful build artifact):
 
-| Version | Fabric download link                                                                                          |
-|---------|---------------------------------------------------------------------------------------------------------------|
-| 1.21.1  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.21.1-0.19.jar) |
-| 1.21    | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.21-0.19.jar)   |
-| 1.20.6  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.20.6-0.19.jar) |
-| 1.20.5  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.20.5-0.19.jar) |
-| 1.20.4  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.20.4-0.19.jar) |
-| 1.20.2  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.20.2-0.19.jar) |
-| 1.20.1  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.20.1-0.19.jar) |
-| 1.19.4  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.19.4-0.19.jar) |
-| 1.18.2  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.18.2-0.19.jar) |
-| 1.18    | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.18-0.19.jar)   |
-| 1.17.1  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.17.1-0.19.jar) |
-| 1.16.5  | [AltoClef 0.19 download](https://github.com/MiranCZ/altoclef/releases/download/0.19/altoclef-1.16.5-0.19.jar) |
+```
+altoclef-universal-<altoclefVersion>.jar
+```
 
-
-You can also [check releases](https://github.com/MiranCZ/altoclef/releases) for all previous releases.
+Put only that file into `mods/`. A build whose adapter shards are incomplete is named
+`...-incomplete.jar` and is **not** a release. If the Nightly Link does not work, check the
+latest successful build Action and download its `Artifacts.zip` (you must be signed into GitHub).
 
 
 ## FAQ
@@ -78,7 +85,7 @@ You can also [check releases](https://github.com/MiranCZ/altoclef/releases) for 
 > [!WARNING]    
 > If you are trying to run AltoClef on cracked launchers (TLauncher, launchers to run the game on mobile etc...) or unofficial launchers there is a high change I might not help you.
 
-- First check if you downloaded the right file for the right Minecraft version, every release has the name in the following pattern: `altoclef-<minecraftVersion>-<altoclefVersion>.jar`.
+- First check if you downloaded the right file for the right Minecraft version, the release has the name `altoclef-universal-<altoclefVersion>.jar` (one jar for all supported versions).
 
 
 - You **DO NOT** need to include baritone in your `mods` folder, it is already included in Altoclef. If you did include it, remove it.

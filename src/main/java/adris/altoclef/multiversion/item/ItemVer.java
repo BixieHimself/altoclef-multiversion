@@ -10,11 +10,11 @@ import net.minecraft.item.Items;
 public class ItemVer {
 
     public static FoodComponentWrapper getFoodComponent(Item item) {
-        //#if MC >=12005
+//#if MC >=12005
         return FoodComponentWrapper.of(item.getComponents().get(net.minecraft.component.DataComponentTypes.FOOD));
-        //#else
+//#else
         //$$ return FoodComponentWrapper.of(item.getFoodComponent());
-        //#endif
+//#endif
     }
 
     public static boolean isFood(ItemStack stack) {
@@ -22,47 +22,47 @@ public class ItemVer {
     }
 
     public static boolean hasCustomName(ItemStack stack) {
-        //#if MC >= 12005
+//#if MC >= 12005
         return stack.contains(net.minecraft.component.DataComponentTypes.CUSTOM_NAME);
-        //#else
+//#else
         //$$ return stack.hasCustomName();
-        //#endif
+//#endif
     }
 
     public static boolean isFood(Item item) {
-        //#if MC >=12005
+//#if MC >=12005
         return item.getComponents().contains(net.minecraft.component.DataComponentTypes.FOOD);
-        //#else
+//#else
         //$$ return item.isFood();
-        //#endif
+//#endif
     }
 
     @Pattern
     private static boolean isSuitableFor(Item item, BlockState state) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return item.getDefaultStack().isSuitableFor(state);
-        //#else
+//#else
         //$$ return adris.altoclef.multiversion.item.ItemHelper.isSuitableFor(item, state);
-        //#endif
+//#endif
     }
 
     // the fact that this works is insane...
     @Pattern
     private static Item RAW_GOLD() {
-        //#if MC >= 11701
+//#if MC >= 11701
         return Items.RAW_GOLD;
-        //#else
+//#else
         //$$ return Items.GOLD_ORE;
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Item RAW_IRON() {
-        //#if MC >= 11701
+//#if MC >= 11701
         return Items.RAW_IRON;
-        //#else
+//#else
         //$$ return Items.IRON_ORE;
-        //#endif
+//#endif
     }
 
 

@@ -9,14 +9,14 @@ import net.minecraft.world.dimension.NetherPortal;
 
 public class EntityHelper {
 
-    //#if MC >= 12100
+//#if MC >= 12100
     public static boolean isInNetherPortal(Entity entity) {
        return (entity.portalManager != null && ((PortalManagerAccessor)entity.portalManager).accessPortal() instanceof NetherPortalBlock && entity.portalManager.isInPortal())
                || entity.getPortalCooldown() > 0;
     }
-    //#endif
+//#endif
 
-    //#if MC <= 11605
+//#if MC <= 11605
     //$$ public static Vec3d getEyePos(Entity entity) {
     //$$     return new Vec3d(entity.getX(), entity.getEyeY(), entity.getZ());
     //$$ }
@@ -36,6 +36,6 @@ public class EntityHelper {
     //$$ public static int getBlockZ(Entity entity) {
     //$$      return entity.getBlockPos().getZ();
     //$$  }
-    //#endif
+//#endif
 
 }

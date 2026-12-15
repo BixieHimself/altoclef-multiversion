@@ -14,15 +14,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#endif
 public abstract class ServerTagSyncMixin {
 
-    //#if MC >= 26010
+//#if MC >= 26010
     //$$ @Inject(method = "handleUpdateTags", at = @At("RETURN"), remap = false)
     //$$ private void altoClefAfterTags(CallbackInfo ci) {
     //$$     ServerDataEvents.registryRefresh();
     //$$ }
-    //#else
+//#else
     @Inject(method = "onSynchronizeTags", at = @At("RETURN"))
     private void altoClefAfterTags(CallbackInfo ci) {
         ServerDataEvents.registryRefresh();
     }
-    //#endif
+//#endif
 }

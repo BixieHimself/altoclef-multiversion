@@ -13,7 +13,7 @@ public class Items extends net.minecraft.item.Items {
 
     public static final Item UNSUPPORTED = VersionedFieldHelper.createUnsafeUnsupportedItem();
 
-    //#if MC <= 11802
+//#if MC <= 11802
     //$$ public static final Item MANGROVE_PROPAGULE = UNSUPPORTED;
     //$$ public static final Item CHERRY_SAPLING = UNSUPPORTED;
     //$$ public static final Item SCULK_CATALYST = UNSUPPORTED;
@@ -82,9 +82,9 @@ public class Items extends net.minecraft.item.Items {
     //$$ public static final Item MANGROVE_ROOTS = UNSUPPORTED;
     //$$ public static final Item MUDDY_MANGROVE_ROOTS = UNSUPPORTED;
     //$$ public static final Item MUD = UNSUPPORTED;
-    //#endif
+//#endif
 
-    //#if MC <=11605
+//#if MC <=11605
     //$$ public static final Item COBBLED_DEEPSLATE = UNSUPPORTED;
     //$$ public static final Item CALCITE = UNSUPPORTED;
     //$$ public static final Item TUFF = UNSUPPORTED;
@@ -139,6 +139,6 @@ public class Items extends net.minecraft.item.Items {
     //$$ public static final Item LIGHTNING_ROD = UNSUPPORTED;
     //$$ public static final Item TINTED_GLASS = UNSUPPORTED;
     //$$ public static final Item GLOW_ITEM_FRAME = UNSUPPORTED;
-    //#endif
+//#endif
 
 }

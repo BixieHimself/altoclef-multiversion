@@ -52,36 +52,36 @@ public final class AdapterBase {
     /** MC 根包名运行时拼接：源码与常量池均不出现完整 MC 包名（与 serverdata builder 同款）。 */
     private static final String MC_ROOT = "net." + "minecraft" + ".";
 
-    //#if MC >= 12111
+//#if MC >= 12111
 //$$     // 1.21.11（mojmap 节点，仍走 legacy 分片）与 26.x 的注册表持有类为 official 域，优先 BuiltInRegistries。
 //$$     private static final String[] REGISTRY_HOLDERS = {
 //$$             MC_ROOT + "core.registries.BuiltInRegistries",
 //$$             MC_ROOT + "registry.Registries"
 //$$     };
-    //#else
+//#else
     // 1.21.1~1.21.10（Yarn，含 mainProject 1.21.4）优先 Registries，official 兜底。
     private static final String[] REGISTRY_HOLDERS = {
             MC_ROOT + "registry.Registries",
             MC_ROOT + "core.registries.BuiltInRegistries"
     };
-    //#endif
+//#endif
 
-    //#if MC >= 12110
+//#if MC >= 12110
 //$$     // fabric:recipe_sync（Fabric API recipe-sync）只在 1.21.10+ 存在；本节点声明该能力位，
 //$$     // 真正的 channel 注册/解码由 fabric:recipe_sync 侧负责，本类不声明任何 channel。
 //$$     public static final boolean FABRIC_RECIPE_SYNC_AVAILABLE = true;
-    //#else
+//#else
     public static final boolean FABRIC_RECIPE_SYNC_AVAILABLE = false;
-    //#endif
+//#endif
 
-    //#if MC >= 26010
+//#if MC >= 26010
 //$$     // 26.x 分片 remap = false，MC 类名为 official 且不做重映射；反射按字符串取类天然兼容。
 //$$     public static final boolean MIXIN_REMAP = false;
 //$$     public static final boolean OFFICIAL_NAMES = true;
-    //#else
+//#else
     public static final boolean MIXIN_REMAP = true;
     public static final boolean OFFICIAL_NAMES = false;
-    //#endif
+//#endif
 
     private final String nodeName;
     private final String nodeId;

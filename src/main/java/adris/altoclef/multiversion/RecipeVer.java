@@ -11,11 +11,11 @@ public class RecipeVer {
 
 
     public static ItemStack getOutput(Recipe<?> recipe, World world) {
-        //#if MC >= 11904
+//#if MC >= 11904
         return RecipeCompat.resultStack(recipe, world);
-        //#else
+//#else
         //$$ return recipe.getOutput();
-        //#endif
+//#endif
     }
 
 

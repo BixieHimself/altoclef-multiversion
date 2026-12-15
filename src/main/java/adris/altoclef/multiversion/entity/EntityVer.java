@@ -13,20 +13,20 @@ public class EntityVer {
 
     @Pattern
     public boolean isInNetherPortal(Entity entity) {
-        //#if MC <= 12006
+//#if MC <= 12006
         //$$ return ((EntityAccessor)entity).isInNetherPortal();
-        //#else
+//#else
         return adris.altoclef.multiversion.entity.EntityHelper.isInNetherPortal(entity);
-        //#endif
+//#endif
     }
 
     @Pattern
     public int getPortalCooldown(Entity entity) {
-        //#if MC >= 12001
+//#if MC >= 12001
         return entity.getPortalCooldown();
-        //#else
+//#else
         //$$ return ((EntityAccessor) entity).getPortalCooldown();
-        //#endif
+//#endif
     }
 
 
@@ -44,92 +44,92 @@ public class EntityVer {
 
     @Pattern
     public BlockPos getLandingPos(Entity entity) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return entity.getSteppingPos();
-        //#else
+//#else
         //$$ return ((adris.altoclef.mixins.EntityAccessor) entity).invokeGetLandingPos();
-        //#endif
+//#endif
     }
 
     @Pattern
     private static float getPitch(Entity player) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return player.getPitch();
-        //#else
+//#else
         //$$ return player.pitch;
-        //#endif
+//#endif
     }
 
     @Pattern
     private static float getYaw(Entity player) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return player.getYaw();
-        //#else
+//#else
         //$$ return player.yaw;
-        //#endif
+//#endif
     }
 
     @Pattern
     private static void setPitch(Entity player, float value) {
-        //#if MC >= 11701
+//#if MC >= 11701
         player.setPitch(value);
-        //#else
+//#else
         //$$ player.pitch = value;
-        //#endif
+//#endif
     }
 
     @Pattern
     private static void setYaw(Entity player, float value) {
-        //#if MC >= 11701
+//#if MC >= 11701
         player.setYaw(value);
-        //#else
+//#else
         //$$ player.yaw = value;
-        //#endif
+//#endif
     }
 
     @Pattern
     private static Vec3d getEyePos(Entity entity) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return entity.getEyePos();
-        //#else
+//#else
         //$$ return adris.altoclef.multiversion.entity.EntityHelper.getEyePos(entity);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static ChunkPos getChunkPos(Entity entity) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return entity.getChunkPos();
-        //#else
+//#else
         //$$ return adris.altoclef.multiversion.entity.EntityHelper.getChunkPos(entity);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static int getBlockX(Entity entity) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return entity.getBlockX();
-        //#else
+//#else
         //$$ return adris.altoclef.multiversion.entity.EntityHelper.getBlockX(entity);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static int getBlockY(Entity entity) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return entity.getBlockY();
-        //#else
+//#else
         //$$ return adris.altoclef.multiversion.entity.EntityHelper.getBlockY(entity);
-        //#endif
+//#endif
     }
 
     @Pattern
     private static int getBlockZ(Entity entity) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return entity.getBlockZ();
-        //#else
+//#else
         //$$ return adris.altoclef.multiversion.entity.EntityHelper.getBlockZ(entity);
-        //#endif
+//#endif
     }
 
 }

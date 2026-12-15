@@ -20,11 +20,11 @@ public final class ClientInteractWithBlockMixin {
             at = @At("HEAD")
     )
 
-    //#if MC >= 11904
+//#if MC >= 11904
     private void onClientBlockInteract(ClientPlayerEntity player, Hand hand, BlockHitResult hitResult, CallbackInfoReturnable<ActionResult> ci) {
-    //#else
+//#else
     //$$ private void onClientBlockInteract(ClientPlayerEntity player, ClientWorld world, Hand hand, BlockHitResult hitResult, CallbackInfoReturnable<ActionResult> cir) {
-    //#endif
+//#endif
         //Debug.logMessage("(client) INTERACTED WITH: " + (hitResult != null? hitResult.getBlockPos() : "(nothing)"));
         if (hitResult != null) {
             EventBus.publish(new BlockInteractEvent(hitResult));

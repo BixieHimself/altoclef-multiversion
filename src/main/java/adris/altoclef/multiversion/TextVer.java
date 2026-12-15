@@ -8,20 +8,20 @@ public class TextVer {
 
     @Pattern
     public static MutableText empty() {
-        //#if MC >= 11900
+//#if MC >= 11900
         return Text.empty();
-        //#else
+//#else
         //$$ return new net.minecraft.text.LiteralText("");
-        //#endif
+//#endif
     }
 
     @Pattern
     public static MutableText literal(String str) {
-        //#if MC >= 11900
+//#if MC >= 11900
         return Text.literal(str);
-        //#else
+//#else
         //$$ return new net.minecraft.text.LiteralText(str);
-        //#endif
+//#endif
     }
 
 }

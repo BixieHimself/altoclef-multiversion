@@ -24,11 +24,11 @@ public class RecipeManagerWrapper {
         this.recipeManager = recipeManager;
     }
 
-    //#if MC>12001
+//#if MC>12001
     public Collection<WrappedRecipeEntry> values() {
         return RecipeCompat.values(recipeManager);
     }
-    //#else
+//#else
     //$$ public Collection<WrappedRecipeEntry> values() {
     //$$    List<WrappedRecipeEntry> result = new ArrayList<>();
     //$$    for (Identifier id : recipeManager.keys().toList()) {
@@ -37,7 +37,7 @@ public class RecipeManagerWrapper {
     //$$
     //$$    return result;
     //$$ }
-    //#endif
+//#endif
 
 
 

@@ -8,29 +8,29 @@ public class BlockStateVer {
 
     @Pattern
     private static boolean isSolid(BlockState state) {
-        //#if MC >= 12001
+//#if MC >= 12001
         return state.isSolid();
-        //#else
+//#else
         //$$ return state.getMaterial().isSolid();
-        //#endif
+//#endif
     }
 
     @Pattern
     private static boolean isReplaceable(BlockState state) {
-        //#if MC >= 11904
+//#if MC >= 11904
         return state.isReplaceable();
-        //#else
+//#else
         //$$ return state.getMaterial().isReplaceable();
-        //#endif
+//#endif
     }
 
     @Pattern
     private static float getHardness(BlockState state) {
-        //#if MC >= 11701
+//#if MC >= 11701
         return state.getBlock().getHardness();
-        //#else
+//#else
         //$$ return state.getHardness(null, null);
-        //#endif
+//#endif
     }
 
 }

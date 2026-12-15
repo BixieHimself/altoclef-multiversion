@@ -4,10 +4,14 @@ import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.ClientRenderEvent;
 import adris.altoclef.multiversion.DrawContextWrapper;
 import adris.altoclef.multiversion.Ver;
+//#if MC < 26030
+// 26.3 的 official 名域不使用这些 Yarn 类；未隔离的 import 会让 :26.3:compileJava 直接
+// 报 "package does not exist"（其余通用类名的迁移由 preprocessor mapping 文件承担）。
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.math.MatrixStack;
+//#endif
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,15 +27,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //#endif
 public final class ClientUIMixin {
     //#if MC >= 26030
-    @Inject(
-            method = "extractRenderState",
-            at = @At("TAIL"),
-            require = 0
-    )
-    // 26.3: 方法体待 javap 确认首参（GuiGraphicsExtractor）能否经 DrawContextWrapper 适配后补事件发布；
-    // 当前空实现 = 26.3 上不发布 ClientRenderEvent（Chart/Overlay 渲染在 26.3 暂缺），runClient 后修正
-    private void clientRender(CallbackInfo ci) {
-    }
+    // 26.3 大分叉：目标类 Hud，注入点 extractRenderState(GuiGraphicsExtractor, DeltaTracker, …)。
+    // 在 javap 实证真实描述符前不写 @Inject：handler 签名不匹配的校验错误不受 require=0 保护，
+    // 空实现 + 错签名是最差组合。26.3 暂不发布 ClientRenderEvent，实证后按真签名补回。
     //#else
     //$$ @Inject(
     //$$         method = "render",

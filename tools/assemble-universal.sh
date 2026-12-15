@@ -86,6 +86,16 @@ MF="$STAGE_MANIFEST"
 mkdir -p "$WORK/shell/adapters"
 cp -f "$MF" "$WORK/shell/adapters/manifest.json"
 
+# 壳资源里的 fabric.mod.json 带 "${mod_version}" 占位（universal 工程不做资源展开），
+# 交付包在此用实值替换，避免 Fabric Loader 把占位串当非法版本号。
+python3 - "$WORK/shell/fabric.mod.json" "$VERSION" <<'PYSUB'
+import json,sys
+p,v=sys.argv[1],sys.argv[2]
+d=json.load(open(p,encoding="utf-8"))
+d["version"]=v
+open(p,"w",encoding="utf-8").write(json.dumps(d,ensure_ascii=False,indent=2)+"\n")
+PYSUB
+
 # ---- 3. 分片塞进 adapters/，并据实重算 complete / 缺件清单 ----
 python3 - "$WORK/shell/adapters/manifest.json" "$ADAPTERS" "$LOCK" "$WORK/completeness.json" <<'PY'
 import json,sys,pathlib,hashlib

@@ -11,11 +11,17 @@ done
 [ -n "$mc" ] || { echo "--mc required" >&2; exit 2; }
 libdir="versions/$mc/build/libs"
 [ -d "$libdir" ] || { echo "no libs dir: $libdir" >&2; exit 1; }
-# 白名单：只认 altoclef-<mc>-*.jar，排除 sources/dev/downgraded/transformed/javadoc
-mapfile -t candidates < <(find "$libdir" -maxdepth 1 -type f -name "altoclef-${mc}-*.jar" \
-  ! -name '*sources*' ! -name '*dev*' ! -name '*downgraded*' \
-  ! -name '*transformed*' ! -name '*javadoc*' ! -name '*-all.jar' \
-  ! -name '*-shadow.jar' | sort)
+if [ -z "$ver" ]; then ver="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')"; fi
+# 精确名优先：不依赖 "-all.jar" 之类的 shadow 约定（命名漂移会误伤最终 jar）。
+preferred="$libdir/altoclef-${mc}-${ver}.jar"
+if [ -f "$preferred" ]; then
+  candidates=("$preferred")
+else
+  # 兜底白名单：只认 altoclef-<mc>-*.jar，排除 sources/dev/downgraded/transformed/javadoc/shadow
+  mapfile -t candidates < <(find "$libdir" -maxdepth 1 -type f -name "altoclef-${mc}-*.jar" \
+    ! -name '*sources*' ! -name '*dev*' ! -name '*downgraded*' \
+    ! -name '*transformed*' ! -name '*javadoc*' ! -name '*-shadow.jar' | sort)
+fi
 [ "${#candidates[@]}" -eq 1 ] || { echo "expected 1 final jar, got ${#candidates[@]}: ${candidates[*]:-none}" >&2; exit 1; }
 src="${candidates[0]}"
 echo "source jar: $src"
@@ -25,7 +31,6 @@ if [ "$non_remap" -eq 1 ]; then
   unzip -l "$src" | grep -qE 'net/minecraft/class_|net/minecraft/(server|world)/class_' && {
     echo "::error::modern jar 含 intermediary 名" >&2; exit 1; } || true
 fi
-if [ -z "$ver" ]; then ver="$(grep -E '^mod_version=' gradle.properties | cut -d= -f2 | tr -d '\r')"; fi
 mkdir -p "$out"
 dst="$out/altoclef-${mc}-${ver}.jar"
 cp "$src" "$dst"

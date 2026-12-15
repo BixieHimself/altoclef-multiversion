@@ -29,10 +29,43 @@ import java.util.Map;
 public final class Ver {
     private Ver() {}
 
+    /** 按继承层次查 public + 非 public 方法，并做基本类型/装箱的宽松实参匹配。 */
+    private static Method findMethod(Class<?> type, String name, Class<?>[] sig) {
+        Class<?> c = type;
+        while (c != null) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (!m.getName().equals(name)) continue;
+                Class<?>[] ps = m.getParameterTypes();
+                if (ps.length != sig.length) continue;
+                boolean ok = true;
+                for (int i = 0; i < ps.length; i++) {
+                    if (ps[i].isAssignableFrom(sig[i])) continue;
+                    boolean prim = ps[i].isPrimitive() && (sig[i] == Integer.class || sig[i] == Float.class
+                            || sig[i] == Double.class || sig[i] == Long.class || sig[i] == Boolean.class);
+                    if (sig[i].isPrimitive() && ps[i].isAssignableFrom(box(sig[i]))) continue;
+                    if (!prim) { ok = false; break; }
+                }
+                if (ok) return m;
+            }
+            c = c.getSuperclass();
+        }
+        return null;
+    }
+
+    private static Class<?> box(Class<?> p) {
+        if (p == int.class) return Integer.class;
+        if (p == float.class) return Float.class;
+        if (p == double.class) return Double.class;
+        if (p == long.class) return Long.class;
+        if (p == boolean.class) return Boolean.class;
+        return p;
+    }
+
     private static Object call(Object target, String name, Class<?>[] sig, Object... args) {
         if (target == null) return null;
         try {
-            Method m = target.getClass().getMethod(name, sig);
+            Method m = findMethod(target.getClass(), name, sig);
+            if (m == null) return null;
             m.setAccessible(true);
             return m.invoke(target, args);
         } catch (Throwable ignored) {
@@ -46,15 +79,6 @@ public final class Ver {
         for (String n : names) {
             Object v = call(target, n, empty);
             if (v != null) return v;
-            // 也接受继承层次里的非 public 方法
-            try {
-                Method m = target.getClass().getMethod(n);
-                m.setAccessible(true);
-                Object r = m.invoke(target);
-                if (r != null) return r;
-            } catch (Throwable ignored) {
-                // 下一个候选
-            }
         }
         return null;
     }
@@ -195,9 +219,15 @@ public final class Ver {
         return 0f;
     }
 
-    /** Entity#getPos / getEntityPos 跨映射域统一取位置对象，由调用方强转到本域 Vec3d 类型。 */
+    /**
+     * Entity#getPos / getEntityPos 跨映射域统一取位置对象，由调用方强转到本域 Vec3d 类型。
+     * official 域下 position 可能是字段而非方法，故方法名候选之外再兜一层字段读取，
+     * 避免任何节点上恒返回 null 后被强转调用方解引用 NPE。
+     */
     public static Object getEntityPosVec(Entity entity) {
-        return noArg(entity, "getEntityPos", "getPos", "position", "getPosition");
+        Object v = noArg(entity, "getEntityPos", "getPos", "position", "getPosition");
+        if (v != null) return v;
+        return field(entity, "position", "pos");
     }
 
     /** ArmorItem 护甲槽位：1.21.2+ 的 EquipmentType 与旧 EquipmentSlot 都按名字映射。 */

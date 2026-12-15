@@ -185,17 +185,16 @@ jobs:
               (print("PASS " + msg) if cond else (fails.append(msg), print("FAIL " + msg)))
           def load(n):
               return json.loads(z.read(n).decode("utf-8"))
-          # A. fabric.mod.json：depends.minecraft / depends.java 必须是 OR 数组且覆盖 10 节点
+          # A. fabric.mod.json：depends 必须是 Fabric Loader 可解析的单个版本谓词（字符串）
           fm = load("fabric.mod.json")
           dep = fm.get("depends", {})
           mc = dep.get("minecraft"); jv = dep.get("java")
-          need(isinstance(mc, list) and len(mc) > 1, "depends.minecraft 为 OR 数组")
-          need(isinstance(jv, list) and len(jv) > 1, "depends.java 为 OR 数组（>=21 / >=25）")
+          need(isinstance(mc, str) and mc.startswith(">="), "depends.minecraft 为 >= 版本谓词字符串")
+          need(isinstance(jv, str) and jv == ">=21", "depends.java 为 >=21 单谓词")
           nodes = ["1.21.1","1.21.3","1.21.4","1.21.5","1.21.8","1.21.10","1.21.11","26.1","26.2","26.3"]
-          blob = " ".join(mc) if isinstance(mc, list) else str(mc)
-          need(all(n in blob for n in nodes), "depends.minecraft OR 覆盖 10 节点（含 1.21.11 与 26.1~26.3）")
-          need(any(x.strip() == ">=21" for x in jv) and any(x.strip() == ">=25" for x in jv),
-               "depends.java 同时含 >=21 与 >=25")
+          declared = fm.get("custom", {}).get("altoclef-shell", {}).get("nodes", {})
+          need(sorted(declared.get("legacy", []) + declared.get("modern", [])) == sorted(nodes),
+               "custom.nodes 精确覆盖 10 节点")
           cfgs = [c.get("config") for c in fm.get("mixins", [])]
           need(sorted(cfgs) == ["altoclef-legacy.mixins.json", "altoclef-modern.mixins.json"],
                "fabric.mod.json mixins 指向 legacy+modern 两个 config")

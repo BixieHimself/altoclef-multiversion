@@ -134,13 +134,10 @@ public final class JeiNetworkBridge {
         if (sender == null) {
             return false;
         }
-        // payload 首字段固定协议版本 "3"；只发权限请求，绝不发 give/delete/hotbar。
-        byte[] payload = JeiProtocol.VERSION.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        boolean ok = sender.send(JeiProtocol.CHANNEL_REQUEST_CHEAT_PERMISSION, payload);
-        if (!ok) {
-            state.fail("request_cheat_permission 发送失败，降级为不发送");
-        }
-        return ok;
+        // 本桥接不构造 CustomPacketPayload、不主动发包（PayloadSender.send 恒 false），
+        // 故不再走那条必然失败的路径；能力探测到此为止，只记录可观测的拒绝原因。
+        state.fail("客户端不主动发送 request_cheat_permission（设计性拒绝）");
+        return false;
     }
 
     /** 收到 jei:cheat_permission 时由分片 receiver 回调（只更新能力位，不产配方）。 */

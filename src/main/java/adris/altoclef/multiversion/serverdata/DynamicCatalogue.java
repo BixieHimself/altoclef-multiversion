@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 核心可读的动态目录：把"不写死物品/方块/配方"落成一处可查询入口。
  *
  * 此前框架层（门面、快照、事件）齐了，但核心仍只能去读自己的静态字段；本类订阅核心事件总线上的
- * 四类动态事件，维护最新的物品/方块/标签/配方视图，业务代码（tasks、util、commands）可直接调
+ * 四类动态事件，维护最新的物品/方块/标签/配方视图，业务消费点尚未接入：本类目前由 ServerDataCoreBridge.install() 挂载四类事件订阅，供 tasks、util、commands 后续接入；可调用
  * {@link #recipesFor(String)} / {@link #hasItem(String)} / {@link #members(String, String)}，
  * 不再把 ID 写死在源码里。
  *
@@ -72,10 +72,16 @@ public final class DynamicCatalogue {
     }
 
     private static void onTags(TagsUpdatedEvent evt) {
-        if (evt == null || evt.snapshot == null) {
+        if (evt == null || evt.snapshot == null || evt.generation < lastGeneration) {
             return;
         }
+        // 与 onRecipes 共用单一 generation 水位；且 data 换快照后必须重建索引，
+        // 否则 recipes() 与 BY_OUTPUT/BY_ID 来自不同代快照（D4）。
+        if (evt.generation > lastGeneration) {
+            lastGeneration = evt.generation;
+        }
         data = evt.snapshot;
+        rebuildRecipeIndex(evt.snapshot);
     }
 
     private static void onRegistry(RegistrySnapshotReadyEvent evt) {

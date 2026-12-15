@@ -143,11 +143,11 @@ public final class ServerDataCoreBridge {
         }
     }
 
-    /** 断线后允许同 generation 再次发布（重连是新会话）。 */
+    /**
+     * 断线只清目录，不回退 generation 水位：同代快照重发不应被订阅者误判为新表。
+     * 新会话由 Store 的 generation 单调推进区分，无需把 CAS 水位复位成 -1。
+     */
     public static void reset() {
-        LAST_RECIPES.set(-1);
-        LAST_TAGS.set(-1);
-        LAST_REGISTRY.set(-1);
         try {
             DynamicCatalogue.clear();
         } catch (Throwable t) {
@@ -155,8 +155,9 @@ public final class ServerDataCoreBridge {
         }
     }
 
+    /** 单点原子比较：旧值等于 gen 视为已认领，否则原子换入 gen 并放行。 */
     private static boolean claim(AtomicLong last, long gen) {
-        return last.get() != gen && last.compareAndSet(last.get(), gen);
+        return last.compareAndExchange(gen, gen) != gen;
     }
 
     private static String joinedPhase() {

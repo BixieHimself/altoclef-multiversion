@@ -33,42 +33,30 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 public final class VersionMixinPlugin implements IMixinConfigPlugin {
 
     private final RuntimeVersion rv;
-    private final String expectedGroup;
-    private final String expectedPackage;
-    private final String configName;
+    private final String expectedGroup;      // 运行节点所属族（构造期由 RuntimeVersion.detect() 决定）
+    private final String expectedPackage;    // 运行节点族对应包前缀
+    private final String configName;         // 仅用于日志
+    private volatile String boundGroup;      // onLoad(mixinPackage) 绑定的本 config 所属族
+    private volatile String boundPackage;    // onLoad 绑定的本 config 包前缀
     private final List<String> extraMixins = new ArrayList<>();
 
     public VersionMixinPlugin() {
-        this(RuntimeVersion.detect(), inferConfig());
+        this(RuntimeVersion.detect(), null);
     }
 
-    /** 供单测注入，避免依赖 Fabric 环境。 */
+    /** 供单测注入，避免依赖 Fabric 环境。configName 只影响日志，不再用于推断族。 */
     VersionMixinPlugin(RuntimeVersion rv, String configName) {
         this.rv = rv;
-        this.configName = configName;
-        this.expectedGroup = configName.toLowerCase(Locale.ROOT).contains("modern")
-                ? RuntimeVersion.Group.MODERN.id() : RuntimeVersion.Group.LEGACY.id();
+        this.expectedGroup = rv.group().id();
         this.expectedPackage = RuntimeVersion.Group.MODERN.id().equals(expectedGroup)
                 ? "adris.altoclef.compat.modern." : "adris.altoclef.compat.legacy.";
-        if (!rv.group().id().equals(expectedGroup)) {
-            // 不抛异常（Mixin 可能在类初始化早期调用），而是整体禁用并留日志。
-            System.err.println("[AltoClef][mixin] config " + configName + "（" + expectedGroup
-                    + "）与运行节点 " + rv.node().id() + "（" + rv.group().id()
-                    + "）不匹配，该配置全部 mixin 停用。");
-        }
+        this.configName = configName != null ? configName
+                : "altoclef-" + expectedGroup + ".mixins.json";
     }
 
-    /** Mixin 构造插件失败时的兜底：从栈上找 config 文件名；找不到按 legacy 处理并告警。 */
-    private static String inferConfig() {
-        for (StackTraceElement e : new Throwable().getStackTrace()) {
-            String c = e.getClassName() == null ? "" : e.getClassName();
-            if (c.contains("MixinConfig") || c.contains("Mixins")) {
-                return c;
-            }
-        }
-        System.err.println("[AltoClef][mixin] 无法从调用栈推断 mixin config 名，按 legacy 绑定；"
-                + "实测若发现 modern 节点加载了 legacy config 请回报。");
-        return "altoclef-legacy.mixins.json";
+    /** 本插件实例所绑定的 config 族：优先用 onLoad 的 package 反推，未 onLoad 时回落运行节点族。 */
+    private String configGroup() {
+        return boundGroup != null ? boundGroup : expectedGroup;
     }
 
     // ------------------------------------------------------------------
@@ -77,13 +65,21 @@ public final class VersionMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
+        // Mixin 为每个 config 创建独立插件实例并传入该 config 的 package；
+        // 这是 config 族的唯一可靠来源（旧实现靠栈回溯猜类名，modern 上必然误判为 legacy）。
+        String p = (mixinPackage == null ? "" : mixinPackage.replace('/', '.')).trim();
+        if (p.endsWith(".")) p = p.substring(0, p.length() - 1);
+        this.boundPackage = p.isEmpty() ? expectedPackage : p + ".";
+        this.boundGroup = p.contains("compat.modern") ? RuntimeVersion.Group.MODERN.id()
+                : p.contains("compat.legacy") ? RuntimeVersion.Group.LEGACY.id() : expectedGroup;
         System.out.println("[AltoClef][mixin] " + configName + " onLoad(package=" + mixinPackage
-                + ") node=" + rv.node().id() + " group=" + rv.group().id()
+                + ") bound=" + boundGroup + " node=" + rv.node().id() + " group=" + rv.group().id()
                 + " javaTarget=" + rv.javaTarget() + (rv.reusedNeighbor() ? "【复用邻近产物：" + rv.note() + "】" : ""));
-        if (mixinPackage != null && !mixinPackage.isEmpty()
-                && !mixinPackage.replace('/', '.').startsWith(expectedPackage.substring(0, expectedPackage.length() - 1))) {
-            System.err.println("[AltoClef][mixin] config package=" + mixinPackage + " 与预期 "
-                    + expectedPackage + " 不符（" + configName + "）");
+        if (!rv.group().id().equals(boundGroup)) {
+            // 不抛异常（Mixin 可能在类初始化早期调用），整体停用并留可观测日志。
+            System.err.println("[AltoClef][mixin] config " + configName + "（" + boundGroup
+                    + "）与运行节点 " + rv.node().id() + "（" + rv.group().id()
+                    + "）不匹配，该配置全部 mixin 停用。");
         }
     }
 
@@ -94,22 +90,23 @@ public final class VersionMixinPlugin implements IMixinConfigPlugin {
      */
     @Override
     public String getRefMapperConfig() {
-        return RuntimeVersion.Group.MODERN.id().equals(expectedGroup) ? null : "altoclef-legacy.refmap.json";
+        return RuntimeVersion.Group.MODERN.id().equals(configGroup()) ? null : "altoclef-legacy.refmap.json";
     }
 
     /** 按 RuntimeVersion.node() 精确放行；族不符或包不符一律 false。 */
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (!rv.group().id().equals(expectedGroup)) {
+        if (!rv.group().id().equals(configGroup())) {
             return false;
         }
         if (mixinClassName == null) {
             return false;
         }
+        String pkg = boundPackage != null ? boundPackage : expectedPackage;
         String name = mixinClassName.replace('/', '.');
-        if (!name.startsWith(expectedPackage)) {
+        if (!name.startsWith(pkg)) {
             System.err.println("[AltoClef][mixin] 拒绝跨族 mixin " + name + "（" + configName
-                    + " 只接受 " + expectedPackage + "）");
+                    + " 只接受 " + pkg + "）");
             return false;
         }
         String nodeSegment = nodeSegmentOf(name);

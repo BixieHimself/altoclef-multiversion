@@ -152,7 +152,7 @@ public final class AdapterLoader {
             Path jar = extractAndVerify(rv, entry, extractDir);
 
             AdapterClassLoader cl = new AdapterClassLoader(
-                    new URL[]{urlOf(jar)}, AdapterLoader.class.getClassLoader(), rv);
+                    new URL[]{urlOf(jar)}, AdapterLoader.class.getClassLoader(), rv, jar);
             Object instance = instantiate(cl, rv, entry);
 
             AdapterHandle h = new AdapterHandle(rv, entry, extractDir, cl, instance);
@@ -340,10 +340,11 @@ public final class AdapterLoader {
         private final RuntimeVersion rv;
         private final Path adapterJar;
 
-        AdapterClassLoader(URL[] urls, ClassLoader parent, RuntimeVersion rv) {
+        AdapterClassLoader(URL[] urls, ClassLoader parent, RuntimeVersion rv, Path adapterJar) {
             super("altoclef-adapter-" + rv.node().id(), urls, parent);
             this.rv = rv;
-            this.adapterJar = Path.of(urls[0].getPath());
+            // 不从 URL.getPath() 反解：含空格/中文/URL 编码的路径会失真（%20 等）。
+            this.adapterJar = adapterJar;
         }
 
         public Path getAdapterJar() {

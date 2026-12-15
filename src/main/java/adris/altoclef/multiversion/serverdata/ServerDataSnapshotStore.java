@@ -167,7 +167,12 @@ public final class ServerDataSnapshotStore {
         if (src == RecipeSource.FABRIC_SYNC) {
             return recentSuccess() ? DataHealth.FRESH : DataHealth.STALE;
         }
-        if (src == RecipeSource.VANILLA_BOOK || src == RecipeSource.FALLBACK_JSON) {
+        if (src == RecipeSource.VANILLA_BOOK) {
+            // 1.21.1 的全量表带真实 ID，与 1.21.2+ 的展示条目（id 恒 null）不能一律判 DEGRADED。
+            boolean trusted = latest.recipes().stream().anyMatch(r -> r.id() != null && !r.id().isEmpty());
+            return trusted ? (recentSuccess() ? DataHealth.FRESH : DataHealth.STALE) : DataHealth.DEGRADED;
+        }
+        if (src == RecipeSource.FALLBACK_JSON) {
             return DataHealth.DEGRADED;
         }
         return DataHealth.PENDING;

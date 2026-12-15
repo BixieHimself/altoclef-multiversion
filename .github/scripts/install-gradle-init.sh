@@ -22,15 +22,35 @@ ABS="$(cd "$REPO" && pwd)"
 INIT_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
 mkdir -p "$INIT_DIR"
 cat > "$INIT_DIR/00-warmed-local-repo.gradle" <<EOF
-// 自动生成：优先使用随 artifact 分发的预热依赖仓库，避免 Maven Central 429
+// 自动生成：把随 artifact 分发的预热依赖仓库置于所有仓库列表首位，避免 Maven Central 429
 def warmed = new File("${ABS}").toURI()
+def addWarmedFirst = { handler, label ->
+    try {
+        def r = handler.maven { url = warmed; name = 'LocalWarmedDeps' }
+        try {
+            handler.remove(r)
+            handler.addFirst(r)
+        } catch (Throwable t) {
+            // 追加亦可用（优先级较低），但不再静默：给出可观测提示
+            println "[AltoClef][init] " + label + " 不支持 addFirst，预热仓库退为追加: " + t
+        }
+    } catch (Throwable t) {
+        println "[AltoClef][init] " + label + " 注入预热仓库失败（非静默）: " + t
+    }
+}
 gradle.beforeSettings { st ->
-    try { st.pluginManagement.repositories.maven { url = warmed; name = 'LocalWarmedDeps' } } catch (Throwable ignored) {}
-    try { st.dependencyResolutionManagement.repositories.maven { url = warmed; name = 'LocalWarmedDeps' } } catch (Throwable ignored) {}
+    addWarmedFirst(st.pluginManagement.repositories, 'pluginManagement')
+    // settings 的 dependencyResolutionManagement 容器在部分 Gradle 版本不可写；
+    // 写入失败不吞异常，仅提示，避免把 no-op 误当成已注入。
+    try {
+        addWarmedFirst(st.dependencyResolutionManagement.repositories, 'dependencyResolutionManagement')
+    } catch (Throwable t) {
+        println "[AltoClef][init] dependencyResolutionManagement 不可写（已忽略，非静默）: " + t
+    }
 }
 gradle.allprojects { pr ->
-    try { pr.buildscript.repositories.maven { url = warmed; name = 'LocalWarmedDeps' } } catch (Throwable ignored) {}
-    try { pr.repositories.maven { url = warmed; name = 'LocalWarmedDeps' } } catch (Throwable ignored) {}
+    addWarmedFirst(pr.buildscript.repositories, 'buildscript:' + pr.name)
+    addWarmedFirst(pr.repositories, 'project:' + pr.name)
 }
 EOF
 echo "[SCRIPT] installed $INIT_DIR/00-warmed-local-repo.gradle -> $ABS"

@@ -2,7 +2,6 @@ package adris.altoclef.multiversion.entity;
 import adris.altoclef.multiversion.Ver;
 
 import adris.altoclef.multiversion.Pattern;
-import net.fabricmc.loader.impl.lib.sat4j.core.Vec;
 import net.minecraft.entity.Entity;
 import adris.altoclef.mixins.EntityAccessor;
 import net.minecraft.util.math.BlockPos;

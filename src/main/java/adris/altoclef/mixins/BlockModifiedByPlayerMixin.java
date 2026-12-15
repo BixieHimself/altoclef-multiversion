@@ -1,4 +1,11 @@
 package adris.altoclef.mixins;
+
+//#if MC >= 26010
+//$$ // 26.x official 名域：net.minecraft.block.Block 与 onBreak 名不保证存在，
+//$$ // 不写 MC import 与 @Mixin，避免跨映射域编译期引用。
+//$$ public final class BlockModifiedByPlayerMixin {
+//$$ }
+//#else
 import adris.altoclef.multiversion.entity.EntityVer;
 
 import adris.altoclef.eventbus.EventBus;
@@ -39,3 +46,5 @@ public class BlockModifiedByPlayerMixin {
     }
 
 }
+
+//#endif

@@ -1,5 +1,13 @@
 package adris.altoclef.mixins;
 
+//#if MC >= 26010
+//$$ // 26.x 为 official 名域，Yarn 的 MessageHandler / SignedMessage / MessageType.Parameters
+//$$ // 在该域不存在；整支不写 MC import 与 @Mixin，编译期零硬引用。
+//$$ public final class ChatReadMixin {
+//$$     // 聊天事件由分片经 FabricNetworkingBridge 反射路径处理（待 javap 实证后补挂）。
+//$$ }
+//#else
+
 import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.events.ChatMessageEvent;
 import adris.altoclef.multiversion.MessageTypeVer;
@@ -59,3 +67,5 @@ public final class ChatReadMixin {
         }
     }
 }
+
+//#endif

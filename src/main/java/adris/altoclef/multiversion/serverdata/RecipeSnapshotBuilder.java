@@ -118,13 +118,17 @@ public final class RecipeSnapshotBuilder {
                 || src == RecipeSource.FALLBACK_JSON || src == RecipeSource.NONE;
     }
 
-    /** 与 RecipeSnapshotApi.RecipeSource.hasTrustedIds() 逐字一致：仅 FABRIC_SYNC 为真。 */
+    /** 门面契约逐字一致：静态口径仅 FABRIC_SYNC 为真。 */
     public static boolean hasTrustedIds(RecipeSource source) {
         return source == RecipeSource.FABRIC_SYNC;
     }
 
+    /** <=1.21.1 的 RecipeManager 全量反射路径带真实配方 ID（与 1.21.2+ 展示条目不同）。 */
+    private boolean vanillaFullTrusted = false;
+
     public boolean hasTrustedIds() {
-        return hasTrustedIds(published.source());
+        return hasTrustedIds(published.source())
+                || (published.source() == RecipeSource.VANILLA_BOOK && vanillaFullTrusted);
     }
 
     // ------------------------------------------------------------------
@@ -148,6 +152,7 @@ public final class RecipeSnapshotBuilder {
 //$$                     + recipeManagerOrPacket.getClass().getName() + "）");
 //$$         }
 //$$         entries.sort(RECIPE_ORDER);
+//$$         vanillaFullTrusted = true;
 //$$         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
         //#else
         // 1.21.2+：包只含 itemSets / stonecutterRecipes，客户端拿不到配方 ID 与 NetworkRecipeId
@@ -162,55 +167,6 @@ public final class RecipeSnapshotBuilder {
         return commit(RecipeSource.VANILLA_BOOK, entries, nowTick);
         //#endif
     }
-
-private static Iterable<?> asIterableOrEmpty(Object candidate) {
-    Iterable<?> it = asIterable(candidate);
-    return it == null ? List.of() : it;
-}
-
-private static List<String> iterableIds(Object candidate) {
-    List<String> out = new ArrayList<>();
-    if (candidate == null) {
-        return out;
-    }
-    try {
-        for (String m : PROPERTY_SET_METHODS) {
-            Object v = invokeFirst(candidate, m);
-            if (v instanceof Iterable<?> i) {
-                for (Object o : i) {
-                    String id = renderId(o);
-                    if (id != null && !id.isEmpty()) {
-                        out.add(id);
-                    }
-                }
-                return List.copyOf(out);
-            }
-            if (v instanceof java.util.stream.Stream<?> s) {
-                try (java.util.stream.Stream<?> stream = s) {
-                    java.util.Iterator<?> iter = stream.iterator();
-                    while (iter.hasNext()) {
-                        String id = renderId(iter.next());
-                        if (id != null && !id.isEmpty()) {
-                            out.add(id);
-                        }
-                    }
-                }
-                return List.copyOf(out);
-            }
-        }
-        if (candidate instanceof Iterable<?> i) {
-            for (Object o : i) {
-                String id = renderId(o);
-                if (id != null && !id.isEmpty()) {
-                    out.add(id);
-                }
-            }
-        }
-    } catch (Throwable t) {
-        // 反射取展示数据的失败属可降级噪声，结果可能为空，由上层决定保留上一代。
-    }
-    return List.copyOf(out);
-}
 
     //#if MC < 12102
 //$$     /**
@@ -418,6 +374,56 @@ private static List<String> iterableIds(Object candidate) {
 //$$             "core.Registry"
 //$$     };
     //#else
+
+private static Iterable<?> asIterableOrEmpty(Object candidate) {
+    Iterable<?> it = asIterable(candidate);
+    return it == null ? List.of() : it;
+}
+
+private static List<String> iterableIds(Object candidate) {
+    List<String> out = new ArrayList<>();
+    if (candidate == null) {
+        return out;
+    }
+    try {
+        for (String m : PROPERTY_SET_METHODS) {
+            Object v = invokeFirst(candidate, m);
+            if (v instanceof Iterable<?> i) {
+                for (Object o : i) {
+                    String id = renderId(o);
+                    if (id != null && !id.isEmpty()) {
+                        out.add(id);
+                    }
+                }
+                return List.copyOf(out);
+            }
+            if (v instanceof java.util.stream.Stream<?> s) {
+                try (java.util.stream.Stream<?> stream = s) {
+                    java.util.Iterator<?> iter = stream.iterator();
+                    while (iter.hasNext()) {
+                        String id = renderId(iter.next());
+                        if (id != null && !id.isEmpty()) {
+                            out.add(id);
+                        }
+                    }
+                }
+                return List.copyOf(out);
+            }
+        }
+        if (candidate instanceof Iterable<?> i) {
+            for (Object o : i) {
+                String id = renderId(o);
+                if (id != null && !id.isEmpty()) {
+                    out.add(id);
+                }
+            }
+        }
+    } catch (Throwable t) {
+        // 反射取展示数据的失败属可降级噪声，结果可能为空，由上层决定保留上一代。
+    }
+    return List.copyOf(out);
+}
+
 /**
  * 1.21.2+ 展示条目：从 packet.itemSets()（Map<ResourceKey, RecipePropertySet>）与
  * stonecutterRecipes 提取「产物 -> 可用原料」。RecipePropertySet 的遍历 API 在
@@ -979,6 +985,9 @@ return keepPrevious(nowTick, "本节点（" + nodeVersion + "）无 fabric:recip
     // ------------------------------------------------------------------
 
     private ServerDataSnapshot commit(RecipeSource source, List<RecipeEntry> entries, long nowTick) {
+        if (source != RecipeSource.VANILLA_BOOK) {
+            vanillaFullTrusted = false;
+        }
         ServerDataSnapshot b = published;
         long nextGen = generation + 1;
         ServerDataSnapshot next = new ServerDataSnapshot(nextGen, source, entries, b.tags(),

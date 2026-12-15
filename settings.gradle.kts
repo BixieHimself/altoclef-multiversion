@@ -63,7 +63,13 @@ included.forEach { version ->
 include(":universal")
 project(":universal").projectDir = file("universal")
 
-// 配置期断言：include 列表恒等于 10 节点全集
-check(included.toSet() == (legacyNodes + modernNodes).toSet()) {
-    "include 列表不等于 10 节点全集"
+// 配置期断言：include 列表必须与 versions/ 下真实节点目录逐字一致。
+// 旧写法 included.toSet() == (legacyNodes+modernNodes).toSet() 因 included 由同一表达式定义而恒真。
+val declaredNodes = (legacyNodes + modernNodes).sorted()
+val onDiskNodes = file("versions").listFiles()
+    ?.filter { it.isDirectory && Regex("""(1\.21\.\d+|26\.\d+)""").matches(it.name) }
+    ?.map { it.name }?.sorted() ?: emptyList()
+check(included.sorted() == declaredNodes) { "include 列表与声明的 10 节点不一致" }
+check(onDiskNodes == declaredNodes) {
+    "versions/ 节点目录与 10 节点表不一致：磁盘=$onDiskNodes 声明=$declaredNodes"
 }

@@ -300,13 +300,22 @@ public final class FabricNetworkingBridge implements JeiNetworkBridge.ReceiverRe
                         advertised.add(String.valueOf(o));
                     }
                 }
-            } else if (payload != null) {
-                String s = String.valueOf(payload);
-                for (String part : s.split("[\\s,\\[\\]]+")) {
-                    if (part.contains(":")) {
-                        advertised.add(part);
-                    }
+            } else if (v != null && v.getClass().isArray()) {
+                int n = java.lang.reflect.Array.getLength(v);
+                for (int i = 0; i < n; i++) {
+                    Object o = java.lang.reflect.Array.get(v, i);
+                    if (o != null) advertised.add(String.valueOf(o));
                 }
+            } else if (v instanceof java.util.Map<?, ?> map) {
+                for (Object o : map.keySet()) {
+                    if (o != null) advertised.add(String.valueOf(o));
+                }
+            } else if (payload != null) {
+                // 旧实现用 String.valueOf(payload) 正则切分 toString() 猜 channel 名，
+                // 会把不可信名字写进 advertised 并污染「服务端确有 JEI」判定。
+                // 现在只记一条可观测日志并忽略，不把猜测当事实。
+                debug("广播 payload 不是可结构化解析的通道集合（"
+                        + payload.getClass().getName() + "），忽略；不以 toString 猜测 channel");
             }
             if (bridge != null && !advertised.isEmpty()) {
                 bridge.probeAndRegister();
@@ -345,8 +354,8 @@ public final class FabricNetworkingBridge implements JeiNetworkBridge.ReceiverRe
 
     @Override
     public boolean send(String channel, byte[] payload) {
-        // 默认不发送：只有 JeiNetworkBridge.requestCheatPermission 的显式用户动作会走到这里，
-        // 且需 state.maySend() 为真。这里仍给出真实实现（反射 canSend + send），避免接口空壳。
+        // 设计性拒绝：本桥接不构造 CustomPacketPayload、不主动发包，恒返回 false。
+        // PayloadSender 仅作预留契约；任何调用方必须在调用前就按 false 处理，不得留不可达分支。
         if (channel == null || !state.maySend()) {
             return false;
         }
@@ -366,7 +375,7 @@ public final class FabricNetworkingBridge implements JeiNetworkBridge.ReceiverRe
                     break;
                 }
             }
-            debug("send 通道 " + channel + " 被显式拒绝：本桥接默认不发包");
+            debug("send 通道 " + channel + " 被设计性拒绝：本桥接不构造 payload、不发包");
             return false;
         } catch (Throwable t) {
             debug("send " + channel + " 失败：" + t.getClass().getSimpleName());
@@ -378,6 +387,49 @@ public final class FabricNetworkingBridge implements JeiNetworkBridge.ReceiverRe
         Object[] a = new Object[m.getParameterCount()];
         a[0] = id;
         return a;
+    }
+
+    // ------------------------------------------------------------------
+    // vanilla 配方输入源（纯反射，零 MC 编译期类型）
+    // ------------------------------------------------------------------
+
+    private static Object noArgReflect(Object target, String... names) {
+        if (target == null) return null;
+        for (String n : names) {
+            try {
+                java.lang.reflect.Method m = target.getClass().getMethod(n);
+                m.setAccessible(true);
+                Object v = m.invoke(target);
+                if (v != null) return v;
+            } catch (Throwable ignored) {
+                // 下一候选
+            }
+        }
+        return null;
+    }
+
+    /** JOIN 后从客户端连接反射取配方容器；任何一步缺失都只降级，不影响在线 fabric:recipe_sync 路径。 */
+    private void pullVanillaRecipes() {
+        try {
+            Class<?> mc = firstClass("net.minecraft.client.MinecraftClient",
+                    "net.minecraft.client.Minecraft");
+            if (mc == null) return;
+            java.lang.reflect.Method gi = mc.getMethod("getInstance");
+            gi.setAccessible(true);
+            Object client = gi.invoke(null);
+            Object conn = noArgReflect(client, "getNetworkHandler", "getConnection",
+                    "getClientPlayNetworkHandler", "getPacketListener");
+            Object recipes = noArgReflect(conn, "getRecipeManager", "getRecipes", "getRecipeBook");
+            if (recipes == null) recipes = noArgReflect(client, "getRecipeManager", "getRecipeBook");
+            if (recipes != null) {
+                ServerDataEvents.recipesArrived(recipes);
+                debug("vanilla 配方容器已提交（" + recipes.getClass().getName() + "）");
+            } else {
+                debug("客户端未暴露配方容器，vanilla 路径降级；fabric:recipe_sync 与离线保底仍可用");
+            }
+        } catch (Throwable t) {
+            debug("拉取 vanilla 配方容器失败：" + t.getClass().getSimpleName());
+        }
     }
 
     // ------------------------------------------------------------------
@@ -398,6 +450,10 @@ public final class FabricNetworkingBridge implements JeiNetworkBridge.ReceiverRe
         });
         registerEvent(ce, "JOIN", () -> {
             ServerDataEvents.joined();
+            // vanilla 下发包路径没有 mixin 注入点：JOIN 后从客户端网络处理器反射取
+            // RecipeManager / 展示数据并交给 ServerDataEvents.recipesArrived，
+            // 补上 RecipeSnapshotBuilder.fromVanillaPacket 的真实输入（失败只降级）。
+            pullVanillaRecipes();
             ServerDataEvents.registryReady();
         });
         registerEvent(ce, "DISCONNECT", () -> {

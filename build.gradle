@@ -15,6 +15,13 @@
 import com.replaymod.gradle.preprocess.PreprocessTask
 
 buildscript {
+    // 守卫：本脚本只服务 10 个节点子项目。若将来 :universal 等被误设为共用本文件，
+    // 不得把 "universal" 当版本串解析（会在配置期抛 GradleException）。
+    // settings.gradle.kts 的 project(":universal") 使用 universal/build.gradle.kts，不走这里。
+    def KNOWN_NODES = ["1.21.1","1.21.3","1.21.4","1.21.5","1.21.8","1.21.10","1.21.11","26.1","26.2","26.3"]
+    if (!(project.name in KNOWN_NODES)) {
+        throw new GradleException("build.gradle 只可用于 10 个节点子项目，收到 '${project.name}'；请检查 buildFileName 指向")
+    }
     // 语义版本：1.21.11 -> 12111（兼容旧 12006/11700 阈值）；26.3 -> 260300（major*10000+minor*100+patch）
     def raw = project.name.split("-")[0]
     def parts = raw.tokenize('.')
@@ -148,8 +155,12 @@ if (project.name == "26.3") {
 assert getJavaVersion(260300) == JavaVersion.VERSION_25
 assert getJavaVersion(12111) == JavaVersion.VERSION_21 : "断言3失败：getJavaVersion 分支顺序/阈值量级错"
 assert (semanticVersion >= 260000) == unobfuscated
-assert unobfuscated == (mappingsVersions[nodeVersion] == null && !useMojmap)
-        : "断言4失败：mappings 归属与节点组不一致（会产出 yarn:null 或误把 1.21.11 划进 modern）"
+// 断言4（拆分）：分别校验「mojmap 节点不写 Yarn」与「非 unobfuscated 且非 mojmap 的节点必须有 Yarn」。
+// 旧写法 unobfuscated == (yarn==null && !useMojmap) 对 1.21.11 恒真、不校验 officialMojangMappings 是否挂上。
+assert (!useMojmap || mappingsVersions[nodeVersion] == null)
+        : "断言4a失败：mojmap 节点 ${project.name} 仍解析 yarn，会产出 yarn:null 或错误映射"
+assert (unobfuscated || useMojmap || mappingsVersions[nodeVersion] != null)
+        : "断言4b失败：Yarn 节点 ${project.name} 缺 mappingsVersions 实值"
 assert (!unobfuscated || mappingsVersions[nodeVersion] == null)
         : "断言5失败：26.x 不得解析出任何 net.fabricmc:yarn: 依赖"
 assert (!project.hasProperty("target") ||
@@ -263,7 +274,16 @@ def addInclude = { String notation ->
 dependencies {
     // 门面/DTO 由通用壳提供：编译期可见，运行期走壳的 parent-first 类加载，不打进分片。
     compileOnly(project(":universal"))
-    addMinecraft("com.mojang:minecraft:${project.name}")   // 26.1 节点 -> MC 26.1.2（见 O-00 裁决）
+    // 节点名与 Mojang artifact 版本显式分离：lock 的 expected_mc 用于上游 baritone 校验，
+    // 此处才是本仓 Loom 解析的 com.mojang:minecraft:<ver>。当前 10 节点恒等；
+    // 若 Runner 实证 26.1 需解析 26.1.2，只改此表，不动节点名/坐标/Fabric API 表。
+    def minecraftArtifactVersions = [
+        12101:"1.21.1", 12103:"1.21.3", 12104:"1.21.4", 12105:"1.21.5",
+        12108:"1.21.8", 12110:"1.21.10", 12111:"1.21.11",
+        26010:"26.1", 26020:"26.2", 26030:"26.3"
+    ]
+    def mcArtifact = requireValue(minecraftArtifactVersions, 'MC artifact')
+    addMinecraft("com.mojang:minecraft:${mcArtifact}")
     if (unobfuscated) {
         // 26.x：不写 mappings 依赖（J：cabaletta 26.x Unimined 仅 mojmap()，无 intermediary）；
         // 也完全不触碰 loom 扩展，避免非 remap 变体扩展缺失导致配置期 NoSuchMethodError。

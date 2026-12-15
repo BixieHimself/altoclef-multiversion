@@ -4,7 +4,10 @@
   "version": "${mod_version}",
   "name": "AltoClef (Universal)",
   "description": "通用壳：单个 jar 覆盖 1.21.1/1.21.3/1.21.4/1.21.5/1.21.8/1.21.10/1.21.11（legacy, Java 21）与 26.1/26.2/26.3（modern, Java 25）。运行时探测 minecraft 版本，只装载匹配节点的内嵌分片。",
-  "authors": ["gaucho-matrero", "MiranCZ (Baritone patches)"],
+  "authors": [
+    "gaucho-matrero",
+    "MiranCZ (Baritone patches)"
+  ],
   "contact": {
     "homepage": "https://github.com/gaucho-matrero/altoclef",
     "sources": "https://github.com/gaucho-matrero/altoclef-multiversion",
@@ -30,22 +33,8 @@
     }
   ],
   "depends": {
-    "minecraft": [
-      "1.21.1",
-      "1.21.3",
-      "1.21.4",
-      "1.21.5",
-      "1.21.8",
-      "1.21.10",
-      "1.21.11",
-      "26.1.x",
-      "26.2.x",
-      "26.3.x"
-    ],
-    "java": [
-      ">=21",
-      ">=25"
-    ],
+    "minecraft": ">=1.21.1",
+    "java": ">=21",
     "fabricloader": ">=0.15.11"
   },
   "recommends": {
@@ -61,10 +50,22 @@
       "adapterRoot": "adapters/",
       "extractRoot": ".altoclef/adapters/<node>/",
       "nodes": {
-        "legacy": ["1.21.1", "1.21.3", "1.21.4", "1.21.5", "1.21.8", "1.21.10", "1.21.11"],
-        "modern": ["26.1", "26.2", "26.3"]
+        "legacy": [
+          "1.21.1",
+          "1.21.3",
+          "1.21.4",
+          "1.21.5",
+          "1.21.8",
+          "1.21.10",
+          "1.21.11"
+        ],
+        "modern": [
+          "26.1",
+          "26.2",
+          "26.3"
+        ]
       },
-      "note": "depends.java 为 OR 数组：[>=21, >=25]，即 Java 21 与 Java 25 均满足；26.x 分片实际需要 Java 25，由 AdapterLoader/UniversalEntrypoint 在运行期二次校验并给出人话错误。minecraft 同为 OR 数组，避免写死单一版本。"
+      "note": "depends.minecraft 用 >=1.21.1 单谓词（Fabric Loader 的 depends 只接受字符串版本谓词，OR 数组不被解析）；depends.java 用 >=21（26.x 分片需要 Java 25，由 UniversalEntrypoint.checkRuntimeJava 与 AdapterLoader 在运行期二次校验）。10 节点精确表见 custom.nodes 与 adapters/manifest.json。"
     }
   }
 }

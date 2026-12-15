@@ -1,31 +1,19 @@
 {
-  "required": true,
+  "required": false,
   "minVersion": "0.8",
   "package": "adris.altoclef.compat.legacy",
   "plugin": "adris.altoclef.universal.VersionMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "altoclef-legacy.refmap.json",
   "mixins": [],
-  "client": [
-    "AltoClefLegacyMixin",
-    "BaritoneLegacyBridgeMixin",
-    "v1_21_1.Minecraft1211Mixin",
-    "v1_21_3.Minecraft1213Mixin",
-    "v1_21_4.Minecraft1214Mixin",
-    "v1_21_5.Minecraft1215Mixin",
-    "v1_21_8.Minecraft1218Mixin",
-    "v1_21_10.Minecraft12110Mixin",
-    "v1_21_11.Minecraft12111Mixin",
-    "ServerConnectionLifecycleLegacyMixin",
-    "ServerRecipeSyncLegacyMixin",
-    "ServerTagSyncLegacyMixin"
-  ],
+  "client": [],
   "server": [],
   "injectors": {
-    "defaultRequire": 1,
+    "defaultRequire": 0,
     "maxShiftBy": 3
   },
   "overwrites": {
     "requireMod": 0
-  }
+  },
+  "_note": "壳内不含带 @Mixin 的类：配方/标签/连接输入源由分片在 AdapterBase 初始化时经 FabricNetworkingBridge 反射注册（fabric:recipe_sync / minecraft:register / ClientPlayConnectionEvents），不依赖壳 mixin。登记无 @Mixin 的宿主类会被 Mixin 判为 'not a mixin' 并在 required=true 下崩；待补真实 mixin 时再登记并按需调回 defaultRequire。"
 }

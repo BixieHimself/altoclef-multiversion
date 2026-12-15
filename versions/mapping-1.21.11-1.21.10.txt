@@ -53,7 +53,7 @@ net.minecraft.screen.ScreenHandler net.minecraft.world.inventory.AbstractContain
 net.minecraft.screen.slot.SlotActionType net.minecraft.world.inventory.ClickType
 net.minecraft.client.gui.screen.Screen net.minecraft.client.gui.screens.Screen
 net.minecraft.client.gui.screen.TitleScreen net.minecraft.client.gui.screens.TitleScreen
-net.minecraft.client.gui.hud.InGameHud net.minecraft.client.gui.InGameHud
+net.minecraft.client.gui.hud.InGameHud net.minecraft.client.gui.Gui
 net.minecraft.client.option.SimpleOption net.minecraft.client.OptionInstance
 # MatrixStack -> org.joml.Matrix4f 不进本文件：org.joml 不走 remap，由 DrawContextWrapper @Pattern 承担（G 表7）
 net.minecraft.world.RaycastContext net.minecraft.world.level.ClipContext

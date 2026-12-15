@@ -198,6 +198,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-key: altoclef-gradle-shared
+      - name: Install warmed repo init script
+        if: steps.decide.outputs.build == 'true'
+        run: bash .github/scripts/install-gradle-init.sh --repo local-maven
       - name: Build unoptimized only (locked commit, :fabric:remapJar only)
         if: steps.decide.outputs.build == 'true'
         env:
@@ -298,6 +301,8 @@ jobs:
             echo "::notice::无同 run baritone artifact，按 -Pbaritone.repo 走远端"
             echo "BARITONE_ARGS=" >> "$GITHUB_ENV"
           fi
+      - name: Install warmed repo init script
+        run: bash .github/scripts/install-gradle-init.sh --repo local-maven
       - name: Pre-build contract checks (task graph + mixin 契约)
         env:
           MC: ${{ matrix.mc }}
@@ -431,6 +436,8 @@ jobs:
           else
             echo "BARITONE_ARGS=" >> "$GITHUB_ENV"
           fi
+      - name: Install warmed repo init script
+        run: bash .github/scripts/install-gradle-init.sh --repo local-maven
       - name: Pre-build contract checks (modern 不得有 remapJar/downgradeJar/replaceJar)
         run: |
           set +e

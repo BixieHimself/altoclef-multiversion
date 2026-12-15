@@ -72,10 +72,18 @@ public class ConstructNetherPortalSpeedrunTask extends adris.altoclef.tasksystem
     };
     // How the lava will be placed to make the portal. (place relative to origin AND what direction it is placed on)
     // !! Also represents the ORDER at which the lava will be placed.
-    /** 1.21.1 起 Direction.fromVector(int,int,int,Direction) 四参重载移除，统一走三参 + 默认。 */
+    /**
+     * Direction.fromVector 的三参/四参重载在 1.21.1 与 1.21.4 上各自缺失（Runner 实证），
+     * 故完全不调用该 API，按轴向分量映射到稳定的枚举常量，零 MC 版本依赖。
+     */
     private static Direction directionFromVector(int x, int y, int z, Direction fallback) {
-        Direction d = Direction.fromVector(x, y, z);
-        return d == null ? fallback : d;
+        if (y > 0) return Direction.UP;
+        if (y < 0) return Direction.DOWN;
+        if (x > 0) return Direction.EAST;
+        if (x < 0) return Direction.WEST;
+        if (z > 0) return Direction.SOUTH;
+        if (z < 0) return Direction.NORTH;
+        return fallback;
     }
 
     private static final LavaTarget[] PORTAL_FRAME_LAVA = new LavaTarget[]{

@@ -34,6 +34,9 @@ DEPS=(
   "central|com.google.code.findbugs:jsr305:3.0.2"
   "central|org.checkerframework:checker-qual:3.42.0"
   "central|com.google.j2objc:j2objc-annotations:3.0.0"
+  # run 49867848284 的 1.21.5 契约检查：plugins.gradle.org/m2 下 Kotlin 插件传递依赖
+  # kotlinx-coroutines-core-jvm-1.8.0.jar 未预热，回退 Central 时撞 429。
+  "portal|org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0"
 )
 
 fetch() {

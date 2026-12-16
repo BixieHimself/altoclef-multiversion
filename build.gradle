@@ -495,11 +495,23 @@ publishing {
 afterEvaluate {
     def pc = tasks.findByName('preprocessCode')
     if (pc != null) {
+        // sourceMappings / destinationMappings / mapping 是普通 File? 属性，
+        // intermediateMappingsName 是 Gradle Property<String>；统一用反射式读取，
+        // 不能对 File 调 orNull（run 49867848284 配置期全节点崩溃根因）。
+        def readProp = { String name ->
+            try {
+                def v = pc."${name}"
+                if (v != null && v.metaClass.respondsTo(v, 'orNull')) { v = v.orNull }
+                return (v == null ? 'null' : v.toString())
+            } catch (Throwable t) {
+                return 'ERR:' + t.class.simpleName
+            }
+        }
         logger.lifecycle("[MAPDIAG] ${project.name}: preprocessCode=${pc.class.name} " +
-                "sourceMappings=${pc.hasProperty('sourceMappings') ? pc.sourceMappings.orNull : 'N/A'} " +
-                "destinationMappings=${pc.hasProperty('destinationMappings') ? pc.destinationMappings.orNull : 'N/A'} " +
-                "intermediateMappingsName=${pc.hasProperty('intermediateMappingsName') ? pc.intermediateMappingsName.orNull : 'N/A'} " +
-                "mapping=${pc.hasProperty('mapping') ? pc.mapping.orNull : 'N/A'}")
+                "sourceMappings=${readProp('sourceMappings')} " +
+                "destinationMappings=${readProp('destinationMappings')} " +
+                "intermediateMappingsName=${readProp('intermediateMappingsName')} " +
+                "mapping=${readProp('mapping')}")
     } else {
         logger.lifecycle("[MAPDIAG] ${project.name}: 无 preprocessCode 任务")
     }

@@ -341,7 +341,12 @@ jobs:
           test -f src/main/resources/altoclef.mixins.json
           python3 - <<'PY'
           import json, os
-          d=json.load(open("src/main/resources/altoclef.mixins.json",encoding="utf-8"))
+          # mixins.json 是模板：compatibilityLevel 为字符串占位，client 数组含裸占位
+          # ${drawableHelperInvokerEntry}（26.x 展开为空）。先按 legacy 实值展开再解析。
+          t=open("src/main/resources/altoclef.mixins.json",encoding="utf-8").read()
+          t=t.replace("${drawableHelperInvokerEntry}", "    \"DrawableHelperInvoker\",")
+          t=t.replace("${mixinCompatibilityLevel}", "JAVA_21")
+          d=json.loads(t)
           lvl=d.get("compatibilityLevel")
           mc=os.environ["MC"]
           # 源文件是 preprocessor 占位符，展开后的 JAVA_21/JAVA_25 由各节点构建期决定；
@@ -482,7 +487,11 @@ jobs:
           # fabric.mod.json 是 preprocessor 模板（含 //$$ 分支），不是合法 JSON，不能 json.load；
           # 契约只核 mixins.json，fabric.mod.json 仅要求存在（Runner 实证 python 失败根因）。
           assert __import__("os").path.exists("src/main/resources/fabric.mod.json"), "fabric.mod.json 缺失"
-          m=json.load(open("src/main/resources/altoclef.mixins.json",encoding="utf-8"))
+          # mixins.json 含裸占位 ${drawableHelperInvokerEntry}，按 modern 实值展开（空串）再解析。
+          t=open("src/main/resources/altoclef.mixins.json",encoding="utf-8").read()
+          t=t.replace("${drawableHelperInvokerEntry}", "")
+          t=t.replace("${mixinCompatibilityLevel}", "JAVA_25")
+          m=json.loads(t)
           assert m.get("compatibilityLevel") in ("${mixinCompatibilityLevel}", "JAVA_25"), m.get("compatibilityLevel")
           # I-43：16 个按名注入点静态核对（低置信 2 点 require=0，留 runClient）
           names=[x.get("method") for x in __import__("itertools").chain.from_iterable(

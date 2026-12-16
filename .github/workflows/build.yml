@@ -367,6 +367,15 @@ jobs:
             echo "::error::legacy build rc=$rc"
             echo "::error::tail: $(grep -E 'FAILURE|What went wrong|error:|Execution failed|Could not|Caused by' build.log | tail -12 | tr '\n' ' ' | cut -c1-1200)"
             tail -60 build.log
+            # 26.x 跨映射域诊断：merged tiny 是否产出了 mojang 命名空间，决定 Yarn->official 能否 remap
+            for f in versions/*/build/mergedSourceNamedAndMojangMappings.tiny \
+                     versions/*/build/generatedDestinationIdentityMappings.tiny \
+                     versions/*/build/generatedSourceIdentityMappings.tiny; do
+              [ -f "$f" ] || continue
+              echo "::error::mapping: $f lines=$(wc -l < "$f") head=$(head -3 "$f" | tr '\n' ' ' | cut -c1-300)"
+            done
+            grep -aE 'mergeSourceNamedAndMojangMappings|generateIdentityMappings|preprocess-mojangMappings|intermediateMappings' build.log \
+              | sort -u | head -20 | cut -c1-300 | while IFS= read -r line; do echo "::error::mapinfo: $line"; done
           fi
           exit $rc
       - name: Collect + name altoclef-<mc>-<ver>.jar + class major 65
@@ -515,6 +524,15 @@ jobs:
             grep -aE '\.java:[0-9]+:|No mapping|Cannot find|Failed to remap|Failed to resolve|Unmapped|unresolved|error:|Caused by:' build.log \
               | sort -u | head -60 | cut -c1-400 | while IFS= read -r line; do echo "::error::remap: $line"; done
             tail -60 build.log
+            # 26.x 跨映射域诊断：merged tiny 是否产出了 mojang 命名空间，决定 Yarn->official 能否 remap
+            for f in versions/*/build/mergedSourceNamedAndMojangMappings.tiny \
+                     versions/*/build/generatedDestinationIdentityMappings.tiny \
+                     versions/*/build/generatedSourceIdentityMappings.tiny; do
+              [ -f "$f" ] || continue
+              echo "::error::mapping: $f lines=$(wc -l < "$f") head=$(head -3 "$f" | tr '\n' ' ' | cut -c1-300)"
+            done
+            grep -aE 'mergeSourceNamedAndMojangMappings|generateIdentityMappings|preprocess-mojangMappings|intermediateMappings' build.log \
+              | sort -u | head -20 | cut -c1-300 | while IFS= read -r line; do echo "::error::mapinfo: $line"; done
           fi
           exit $rc
       - name: Collect + name altoclef-<mc>-<ver>.jar + class major 69

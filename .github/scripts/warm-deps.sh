@@ -6,6 +6,8 @@
 # build.gradle 的 repositories 首位挂 file 仓库，Gradle 优先命中本地，mavenCentral 仅兜底。
 #
 # 坐标清单来自 Runner 诊断日志中反复出现 429 的 jar；新增坐标只需往 DEPS 里加一行。
+# org.spongepowered:mixin:0.8.7 不在 Maven Central / repo1（属 repo.spongepowered.org），
+# 曾误列入 DEPS 导致两大主机各取一次必失败、完整性门禁恒红；构建脚本已声明 sponge 仓库。
 # 生成最小 .pom（Gradle 的 maven 仓库解析对这些 jar 只要求文件存在与路径一致）。
 set -uo pipefail
 
@@ -29,7 +31,6 @@ DEPS=(
   "central|org.apache.commons:commons-lang3:3.17.0"
   "central|org.ow2.asm:asm:9.7.1"
   "central|org.ow2.asm:asm-tree:9.7.1"
-  "central|org.spongepowered:mixin:0.8.7"
   "central|com.google.code.findbugs:jsr305:3.0.2"
   "central|org.checkerframework:checker-qual:3.42.0"
   "central|com.google.j2objc:j2objc-annotations:3.0.0"

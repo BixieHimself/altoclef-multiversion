@@ -31,7 +31,9 @@ subprojects {
         // 因此预热仓库必须在这里就排首位，不能只写在 build.gradle（那样会被追加到末尾）。
         maven {
             name = "LocalWarmedDeps"
-            url = file("${rootDir}/local-maven")
+            // Kotlin DSL 的 MavenArtifactRepository.url 是 URI 类型，直接赋 File 会
+            // "Assignment type mismatch: actual type is 'File', but 'URI' was expected"。
+            url = uri(file("${rootDir}/local-maven"))
         }
         //mavenLocal()
         mavenCentral()

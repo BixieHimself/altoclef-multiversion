@@ -507,11 +507,14 @@ afterEvaluate {
                 return 'ERR:' + t.class.simpleName
             }
         }
-        logger.lifecycle("[MAPDIAG] ${project.name}: preprocessCode=${pc.class.name} " +
+        def line = "[MAPDIAG] ${project.name}: preprocessCode=${pc.class.name} " +
                 "sourceMappings=${readProp('sourceMappings')} " +
                 "destinationMappings=${readProp('destinationMappings')} " +
                 "intermediateMappingsName=${readProp('intermediateMappingsName')} " +
-                "mapping=${readProp('mapping')}")
+                "mapping=${readProp('mapping')}"
+        logger.lifecycle(line)
+        // 配置期注解直达 check-run；不依赖 build.log 的关键词过滤是否命中。
+        println "::error::" + line
     } else {
         logger.lifecycle("[MAPDIAG] ${project.name}: 无 preprocessCode 任务")
     }

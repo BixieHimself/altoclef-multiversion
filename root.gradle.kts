@@ -67,8 +67,9 @@ preprocess {
     mc12105 = createNode("1.21.5", 12105, "yarn")
     mc12108 = createNode("1.21.8", 12108, "yarn")
     mc12110 = createNode("1.21.10", 12110, "yarn")
-    // H 裁决冲突1：1.21.11 采方案 A 切 Mojmap；仍归 legacy（loom-remap + Java 21 + remapJar）
-    mc12111 = createNode("1.21.11", 12111, "mojmap")
+    // 1.21.11 归 legacy/Yarn（loom-remap + Java 21 + remapJar）：官方 yarn 1.21.11+build.1:v2 存在，
+    // 无需 officialMojangMappings 与任何手写 ExtraMapping；跨到 26.1 由插件自动处理 Yarn->official。
+    mc12111 = createNode("1.21.11", 12111, "yarn")
     // 26.x：非混淆，preprocess node 的 mappings 必须为 null（Runner 实测：空串会报 non-null 错）
     mc26010 = createNode("26.1", 26010, null)
     mc26020 = createNode("26.2", 26020, null)
@@ -82,15 +83,11 @@ preprocess {
     mc12104.link(mc12105)
     mc12105.link(mc12108)
     mc12108.link(mc12110)
-    // Yarn(1.21.10) -> Mojmap(1.21.11)：不传 ExtraMapping 文件。
-    // PreprocessPlugin 已从 Loom 的 mappings 配置生成两端真实的 tiny 映射
-    // （yarn 1.21.10 v2 / officialMojangMappings 1.21.11），ExtraMapping.resolve 会用
-    // 共同命名空间 intermediary 自动对齐全部符号。此前手写的 70 行"推断表"未从实产校准，
-    // 反而覆盖正确的自动对齐结果（InGameHud -> net.minecraft.client.gui.InGameHud 即错例，
-    // 官方名为 net.minecraft.client.gui.Gui）。仅在自动对齐报 Failed to find mapping 时，
-    // 用 tools/gen-extra-mapping.py 从官方 tiny 产出极少数条目再挂回。
+    // 1.21.10 -> 1.21.11：同为 Yarn 节点，PreprocessPlugin 用两端 Loom 生成的官方 tiny
+    // 按 intermediary 自动对齐，不需要任何 ExtraMapping 文件。
     mc12110.link(mc12111)
-    // mojmap -> 非混淆：两侧同为 official 名，恒等，无需 ExtraMapping。
+    // Yarn(1.21.11) -> official/非混淆(26.1)：插件的 mergeSourceNamedAndMojangMappings
+    // 与 generateIdentityMappingsFromDestinationMinecraftJars 自动完成，恒不写手写表。
     mc12111.link(mc26010)
     mc26010.link(mc26020)
     mc26020.link(mc26030)

@@ -40,7 +40,13 @@ buildscript {
             ? mcMajor * 10000 + mcMinor * 100 + mcPatch   // 1.21.4 -> 12104, 1.21.11 -> 12111
             : mcMajor * 1000 + mcMinor * 10               // 26.3 -> 26030
     project.ext.unobfuscated = mcMajor >= 26
-    project.ext.useMojmap = (!unobfuscated && mcMajor == 1 && mcMinor == 21 && mcPatch >= 11)
+    // 不再使用"1.21.11 切 officialMojangMappings"的方案 A：Runner 实证该分支下
+    // PreprocessPlugin 把 1.21.11 当非混淆目标、自动对齐失败，1.21.11 输出源码仍留 Yarn 包名
+    // （net.minecraft.entity.mob 等），导致 remap 期大面积 package does not exist。
+    // FabricMC 官方发布 yarn 1.21.11+build.1:v2（maven.fabricmc.net 实证），故 1.21.11 归 Yarn 段，
+    // 全部映射来自 Loom 下载的官方 tiny；Yarn->official 转换由 1.21.11->26.1 的 link 走插件
+    // 的 mergeSourceNamedAndMojangMappings + destination identity mappings 自动完成。
+    project.ext.useMojmap = false
     // buildscript classpath 里的 fabric-loom:fabric-loom.gradle.plugin:1.0-SNAPSHOT 已删除：
     // 与 plugins/apply 的 loom 1.18 双声明会污染 classpath（C 第一章），loom 统一由插件 ID 提供。
 }
@@ -90,8 +96,8 @@ def mappingsVersions = [
         // 段一 Yarn（L 实证，1.21.1~1.21.10 均 +build.1）
         12101: "1.21.1+build.1", 12103: "1.21.3+build.1", 12104: "1.21.4+build.1",
         12105: "1.21.5+build.1", 12108: "1.21.8+build.1", 12110: "1.21.10+build.1",
-        // 段二/段三：不走 Yarn
-        12111: null, 26010: null, 26020: null, 26030: null,
+        // 段三 26.x：不走 Yarn；段二 1.21.11 已归 Yarn 段（官方 yarn 1.21.11+build.1:v2）
+        12111: "1.21.11+build.1", 26010: null, 26020: null, 26030: null,
 ]
 
 def fabricApiVersions = [
@@ -155,8 +161,8 @@ if (project.name == "26.3") {
 assert getJavaVersion(260300) == JavaVersion.VERSION_25
 assert getJavaVersion(12111) == JavaVersion.VERSION_21 : "断言3失败：getJavaVersion 分支顺序/阈值量级错"
 assert (semanticVersion >= 260000) == unobfuscated
-// 断言4（拆分）：分别校验「mojmap 节点不写 Yarn」与「非 unobfuscated 且非 mojmap 的节点必须有 Yarn」。
-// 旧写法 unobfuscated == (yarn==null && !useMojmap) 对 1.21.11 恒真、不校验 officialMojangMappings 是否挂上。
+// 断言4（拆分）：校验「非 unobfuscated 且非 mojmap 的节点必须有 Yarn」及 26.x 不得有 Yarn。
+// 1.21.11 现为 Yarn 节点，断言4a 保留为结构守卫（useMojmap 恒 false）。
 assert (!useMojmap || mappingsVersions[nodeVersion] == null)
         : "断言4a失败：mojmap 节点 ${project.name} 仍解析 yarn，会产出 yarn:null 或错误映射"
 assert (unobfuscated || useMojmap || mappingsVersions[nodeVersion] != null)

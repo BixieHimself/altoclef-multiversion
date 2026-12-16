@@ -86,6 +86,51 @@ POM
     fail=$((fail+1))
   fi
 done
+# ---------------------------------------------------------------------------
+# 父 POM 补齐：Runner 实证（run 49862818816）预热的 jsr305 POM 引用
+# org.sonatype.oss:oss-parent:7，Gradle 解析该 POM 时会去 Central 取父 POM，
+# 撞 429 后 ":fabric:remapJar" 三次重试全败。这里从已落地 POM 提取 <parent>，
+# 递归取回（最多 3 层），只下 .pom，不要求 jar。
+# ---------------------------------------------------------------------------
+python3 - "$REPO_DIR" > parent-poms.tsv <<'PY'
+import sys, re, pathlib
+repo = pathlib.Path(sys.argv[1])
+PAT = re.compile(r"<parent>\s*<groupId>([^<]+)</groupId>\s*<artifactId>([^<]+)</artifactId>\s*<version>([^<]+)</version>", re.S)
+for depth in range(3):
+    seen = set()
+    for pom in list(repo.rglob("*.pom")):
+        try: text = pom.read_text(encoding="utf-8")
+        except Exception: continue
+        m = PAT.search(text)
+        if not m: continue
+        g, a, v = [x.strip() for x in m.groups()]
+        rel = f"{g.replace('.', '/')}/{a}/{v}/{a}-{v}.pom"
+        dest = repo / rel
+        if dest.exists() and dest.stat().st_size > 0: continue
+        if rel in seen: continue
+        seen.add(rel)
+        print(rel)
+    if not seen: break
+PY
+parent_fail=0
+while IFS= read -r rel; do
+  [ -n "$rel" ] || continue
+  dest="$REPO_DIR/$rel"
+  mkdir -p "$(dirname "$dest")"
+  if fetch "$CENTRAL/$rel" "$dest"; then
+    echo "[SCRIPT] 父 POM 补齐: $rel"
+  else
+    echo "::error::父 POM 补齐失败: $rel"
+    parent_fail=$((parent_fail+1))
+  fi
+done < parent-poms.tsv
+rm -f parent-poms.tsv
+if [ "$parent_fail" -ne 0 ]; then
+  echo "::error::warm-deps 父 POM 补齐不完整（fail=$parent_fail）"
+  exit 1
+fi
+echo "[SCRIPT] 父 POM 补齐完成"
+
 echo "[SCRIPT] warm-deps summary: ok=$ok fail=$fail repo=$REPO_DIR"
 # 硬门禁：预热不完整必须让 probe 失败，而不是让 10 个下游 job 各自去撞 429。
 # 下游全部 needs probe，probe 失败即整条链跳过，避免对已限流主机再放大 10 倍请求。

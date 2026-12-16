@@ -37,6 +37,10 @@ DEPS=(
   # run 49867848284 的 1.21.5 契约检查：plugins.gradle.org/m2 下 Kotlin 插件传递依赖
   # kotlinx-coroutines-core-jvm-1.8.0.jar 未预热，回退 Central 时撞 429。
   "portal|org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0"
+  # run 49919538452 的 26.1 self-build：minecraftLibraries 冷缓存撞 429 的三件。
+  "central|at.yawk.lz4:lz4-java:1.10.1"
+  "central|com.azure:azure-json:1.4.0"
+  "central|com.github.oshi:oshi-core:6.9.0"
 )
 
 fetch() {
@@ -98,15 +102,21 @@ done
 python3 - "$REPO_DIR" > parent-poms.tsv <<'PY'
 import sys, re, pathlib
 repo = pathlib.Path(sys.argv[1])
-PAT = re.compile(r"<parent>\s*<groupId>([^<]+)</groupId>\s*<artifactId>([^<]+)</artifactId>\s*<version>([^<]+)</version>", re.S)
-for depth in range(3):
+# Netty 的 <parent> 顺序是 artifactId/groupId/version（Maven Central 实产），
+# 旧正则假定 groupId 在前，导致 netty-parent-4.2.16.Final.pom 未被补齐。
+BLOCK = re.compile(r"<parent[^>]*>(.*?)</parent>", re.S | re.I)
+def tag(block, name):
+    m = re.search(rf"<{name}>([^<]+)</{name}>", block, re.S | re.I)
+    return m.group(1).strip() if m else None
+for depth in range(5):
     seen = set()
     for pom in list(repo.rglob("*.pom")):
         try: text = pom.read_text(encoding="utf-8")
         except Exception: continue
-        m = PAT.search(text)
+        m = BLOCK.search(text)
         if not m: continue
-        g, a, v = [x.strip() for x in m.groups()]
+        g, a, v = tag(m.group(1), "groupId"), tag(m.group(1), "artifactId"), tag(m.group(1), "version")
+        if not all((g, a, v)) or "${" in v: continue
         rel = f"{g.replace('.', '/')}/{a}/{v}/{a}-{v}.pom"
         dest = repo / rel
         if dest.exists() and dest.stat().st_size > 0: continue

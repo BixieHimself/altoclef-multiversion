@@ -486,3 +486,21 @@ publishing {
     }
     repositories { /* mavenLocal() 仅开发态启用 */ }
 }
+
+// ---------------------------------------------------------------------------
+// 配置期诊断：确认 preprocessor 是否给本节点的 preprocessCode 挂上了跨映射域 mappings。
+// 26.x 报 "package net.minecraft.entity.mob does not exist" 说明 Yarn->official 未生效，
+// 需要据此判断是 sourceMappings/destinationMappings 缺失还是 intermediateMappingsName 未设。
+// ---------------------------------------------------------------------------
+afterEvaluate {
+    def pc = tasks.findByName('preprocessCode')
+    if (pc != null) {
+        logger.lifecycle("[MAPDIAG] ${project.name}: preprocessCode=${pc.class.name} " +
+                "sourceMappings=${pc.hasProperty('sourceMappings') ? pc.sourceMappings.orNull : 'N/A'} " +
+                "destinationMappings=${pc.hasProperty('destinationMappings') ? pc.destinationMappings.orNull : 'N/A'} " +
+                "intermediateMappingsName=${pc.hasProperty('intermediateMappingsName') ? pc.intermediateMappingsName.orNull : 'N/A'} " +
+                "mapping=${pc.hasProperty('mapping') ? pc.mapping.orNull : 'N/A'}")
+    } else {
+        logger.lifecycle("[MAPDIAG] ${project.name}: 无 preprocessCode 任务")
+    }
+}

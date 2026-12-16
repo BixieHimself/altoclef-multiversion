@@ -80,18 +80,17 @@ preprocess {
     mc12104.link(mc12105)
     mc12105.link(mc12108)
     mc12108.link(mc12110)
-    // 唯一必建且全量：Yarn(1.21.10) → Mojmap(1.21.11)，由 migrateMappings 产出后裁剪
-    mc12110.link(mc12111, file("versions/mapping-1.21.11-1.21.10.txt"))
-    // mojmap → 非混淆：名字即 official，映射恒等；稀疏文件只承载 API 迁移备注。
-    mc12111.link(mc26010, file("versions/mapping-26.1-1.21.11.txt"))
+    // Yarn(1.21.10) -> Mojmap(1.21.11)：不传 ExtraMapping 文件。
+    // PreprocessPlugin 已从 Loom 的 mappings 配置生成两端真实的 tiny 映射
+    // （yarn 1.21.10 v2 / officialMojangMappings 1.21.11），ExtraMapping.resolve 会用
+    // 共同命名空间 intermediary 自动对齐全部符号。此前手写的 70 行"推断表"未从实产校准，
+    // 反而覆盖正确的自动对齐结果（InGameHud -> net.minecraft.client.gui.InGameHud 即错例，
+    // 官方名为 net.minecraft.client.gui.Gui）。仅在自动对齐报 Failed to find mapping 时，
+    // 用 tools/gen-extra-mapping.py 从官方 tiny 产出极少数条目再挂回。
+    mc12110.link(mc12111)
+    // mojmap -> 非混淆：两侧同为 official 名，恒等，无需 ExtraMapping。
+    mc12111.link(mc26010)
     mc26010.link(mc26020)
     mc26020.link(mc26030)
 }
 
-// 配置期守护：mapping 文件缺失/为空必须当场失败，不允许静默走自动 remap 产出错名字
-if (buildTarget != "modern") {
-    val f = file("versions/mapping-1.21.11-1.21.10.txt")
-    check(f.isFile && f.readLines().any { it.isNotBlank() && !it.trimStart().startsWith("#") }) {
-        "versions/mapping-1.21.11-1.21.10.txt 缺失或无有效条目：先跑 :1.21.11:migrateMappings（见 O-06）"
-    }
-}

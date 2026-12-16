@@ -24,15 +24,13 @@ mkdir -p "$INIT_DIR"
 cat > "$INIT_DIR/00-warmed-local-repo.gradle" <<EOF
 // 自动生成：把随 artifact 分发的预热依赖仓库置于所有仓库列表首位，避免 Maven Central 429
 def warmed = new File("${ABS}").toURI()
+// RepositoryHandler 不提供 addFirst；gradle.allprojects 回调早于 root 配置求值，
+// 此处注册即处于首位。旧实现 remove+addFirst 必然抛异常再"退为追加"，等于把预热仓库
+// 放到末尾，10 个 job 全部先打 Maven Central —— 这是 429 反复出现的直接原因。
 def addWarmedFirst = { handler, label ->
     try {
-        def r = handler.maven { url = warmed; name = 'LocalWarmedDeps' }
-        try {
-            handler.remove(r)
-            handler.addFirst(r)
-        } catch (Throwable t) {
-            // 追加亦可用（优先级较低），但不再静默：给出可观测提示
-            println "[AltoClef][init] " + label + " 不支持 addFirst，预热仓库退为追加: " + t
+        if (!handler.findByName('LocalWarmedDeps')) {
+            handler.maven { url = warmed; name = 'LocalWarmedDeps' }
         }
     } catch (Throwable t) {
         println "[AltoClef][init] " + label + " 注入预热仓库失败（非静默）: " + t

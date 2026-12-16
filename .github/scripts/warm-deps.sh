@@ -11,6 +11,7 @@ set -uo pipefail
 
 REPO_DIR="local-maven"
 CENTRAL="https://repo.maven.apache.org/maven2"
+MIRROR="https://repo1.maven.org/maven2"
 PORTAL="https://plugins.gradle.org/m2"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,16 +38,17 @@ DEPS=(
 fetch() {
   local url="$1" dest="$2"
   local n
-  # 快失败：Runner 实证（run 49650732926）11 个坐标串行 + 4 次 90s 重试在 Maven Central
-  # 限流时会把 probe 的 15 分钟超时耗光，warm-deps 自身被 cancelled，反而拖垮整条链。
-  # 单个坐标最多 2 次短超时尝试；缺件由 mavenCentral 兜底（本脚本 exit 0 非致命），
-  # 也不再对已限流的仓库自激加压。
+  # 快失败 + 备用主机：单坐标最多两次短超时尝试，第二次走 repo1 镜像。
+  # 缺件不再由 mavenCentral 兜底（那正是 429 自激的来源），改由下方完整性门禁在
+  # probe 阶段一次性失败，下游 10 个 job 直接跳过而不是各打一次限流主机。
+  local alt="${url/$CENTRAL/$MIRROR}"
   for n in 1 2; do
-    if curl -fsSL --max-time 25 --connect-timeout 8 "$url" -o "$dest.tmp"; then
+    local try="$url"; [ "$n" -eq 2 ] && [ "$alt" != "$url" ] && try="$alt"
+    if curl -fsSL --max-time 25 --connect-timeout 8 "$try" -o "$dest.tmp"; then
       mv "$dest.tmp" "$dest"
       return 0
     fi
-    echo "::warning::warm-deps 第 $n 次失败: $url"
+    echo "::warning::warm-deps 第 $n 次失败: $try"
     [ "$n" -lt 2 ] && sleep 5
   done
   rm -f "$dest.tmp"
@@ -84,5 +86,10 @@ POM
   fi
 done
 echo "[SCRIPT] warm-deps summary: ok=$ok fail=$fail repo=$REPO_DIR"
-# 非致命：即使个别坐标取不到，也不阻断 probe 与后续流程
+# 硬门禁：预热不完整必须让 probe 失败，而不是让 10 个下游 job 各自去撞 429。
+# 下游全部 needs probe，probe 失败即整条链跳过，避免对已限流主机再放大 10 倍请求。
+if [ "$fail" -ne 0 ]; then
+  echo "::error::warm-deps 不完整（fail=$fail），终止分发；请重跑 probe 而非让下游各自兜底"
+  exit 1
+fi
 exit 0

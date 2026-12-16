@@ -499,8 +499,8 @@ jobs:
             echo "::error::tail: $(grep -E 'FAILURE|What went wrong|error:|Execution failed|Could not|Caused by' build.log | tail -12 | tr '\n' ' ' | cut -c1-1200)"
             # preprocessCode 的 "Failed to remap sources" 详情在错误行里，不含上面那些关键词；
             # 单独抽出来打 annotation，否则每轮只能看到一句 "See errors above for details"。
-            grep -aE '\.java:[0-9]+:|No mapping|Cannot find|Failed to remap|Failed to resolve|Unmapped|unresolved' build.log \
-              | head -20 | cut -c1-300 | while IFS= read -r line; do echo "::error::remap: $line"; done
+            grep -aE '\.java:[0-9]+:|No mapping|Cannot find|Failed to remap|Failed to resolve|Unmapped|unresolved|error:|Caused by:' build.log \
+              | sort -u | head -60 | cut -c1-400 | while IFS= read -r line; do echo "::error::remap: $line"; done
             tail -60 build.log
           fi
           exit $rc

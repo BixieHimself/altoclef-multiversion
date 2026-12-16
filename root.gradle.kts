@@ -27,6 +27,12 @@ val buildTarget = (findProperty("target") as String? ?: "all").also {
 
 subprojects {
     repositories {
+        // 顺序即解析优先级：root 的 subprojects{} 先于子项目 build.gradle 求值，
+        // 因此预热仓库必须在这里就排首位，不能只写在 build.gradle（那样会被追加到末尾）。
+        maven {
+            name = "LocalWarmedDeps"
+            url = file("${rootDir}/local-maven")
+        }
         //mavenLocal()
         mavenCentral()
         maven("https://libraries.minecraft.net/")

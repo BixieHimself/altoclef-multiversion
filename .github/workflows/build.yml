@@ -97,6 +97,11 @@ jobs:
               f.write(f"controls_ok={str(d['controls']['all_ok']).lower()}\n")
               f.write("self_build_nodes=" + ",".join(k for k,v in d["nodes"].items() if v["selected"]!="remote") + "\n")
           PY
+      - name: Recover warmed cache from previous successful run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true
+        run: bash .github/scripts/recover-warmed-cache.sh --repo local-maven
       - name: Warm dependencies into local-maven (single serial fetch)
         run: bash .github/scripts/warm-deps.sh --repo local-maven
       - name: Upload local dependency cache

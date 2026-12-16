@@ -112,11 +112,32 @@ public interface WorldHelper {
         return inRangeXZ(entity, EntityVer.getPos(to), range);
     }
 
+    // 1.21.11 起 Mojang 删除 DimensionType 的 ultrawarm/natural 数据字段
+    // （MC Wiki：失效 JE 1.21.11），改由 Environment Attributes / 维度注册键表达。
+    // 这两处是"源码适配"而非映射问题：官方 tiny 里根本没有这两个符号可对齐。
+    static boolean isUltrawarm(World world) {
+        if (world == null) return false;
+//#if MC >= 12111
+        return world.getRegistryKey() == World.NETHER;
+//#else
+//$$ return world.getDimension().ultrawarm();
+//#endif
+    }
+
+    static boolean isNatural(World world) {
+        if (world == null) return true;
+//#if MC >= 12111
+        return world.getRegistryKey() == World.OVERWORLD;
+//#else
+//$$ return world.getDimension().natural();
+//#endif
+    }
+
     static Dimension getCurrentDimension() {
         ClientWorld world = MinecraftClient.getInstance().world;
         if (world == null) return Dimension.OVERWORLD;
-        if (world.getDimension().ultrawarm()) return Dimension.NETHER;
-        if (world.getDimension().natural()) return Dimension.OVERWORLD;
+        if (isUltrawarm(world)) return Dimension.NETHER;
+        if (isNatural(world)) return Dimension.OVERWORLD;
         return Dimension.END;
     }
 

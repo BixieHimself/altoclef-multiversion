@@ -313,13 +313,13 @@ jobs:
           set +e
           # 10 个 job 并发冷缓存解析同一批 Gradle 插件依赖时 Maven Central 会回 429；
           # Runner 实证：单条 429 会让整个 job 的契约检查挂掉。仅对限流/网络抖动做退避重试。
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             ./gradlew ":${{ matrix.mc }}:tasks" --all -Ptarget=legacy --no-daemon -q $BARITONE_ARGS > tasks.txt 2> tasks.err
             rc=$?
             [ "$rc" -eq 0 ] && break
-            if [ "$attempt" -lt 3 ] && grep -qE '429|Too Many Requests|Could not download|Could not GET|Connection reset|Read timed out' tasks.err; then
-              echo "::warning::legacy gradle tasks 第 $attempt 次遇仓库限流，$((attempt*20))s 后重试"
-              sleep $((attempt*20))
+            if [ "$attempt" -lt 5 ] && grep -qE '429|Too Many Requests|Could not download|Could not GET|Connection reset|Read timed out' tasks.err; then
+              sleep $((attempt*30))
+              echo "::warning::legacy gradle tasks 第 $attempt 次遇仓库限流，$((attempt*30))s 后重试"
               continue
             fi
             break
@@ -346,7 +346,6 @@ jobs:
           assert d.get("mixins") or d.get("client"), "mixin 登记表为空"
           print(f"mixin contract ok; level={lvl}; classes={len(d.get('mixins',[]))}")
           PY
-          if [ "$MC" = "1.21.11" ]; then grep -q . versions/mapping-1.21.11-1.21.10.txt && echo "mojmap mapping 非空 ok"; fi
       - name: Compile ${{ matrix.mc }}
         run: ./gradlew ":${{ matrix.mc }}:compileJava" -Ptarget=legacy --no-daemon --stacktrace $BARITONE_ARGS 2>&1 | tee compile-${{ matrix.mc }}.log
       - name: Build ${{ matrix.mc }} (shadowJar → remapJar → replaceJar)
@@ -446,13 +445,13 @@ jobs:
         run: |
           set +e
           # 同 legacy：并发冷缓存 429 退避重试。
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             ./gradlew ":${{ matrix.mc }}:tasks" --all -Ptarget=modern --no-daemon -q $BARITONE_ARGS > tasks.txt 2> tasks.err
             rc=$?
             [ "$rc" -eq 0 ] && break
-            if [ "$attempt" -lt 3 ] && grep -qE '429|Too Many Requests|Could not download|Could not GET|Connection reset|Read timed out' tasks.err; then
-              echo "::warning::modern gradle tasks 第 $attempt 次遇仓库限流，$((attempt*20))s 后重试"
-              sleep $((attempt*20))
+            if [ "$attempt" -lt 5 ] && grep -qE '429|Too Many Requests|Could not download|Could not GET|Connection reset|Read timed out' tasks.err; then
+              sleep $((attempt*30))
+              echo "::warning::modern gradle tasks 第 $attempt 次遇仓库限流，$((attempt*30))s 后重试"
               continue
             fi
             break

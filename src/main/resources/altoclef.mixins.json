@@ -26,7 +26,7 @@
     "ClientBlockBreakMixin",
     "ClientOpenScreenMixin",
     "ClientTickMixin",
-    "DrawableHelperInvoker",
+${drawableHelperInvokerEntry}
     "EntryMixin",
     "LoadChunkMixin",
     "MixinLocalPlayer",

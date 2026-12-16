@@ -428,6 +428,11 @@ def fabricDepends = unobfuscated
         ? "{\"fabricloader\": \">=${requireValue(loaderVersions, 'Loader')}\", \"minecraft\": \"~${project.name}\", \"java\": \">=25\", \"fabric-api\": \"*\"}"
         : "{\"fabricloader\": \">=${requireValue(loaderVersions, 'Loader')}\", \"minecraft\": \">=${project.name}\", \"java\": \">=21\", \"fabric\": \"*\"}"
 def mixinLevel = unobfuscated ? "JAVA_25" : "JAVA_21"
+// DrawableHelperInvoker 的 @Mixin 目标 DrawContext 在 26.1 起改名为 GuiGraphicsExtractor，
+// 26.x 下该接口无 @Mixin 注解（内容仅 MC<=11904 生效），必须从登记表一并移除，
+// 否则运行时 Mixin 会拒绝一个未标注 @Mixin 的登记类。
+def drawableHelperInvokerEntry = unobfuscated ? "" : '    "DrawableHelperInvoker",'
+
 
 tasks.named('processResources') {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -435,6 +440,7 @@ tasks.named('processResources') {
     inputs.property("mcVersion", project.name)
     inputs.property("fabricDepends", fabricDepends)
     inputs.property("mixinCompatibilityLevel", mixinLevel)
+    inputs.property("drawableHelperInvokerEntry", drawableHelperInvokerEntry)
 
     filesMatching("fabric.mod.json") {
         expand "version": project.version,
@@ -442,7 +448,8 @@ tasks.named('processResources') {
                 "fabricDepends": fabricDepends
     }
     filesMatching("altoclef.mixins.json") {
-        expand "mixinCompatibilityLevel": mixinLevel
+        expand "mixinCompatibilityLevel": mixinLevel,
+                "drawableHelperInvokerEntry": drawableHelperInvokerEntry
     }
     from(sourceSets.main.resources.srcDirs) {
         duplicatesStrategy DuplicatesStrategy.EXCLUDE

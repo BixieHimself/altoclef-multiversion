@@ -226,7 +226,16 @@ class PreprocessPlugin : Plugin<Project> {
                         mojangMappings.fileProvider(projectMojangMappings.flatMap { it.elements }.map { it.single().asFile })
                         output.set(project.layout.buildDirectory.get().asFile.resolve("mergedDestinationNamedAndMojangMappings.tiny"))
                     }
+                    LOGGER_DIAG(
+                        project, inherited, projectNode,
+                        projectTinyMappings, inheritedTinyMappings,
+                        projectSrgMappings, inheritedSrgMappings, inheritedNode
+                    )
                     tasks.withType<PreprocessTask>().configureEach {
+                        // 资源预处理任务同样注册为 PreprocessTask，但没有 classpath/remappedClasspath，
+                        // 也不应做源码 remap。旧实现给所有实例挂 mappings，配合 fail-closed 判定后
+                        // 会让 preprocessResources 立刻抛错；此处按任务名精确限定到 code 任务。
+                        if (!name.endsWith("Code")) return@configureEach
                         if (projectTinyMappings == null && inheritedTinyMappings == null) {
                             // Between two unobfuscated versions
                             dependsOn(generateSourceMappingsTask, generateDestinationMappingsTask)
@@ -346,6 +355,51 @@ class PreprocessPlugin : Plugin<Project> {
         return project.configurations.resolvable("preprocess-remap-resolver") {
             extendsFrom(remapDependencyScope.get())
         }
+    }
+}
+
+/** 一次性打印跨映射域分支判定所需的全部输入，避免逐轮靠 javac 报错反推。 */
+private fun LOGGER_DIAG(
+    project: Project,
+    inherited: Project,
+    projectNode: ProjectGraphNode,
+    projectTinyMappings: File?,
+    inheritedTinyMappings: File?,
+    projectSrgMappings: File?,
+    inheritedSrgMappings: File?,
+    inheritedNode: ProjectGraphNode,
+) {
+    val mojangOut = inherited.configurations.findByName("preprocess-outgoing-mojangMappings")
+    project.logger.lifecycle(
+        "[PREPROCESS-MAP][CFG] node=${project.name} inherited=${inherited.name} " +
+            "nodeObfuscated=${projectNode.isObfuscated} " +
+            "projectObfuscated=${project.isObfuscated} " +
+            "projectTiny=${projectTinyMappings?.name ?: "null"} " +
+            "inheritedTiny=${inheritedTinyMappings?.name ?: "null"} " +
+            "projectSrg=${projectSrgMappings?.name ?: "null"} " +
+            "inheritedSrg=${inheritedSrgMappings?.name ?: "null"} " +
+            "inheritedMojangOutgoing=${if (mojangOut != null) "present" else "MISSING"}"
+    )
+    val branch = when {
+        projectTinyMappings == null && inheritedTinyMappings == null -> "identity<->identity (mojang)"
+        projectTinyMappings == null -> "mergeSourceNamedAndMojang + destination identity (mojang)"
+        inheritedTinyMappings == null -> "source identity + mergeDestinationNamedAndMojang (mojang)"
+        (inheritedSrgMappings != null) == (projectSrgMappings != null) -> "tiny/srg shared"
+        inheritedNode.mcVersion == projectNode.mcVersion -> "official"
+        else -> "UNRESOLVED"
+    }
+    project.logger.lifecycle("[PREPROCESS-MAP][CFG] selected=$branch")
+    if (branch == "UNRESOLVED") {
+        throw IllegalStateException(
+            "[PREPROCESS-MAP] 无法为 ${project.name} 选定映射分支（输入见上方 [CFG] 行），" +
+                "拒绝以未转换源码继续。"
+        )
+    }
+    if (mojangOut == null && projectTinyMappings == null) {
+        project.logger.lifecycle(
+            "[PREPROCESS-MAP][CFG] 警告：继承节点 ${inherited.name} 未创建 preprocess-outgoing-mojangMappings，" +
+                "mergeSourceNamedAndMojangMappings 将拿不到 Mojang 名，Yarn→official 对齐会失败。"
+        )
     }
 }
 

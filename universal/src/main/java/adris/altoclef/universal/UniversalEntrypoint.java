@@ -5,6 +5,12 @@ import net.fabricmc.api.ModInitializer;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import adris.altoclef.universal.probe.RecipeProbe;
+import adris.altoclef.universal.probe.ReflectNames;
+import adris.altoclef.universal.probe.RegistryProbe;
 
 /**
  * 通用壳入口（fabric.mod.json entrypoints.main 指向本类）。
@@ -121,7 +127,50 @@ public final class UniversalEntrypoint implements ModInitializer {
             return "版本探测失败: " + e;
         }
         AdapterLoader.AdapterHandle h = AdapterLoader.current();
-        return rv + "\n已装载分片: " + (h == null ? "无" : h.entry + " @ " + h.extractDir);
+        return rv + "\n已装载分片: " + (h == null ? "无" : h.entry + " @ " + h.extractDir)
+                + "\n" + FacadeRegistry.diagnose()
+                + "\n运行期名字解析: " + ReflectNames.diagnose();
+    }
+
+    /**
+     * 供分片在 onInitialize 后回填：把运行期名字解析的命中/未命中挂进壳诊断，
+     * 使 26.x 与 1.21.x 的符号差异可以在一次日志里看清，而不需要逐轮靠编译报错反推。
+     */
+    public static Map<String, Object> reflectionDiagnostics() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("runtime", RuntimeVersion.detect().toString());
+        out.put("names", ReflectNames.diagnose());
+        out.put("facade", FacadeRegistry.diagnose());
+        return out;
+    }
+
+    /**
+     * 运行期目录快照：按候选类名枚举注册表 ID，并从客户端配方容器抽配方摘要。
+     * 候选名由分片按运行时拼接传入，壳自身不持有任何 MC 类名常量，也不写死物品/配方。
+     * 供分片在 onInitialize 之后或诊断命令调用；返回纯字符串/集合，可安全跨 ClassLoader。
+     */
+    public static Map<String, Object> catalogSnapshot(Object recipeHolder, boolean trustedIds,
+                                                      String[] registryCandidates,
+                                                      String[] recipeContainerCandidates) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        RegistryProbe.Snapshot reg = RegistryProbe.enumerate(registryCandidates);
+        out.put("registryIds", reg.ids);
+        out.put("registrySource", reg.source);
+        out.put("registryDiagnostics", reg.diagnostics);
+        RecipeProbe.Result recipes = RecipeProbe.read(recipeHolder, trustedIds, recipeContainerCandidates);
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        for (RecipeProbe.Entry e : recipes.entries) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", e.id);
+            row.put("group", e.group);
+            row.put("ingredients", e.ingredients);
+            rows.add(row);
+        }
+        out.put("recipes", rows);
+        out.put("trustedIds", recipes.trustedIds);
+        out.put("recipeSource", recipes.source);
+        out.put("recipeDiagnostics", recipes.diagnostics);
+        return out;
     }
 
     /** 仅用于本地单测（无 Fabric 环境）：传入版本串走完整解析，不装载。 */

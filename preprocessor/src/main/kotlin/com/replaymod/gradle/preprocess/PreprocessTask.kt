@@ -332,10 +332,39 @@ private class PreprocessActionImpl : Consumer<PreprocessParameters> {
 
         val sourceMappingsFile = sourceMappings
         val destinationMappingsFile = destinationMappings
-        val mappings = if (intermediateMappingsName.isPresent && classpath != null && sourceMappingsFile != null && destinationMappingsFile != null) {
+        // 此前若任一必需输入缺失，会静默落到 else 分支、完全不做 remap，
+        // 结果源码保留 Yarn 包名，javac 报几十条 "package ... does not exist"。
+        // 改为 fail-closed：声明了跨映射域就必须给出完整输入，并精确指出缺什么。
+        val mappings = if (intermediateMappingsName.isPresent) {
+            val missing = buildList {
+                if (classpath == null) add("classpath")
+                if (sourceMappingsFile == null) add("sourceMappings")
+                if (destinationMappingsFile == null) add("destinationMappings")
+            }
+            if (missing.isNotEmpty() || sourceMappingsFile == null || destinationMappingsFile == null) {
+                throw GradleException(
+                    "Preprocess remap 已声明 intermediateMappingsName=" +
+                        "${intermediateMappingsName.get()}，但缺少 ${missing.joinToString()}；" +
+                        "拒绝静默跳过 remap（会留下 Yarn 包名并引发大面积 package does not exist）。" +
+                        " 请检查 PreprocessPlugin 的 mappings 分支与 Loom tiny 生成任务。"
+                )
+            }
             val sharedMappingsNamespace = intermediateMappingsName.get()
             val srcTree = MemoryMappingTree().also { readMappings(sourceMappingsFile.toPath(), it) }
             val dstTree = MemoryMappingTree().also { readMappings(destinationMappingsFile.toPath(), it) }
+            LOGGER.lifecycle(
+                "[PREPROCESS-MAP] shared=$sharedMappingsNamespace " +
+                    "src=${sourceMappingsFile.name} ns=${srcTree.srcNamespace}/${srcTree.dstNamespaces} classes=${srcTree.classes.size} " +
+                    "dst=${destinationMappingsFile.name} ns=${dstTree.srcNamespace}/${dstTree.dstNamespaces} classes=${dstTree.classes.size} " +
+                    "extraMapping=${mapping?.name ?: "none"}"
+            )
+            if (sharedMappingsNamespace !in srcTree.dstNamespaces || sharedMappingsNamespace !in dstTree.dstNamespaces) {
+                throw GradleException(
+                    "[PREPROCESS-MAP] 共享命名空间 '$sharedMappingsNamespace' 不在两端映射中: " +
+                        "src=${srcTree.dstNamespaces} dst=${dstTree.dstNamespaces}；" +
+                        "Yarn→official 对齐无法进行，拒绝产出未转换源码。"
+                )
+            }
             if (sharedMappingsNamespace == "srg") {
                 inferSharedClassMappings(srcTree, dstTree, sharedMappingsNamespace)
             }
@@ -356,8 +385,14 @@ private class PreprocessActionImpl : Consumer<PreprocessParameters> {
                 visitNamespaces("source", listOf("destination"))
                 visitEnd()
             }
-            mergeMappings(srcTree, dstTree, extTree, sharedMappingsNamespace)
+            mergeMappings(srcTree, dstTree, extTree, sharedMappingsNamespace).also { merged ->
+                LOGGER.lifecycle(
+                    "[PREPROCESS-MAP] merged classes=${merged.classes.size} " +
+                        "srcNs=${merged.srcNamespace} dstNs=${merged.dstNamespaces}"
+                )
+            }
         } else {
+            LOGGER.lifecycle("[PREPROCESS-MAP] 本节点未声明跨映射域（同映射族内链），跳过 remap")
             null
         }
         if (mappings != null) {

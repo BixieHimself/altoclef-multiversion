@@ -1,11 +1,10 @@
 name: build
 
 on:
+  # 代码攒够之前不做任何编译：普通 push / PR 不触发构建，避免每推一次就
+  # 全量重跑 10 节点、重新解析依赖、重复撞限流。只有显式 dispatch 或打 tag 才编译。
   push:
-    branches: [main]
     tags: ['v*']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       target:
@@ -47,8 +46,9 @@ jobs:
   # ---------- 0. probe：P01–P26，四级分类 + 5 条负向对照，probe.json 恒写 ----------
   probe:
     runs-on: ubuntu-24.04
-    # 串行预取 11 个坐标 + P01–P26 探测；15 分钟会在中央仓库限流时被 warm-deps 耗光。
-    timeout-minutes: 25
+    # 串行构建离线依赖闭包（递归父 POM 与 compile/runtime 依赖）+ P01–P26 探测；
+    # 闭包规模远大于旧的固定坐标清单，留足时间避免被限流重试耗光。
+    timeout-minutes: 45
     outputs:
       result: ${{ steps.probe.outputs.result }}
       controls_ok: ${{ steps.schema.outputs.controls_ok }}

@@ -6,6 +6,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import adris.altoclef.universal.probe.RecipeProbe;
@@ -150,13 +151,18 @@ public final class UniversalEntrypoint implements ModInitializer {
      * 供分片在 onInitialize 之后或诊断命令调用；返回纯字符串/集合，可安全跨 ClassLoader。
      */
     public static Map<String, Object> catalogSnapshot(Object recipeHolder, boolean trustedIds,
-                                                      String[] registryCandidates,
-                                                      String[] recipeContainerCandidates) {
+                                                      String[] registryHolderCandidates,
+                                                      String[] registryFieldNames,
+                                                      String[] recipeContainerCandidates,
+                                                      String[] clientCandidates) {
+        if (recipeHolder == null) {
+            recipeHolder = RecipeProbe.resolveHolder(clientCandidates);
+        }
         Map<String, Object> out = new LinkedHashMap<>();
-        RegistryProbe.Snapshot reg = RegistryProbe.enumerate(registryCandidates);
-        out.put("registryIds", reg.ids);
-        out.put("registrySource", reg.source);
-        out.put("registryDiagnostics", reg.diagnostics);
+        Map<String, java.util.Set<String>> idsByKind =
+                RegistryProbe.enumerateFields(registryHolderCandidates, registryFieldNames);
+        out.put("idsByKind", idsByKind);
+        out.put("registryDiagnostics", RegistryProbe.fieldDiagnostics());
         RecipeProbe.Result recipes = RecipeProbe.read(recipeHolder, trustedIds, recipeContainerCandidates);
         List<Map<String, Object>> rows = new java.util.ArrayList<>();
         for (RecipeProbe.Entry e : recipes.entries) {

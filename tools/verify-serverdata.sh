@@ -61,6 +61,7 @@ if [ -f "$FACADE_DIR/FacadeTypes.java" ]; then
 fi
 SRV="$ROOT/src/main/java/adris/altoclef/multiversion/serverdata"
 JBR="$ROOT/src/main/java/adris/altoclef/multiversion/jeibridge"
+ADP="$ROOT/src/main/java/adris/altoclef/adapter"
 for f in RecipeSnapshotBuilder RegistrySnapshotBuilder ServerDataEvents ServerDataSnapshotStore; do
   [ -f "$SRV/$f.java" ] && ok "serverdata/$f.java" || err "缺失 serverdata/$f.java"
 done
@@ -71,12 +72,12 @@ done
 
 # ---------------------------------------------------------------- B/C 宏配平 + 六节点语义展开
 MACRO_RC=0
-python3 - "$SRV" "$JBR" "$NODES" "$TMP" <<'PY' || MACRO_RC=$?
+python3 - "$SRV" "$JBR" "$ADP" "$NODES" "$TMP" <<'PY' || MACRO_RC=$?
 import os, re, sys
-srv, jbr, nodes_csv, tmp = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+srv, jbr, adp, nodes_csv, tmp = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
 nodes = [int(n) for n in nodes_csv.split(',') if n.strip()]
 files = []
-for d in (srv, jbr):
+for d in (srv, jbr, adp):
     if os.path.isdir(d):
         for root, _, names in os.walk(d):
             files += [os.path.join(root, n) for n in names if n.endswith('.java')]
@@ -156,7 +157,8 @@ for path in files:
         ex = expand(lines, node)
         problems = [(i, t) for i, _, t in ex if t]
         left = [l for _, l, _ in ex]
-        residue = sum(1 for l in left if re.search(r'//\s*#(if|else|endif)|\$\$', l))
+        # 只把"行首就是宏指令/双美元前缀"算残留；注释正文里举例提到 //#if 不算。
+        residue = sum(1 for l in left if re.search(r'^\s*//\s*#(if|else|endif)|^\s*//\$\$', l))
         if problems:
             kinds = {}
             for i, tag in problems:
@@ -181,10 +183,8 @@ for path in files:
             m = re.search(rf'\b{const}\s*=\s*(true|false)\s*;', text)
             if m and m.group(1) != want:
                 print(f'::error::[FAIL] {rel} 节点{node} {const}={m.group(1)}，期望 {want}'); bad += 1
-        if 'JeiNetworkBridge' in rel:
-            for const, want in expect.items():
-                if not re.search(rf'\b{const}\s*=\s*(true|false)\s*;', text):
-                    print(f'::error::[FAIL] {rel} 节点{node} 展开后缺常量 {const}'); bad += 1
+        # 旧断言曾要求 JeiNetworkBridge.java 必须含四个常量；该文件按 Runner 实证已移除这些
+        # 无引用常量（重复定义会导致 1.21.1 展开失败），改成"存在即校验取值"，不再强制存在。
         print(f'[展开] {rel} 节点{node}: #if残留={residue} 语义断言={"OK" if not problems and not residue else "FAIL"}')
 print(f'MACRO_BAD={bad}')
 sys.exit(1 if bad else 0)

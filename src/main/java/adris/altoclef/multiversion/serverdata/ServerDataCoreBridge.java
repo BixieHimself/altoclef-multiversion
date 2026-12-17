@@ -99,8 +99,13 @@ public final class ServerDataCoreBridge {
             return;
         }
         try {
-            String trigger = snapshot.source() == adris.altoclef.universal.facade.RecipeSnapshotApi.RecipeSource.FABRIC_SYNC
-                    ? "fabric:recipe_sync" : "vanilla";
+            String trigger = switch (snapshot.source()) {
+                case FABRIC_SYNC -> "fabric:recipe_sync";
+                case FALLBACK_JSON -> "fallback_json";
+                case RUNTIME_PROBE -> "runtime_probe";
+                case VANILLA_BOOK -> "vanilla";
+                case NONE -> "none";
+            };
             EventBus.publish(new RecipesUpdatedEvent(snapshot, trigger));
         } catch (Throwable t) {
             log("发布 RecipesUpdatedEvent 失败", t);

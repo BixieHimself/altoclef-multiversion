@@ -18,8 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 核心可读的动态目录：把"不写死物品/方块/配方"落成一处可查询入口。
  *
- * 此前框架层（门面、快照、事件）齐了，但核心仍只能去读自己的静态字段；本类订阅核心事件总线上的
- * 四类动态事件，维护最新的物品/方块/标签/配方视图，业务消费点尚未接入：本类目前由 ServerDataCoreBridge.install() 挂载四类事件订阅，供 tasks、util、commands 后续接入；可调用
+ * 此前框架层（门面、快照、事件）齐了，但核心仍只能去读自己的静态字段；本类由
+ * ServerDataCoreBridge.install() 挂载四类事件订阅，维护最新的物品/方块/标签/配方视图。
+ * 业务消费点为 commands/CatalogueCommand（@catalog 查询），后续 tasks/util 可直接调用
  * {@link #recipesFor(String)} / {@link #hasItem(String)} / {@link #members(String, String)}，
  * 不再把 ID 写死在源码里。
  *

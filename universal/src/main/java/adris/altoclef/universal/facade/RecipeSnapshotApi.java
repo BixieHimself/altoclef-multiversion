@@ -61,7 +61,9 @@ public interface RecipeSnapshotApi {
         NONE,
         FALLBACK_JSON,
         VANILLA_BOOK,
-        FABRIC_SYNC;
+        FABRIC_SYNC,
+        /** 通用壳在运行期从客户端配方容器反射枚举（本地兜底，ID 不保证可信）。 */
+        RUNTIME_PROBE;
 
         /** 该来源下 RecipeEntry.id() 是否可信（非 null）。 */
         public boolean hasTrustedIds() {

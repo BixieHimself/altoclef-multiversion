@@ -103,6 +103,102 @@ public final class RegistryProbe {
         return new Snapshot(Collections.emptySet(), c.getName(), diag);
     }
 
+    /**
+     * 按"持有类 + 静态字段名"精确枚举多个注册表的 ID。
+     *
+     * 与 {@link #enumerate} 的模糊发现不同，这里要求调用方给出字段名（ITEM / BLOCK / FLUID /
+     * ENTITY_TYPE / DATA_COMPONENT_TYPE），因为 1.21 的 Yarn 与 26.x 的 official 都把这些注册表
+     * 挂成同名字段；字段名不是映射名，属于稳定的协议层约定，不是手工映射推断。
+     * 返回 key 为字段名小写（item / block / fluid / entity_type / data_component_type），
+     * value 为该注册表内元素的 ID 集合；任一字段缺失/不可读就记入 diagnostics，不放伪数据。
+     */
+    public static Map<String, Set<String>> enumerateFields(String[] holderCandidates, String[] fieldNames) {
+        Map<String, Set<String>> byKind = new LinkedHashMap<>();
+        Map<String, Object> diag = FIELD_DIAGNOSTICS;
+        synchronized (FIELD_DIAGNOSTICS) {
+            FIELD_DIAGNOSTICS.clear();
+            diag.put("fields", List.of(fieldNames == null ? new String[0] : fieldNames));
+        }
+        if (holderCandidates == null || fieldNames == null) return byKind;
+        Class<?> holder = ReflectNames.findClass(holderCandidates);
+        if (holder == null) {
+            synchronized (FIELD_DIAGNOSTICS) {
+                FIELD_DIAGNOSTICS.put("reason", "no holder class resolved");
+            }
+            return byKind;
+        }
+        synchronized (FIELD_DIAGNOSTICS) {
+            FIELD_DIAGNOSTICS.put("holder", holder.getName());
+        }
+        for (String field : fieldNames) {
+            if (field == null || field.isEmpty()) continue;
+            Class<?> c = holder;
+            java.lang.reflect.Field f = null;
+            while (c != null && f == null) {
+                try {
+                    f = c.getDeclaredField(field);
+                } catch (NoSuchFieldException e) {
+                    c = c.getSuperclass();
+                }
+            }
+            if (f == null || !Modifier.isStatic(f.getModifiers())) {
+                synchronized (FIELD_DIAGNOSTICS) {
+                    FIELD_DIAGNOSTICS.put("missing@" + field, "no static field");
+                }
+                continue;
+            }
+            Object reg;
+            try {
+                reg = f.get(null);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                synchronized (FIELD_DIAGNOSTICS) {
+                    FIELD_DIAGNOSTICS.put("error@" + field, String.valueOf(e));
+                }
+                continue;
+            }
+            Set<String> ids = registryIdsOf(reg);
+            byKind.put(field.toLowerCase(java.util.Locale.ROOT), ids);
+            synchronized (FIELD_DIAGNOSTICS) {
+                FIELD_DIAGNOSTICS.put("count@" + field, ids.size());
+            }
+        }
+        return byKind;
+    }
+
+    private static final Map<String, Object> FIELD_DIAGNOSTICS = new LinkedHashMap<>();
+
+    /** 最近一次 enumerateFields 的诊断（字段名/持有类/各字段命中数/失败原因）。 */
+    public static Map<String, Object> fieldDiagnostics() {
+        synchronized (FIELD_DIAGNOSTICS) {
+            return new LinkedHashMap<>(FIELD_DIAGNOSTICS);
+        }
+    }
+
+    /** 从注册表对象里枚举元素 ID：先试常见无参集合方法，再退回 extractIds(注册表本身)。 */
+    private static Set<String> registryIdsOf(Object reg) {
+        if (reg == null) return Set.of();
+        Set<String> ids = new LinkedHashSet<>();
+        for (String n : new String[]{"keySet", "getIds", "getEntries", "stream", "values", "iterator"}) {
+            Method m = firstNoArg(reg.getClass(), n);
+            if (m == null || m.getReturnType() == void.class) continue;
+            try {
+                Object v = m.invoke(reg);
+                Set<String> got = extractIds(v);
+                if (!got.isEmpty()) {
+                    ids.addAll(got);
+                    break;
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // 换下一个方法
+            }
+        }
+        if (ids.isEmpty()) {
+            // 注册表本身可能是 Iterable<Map.Entry<K,V>>，extractIds 会逐元素取 identifier。
+            ids.addAll(extractIds(reg));
+        }
+        return ids;
+    }
+
     /** 尝试拿到类的静态自引用（单例注册表），拿不到返回 null。 */
     private static Object findStaticSelf(Class<?> c) {
         for (Field f : c.getFields()) {

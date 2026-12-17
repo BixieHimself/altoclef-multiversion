@@ -115,7 +115,8 @@ public final class RecipeSnapshotBuilder {
     public boolean fromVanillaPacket() {
         RecipeSource src = published.source();
         return src == RecipeSource.VANILLA_BOOK || src == RecipeSource.FABRIC_SYNC
-                || src == RecipeSource.FALLBACK_JSON || src == RecipeSource.NONE;
+                || src == RecipeSource.FALLBACK_JSON || src == RecipeSource.RUNTIME_PROBE
+                || src == RecipeSource.NONE;
     }
 
     /** 门面契约逐字一致：静态口径仅 FABRIC_SYNC 为真。 */
@@ -978,6 +979,59 @@ return keepPrevious(nowTick, "本节点（" + nodeVersion + "）无 fabric:recip
                 Map.of(), Set.of(), Map.of(), false, false);
         publish(cleared);
         return cleared;
+    }
+
+    // ------------------------------------------------------------------
+    // 来源四：通用壳运行期配方容器探测（RUNTIME_PROBE）
+    // ------------------------------------------------------------------
+
+    /**
+     * 把通用壳 {@code UniversalEntrypoint.catalogSnapshot} 返回的配方行转成快照。
+     *
+     * 壳侧只用纯 JDK 反射从客户端实际持有的配方容器里抽 ID/组/原料，不写死任何配方与类名；
+     * 本方法只负责 DTO 转换与归一化。行结构：{@code id, group, ingredients}，
+     * 产物 ID 未知时保持 null（不伪造），来源标 RUNTIME_PROBE（hasTrustedIds=false），
+     * 因此后续 vanilla 包 / fabric:recipe_sync 到达时可按 generation 正常覆盖。
+     */
+    public ServerDataSnapshot fromRuntimeRows(java.util.List<java.util.Map<String, Object>> rows, long nowTick) {
+        if (rows == null || rows.isEmpty()) {
+            return keepPrevious(nowTick, "RUNTIME_PROBE 无有效行");
+        }
+        java.util.List<RecipeEntry> entries = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        for (java.util.Map<String, Object> row : rows) {
+            if (row == null) continue;
+            String id = str(row.get("id"));
+            if (id != null && id.isEmpty()) id = null;
+            if (id != null && !seen.add(id)) continue;
+            java.util.List<String> ingredients = new java.util.ArrayList<>();
+            Object raw = row.get("ingredients");
+            if (raw instanceof java.util.Collection<?> col) {
+                for (Object o : col) {
+                    String s = str(o);
+                    if (s != null && !s.isEmpty()) ingredients.add(normalizeRuntimeId(s));
+                }
+            }
+            String group = str(row.get("group"));
+            entries.add(new RecipeEntry(id, null, "crafting", ingredients,
+                    null, 0, group == null ? "" : group, java.util.List.of()));
+        }
+        if (entries.isEmpty()) {
+            return keepPrevious(nowTick, "RUNTIME_PROBE 行全部为空");
+        }
+        return commit(RecipeSource.RUNTIME_PROBE, entries, nowTick);
+    }
+
+    private static String str(Object o) {
+        return o instanceof CharSequence s ? s.toString() : null;
+    }
+
+    private static String normalizeRuntimeId(String id) {
+        if (id == null || id.isEmpty()) return id;
+        boolean tag = id.startsWith("#");
+        String body = tag ? id.substring(1) : id;
+        if (!body.contains(":")) body = DEFAULT_NAMESPACE + ":" + body;
+        return tag ? "#" + body : body;
     }
 
     // ------------------------------------------------------------------

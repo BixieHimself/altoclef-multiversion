@@ -172,7 +172,8 @@ public final class ServerDataSnapshotStore {
             boolean trusted = latest.recipes().stream().anyMatch(r -> r.id() != null && !r.id().isEmpty());
             return trusted ? (recentSuccess() ? DataHealth.FRESH : DataHealth.STALE) : DataHealth.DEGRADED;
         }
-        if (src == RecipeSource.FALLBACK_JSON) {
+        if (src == RecipeSource.FALLBACK_JSON || src == RecipeSource.RUNTIME_PROBE) {
+            // 本地容器/离线 JSON 都是兜底：有数据但 ID 不可信，等在线来源覆盖。
             return DataHealth.DEGRADED;
         }
         return DataHealth.PENDING;

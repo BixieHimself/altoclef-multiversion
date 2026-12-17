@@ -6,6 +6,7 @@ import adris.altoclef.multiversion.jeibridge.JeiCapabilityState;
 import adris.altoclef.multiversion.jeibridge.JeiProbeFacadeImpl;
 import adris.altoclef.multiversion.serverdata.RecipeSnapshotBuilder;
 import adris.altoclef.multiversion.serverdata.RegistrySnapshotBuilder;
+import adris.altoclef.multiversion.serverdata.RuntimeCatalogueBridge;
 import adris.altoclef.multiversion.serverdata.ServerDataEvents;
 import adris.altoclef.multiversion.serverdata.ServerDataSnapshotStore;
 
@@ -63,6 +64,29 @@ public final class AdapterBase {
     private static final String[] REGISTRY_HOLDERS = {
             MC_ROOT + "registry.Registries",
             MC_ROOT + "core.registries.BuiltInRegistries"
+    };
+//#endif
+
+    /**
+     * 运行期目录采集所需的类名候选。全部由字符串拼接得到，源码与常量池不出现完整 MC 包名；
+     * 通用壳按候选逐个 Class.forName，命中哪个就用哪个，不做任何映射名推断。
+     * 1.21.11 起（含 26.x）为 official 域；1.21.1~1.21.10 为 Yarn 域。
+     */
+//#if MC >= 12111
+//$$     private static final String[] CLIENT_CANDIDATES = {
+//$$             MC_ROOT + "client.Minecraft"
+//$$     };
+//$$     private static final String[] RECIPE_CONTAINERS = {
+//$$             MC_ROOT + "world.item.crafting.RecipeManager",
+//$$             MC_ROOT + "client.multiplayer.ClientPacketListener"
+//$$     };
+//#else
+    private static final String[] CLIENT_CANDIDATES = {
+            MC_ROOT + "client.MinecraftClient"
+    };
+    private static final String[] RECIPE_CONTAINERS = {
+            MC_ROOT + "recipe.RecipeManager",
+            MC_ROOT + "client.network.ClientPlayNetworkHandler"
     };
 //#endif
 
@@ -177,6 +201,16 @@ public final class AdapterBase {
                     + (store == null ? -1 : store.registrySnapshot().generation()));
         } catch (Throwable t) {
             log("registryReady 失败，不影响启动: " + describe(t));
+        }
+
+        // 运行期目录采集：注册表 ID 与配方容器都从实际加载的类里读，不写死任何物品/方块/配方。
+        // 失败只保留上一代（含离线保底），不影响启动；在线来源到达时按 generation 覆盖。
+        try {
+            java.util.Map<String, Object> diag = RuntimeCatalogueBridge.captureAndPublish(
+                    REGISTRY_HOLDERS, RECIPE_CONTAINERS, CLIENT_CANDIDATES, false);
+            log("运行期目录采集完成: " + diag);
+        } catch (Throwable t) {
+            log("运行期目录采集失败（保留上一代）: " + describe(t));
         }
 
         try {

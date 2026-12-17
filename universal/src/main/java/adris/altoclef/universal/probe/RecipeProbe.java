@@ -96,6 +96,63 @@ public final class RecipeProbe {
         return new Result(out, trustedIds, holder.getClass().getName(), diag);
     }
 
+    /**
+     * 从客户端单例出发，按稳定的方法名定位"持有配方集合"的对象。
+     *
+     * 客户端入口类名在 1.21 的 Yarn 与 26.x 的 official 之间不同（MinecraftClient / Minecraft），
+     * 因此由分片按运行时传入候选；方法名候选是协议级惯例，不是手工映射表。
+     * 只做只读探测：找不到就返回 null，调用方按空结果记录诊断，绝不伪造容器。
+     */
+    public static Object resolveHolder(String[] clientCandidates) {
+        if (clientCandidates == null || clientCandidates.length == 0) return null;
+        Class<?> cc = ReflectNames.findClass(clientCandidates);
+        if (cc == null) return null;
+        Object client = null;
+        for (String n : new String[]{"getInstance", "getMinecraft", "instance"}) {
+            try {
+                java.lang.reflect.Method m = cc.getMethod(n);
+                if (java.lang.reflect.Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 0) {
+                    client = m.invoke(null);
+                    if (client != null) break;
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // 换下一个入口
+            }
+        }
+        if (client == null) return null;
+        for (Object base : new Object[]{client, firstHop(client)}) {
+            if (base == null) continue;
+            for (String n : new String[]{"getRecipeManager", "getRecipeBook", "getRecipes",
+                    "getConnection", "getNetworkHandler", "getPacketListener", "getLevel", "getWorld"}) {
+                try {
+                    java.lang.reflect.Method m = base.getClass().getMethod(n);
+                    if (m.getParameterCount() != 0 || m.getReturnType() == void.class) continue;
+                    Object v = m.invoke(base);
+                    if (v != null && firstCollectionMember(v, new LinkedHashMap<>()) != null) {
+                        return v;
+                    }
+                } catch (ReflectiveOperationException | RuntimeException ignored) {
+                    // 换下一个方法
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 客户端 -> 世界/连接 的一跳（有些版本配方管理器挂在 world 或 connection 上）。 */
+    private static Object firstHop(Object client) {
+        for (String n : new String[]{"getWorld", "getLevel", "getConnection"}) {
+            try {
+                java.lang.reflect.Method m = client.getClass().getMethod(n);
+                Object v = m.invoke(client);
+                if (v != null) return v;
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // 换下一个方法
+            }
+        }
+        return null;
+    }
+
     private static Object firstCollectionMember(Object holder, Map<String, Object> diag) {
         Class<?> c = holder.getClass();
         for (Method m : c.getMethods()) {

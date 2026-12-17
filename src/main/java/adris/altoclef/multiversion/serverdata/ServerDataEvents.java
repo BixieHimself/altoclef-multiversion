@@ -92,6 +92,13 @@ public final class ServerDataEvents {
         // 单机/局域网集成服务器共享注册表对象、play 阶段 update_tags 的 apply 被跳过：
         // JOIN 时主动重采一次本地注册表与标签（待 Runner 实测）。
         registryReady();
+        // 进服后客户端才持有服务端同步的完整注册表/配方容器，按启动期同样的候选再采一次；
+        // 采集失败只记日志，不覆盖在线真值，也不阻断 JOIN 回调。
+        try {
+            RuntimeCatalogueBridge.recapture();
+        } catch (Throwable t) {
+            log("JOIN 运行期目录重采失败", t);
+        }
     }
 
     /** ClientPlayConnectionEvents.DISCONNECT：先清快照再发 GAME_DISCONNECT。 */
@@ -268,6 +275,69 @@ public final class ServerDataEvents {
             store.publishServerItems(serverItemIds, itemFallback, recipeBuilder);
         } catch (Throwable t) {
             log("serverItemsArrived 失败，保留上一代", t);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 五、通用壳运行期目录到达（不写死物品/方块/配方）
+    // ------------------------------------------------------------------
+
+    /**
+     * 通用壳 {@code catalogSnapshot} 的结果回灌：把运行时枚举到的注册表 ID 与配方摘要
+     * 合并进当前快照，来源标 RUNTIME_PROBE（兜底，ID 不可信），在线数据到达后按 generation 覆盖。
+     *
+     * 这里只做 Map/List 到 DTO 的翻译，不出现任何 MC 类名、不做映射名推断；
+     * 任何结构异常都被吞掉并保留上一代，绝不阻断启动或覆盖在线真值。
+     */
+    @SuppressWarnings("unchecked")
+    public static void runtimeCatalogueArrived(Map<String, Object> catalog) {
+        if (store == null || catalog == null) {
+            return;
+        }
+        try {
+            Object ids = catalog.get("idsByKind");
+            if (ids instanceof Map<?, ?> kinds && registryBuilder != null) {
+                Map<String, java.util.Collection<String>> typed = new java.util.LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : kinds.entrySet()) {
+                    if (!(e.getKey() instanceof String key) || !(e.getValue() instanceof java.util.Collection<?> col)) {
+                        continue;
+                    }
+                    java.util.List<String> list = new java.util.ArrayList<>();
+                    for (Object v : col) {
+                        if (v instanceof CharSequence s && !s.isEmpty()) list.add(s.toString());
+                    }
+                    if (!list.isEmpty()) typed.put(key, list);
+                }
+                RegistrySnapshotApi.RegistrySnapshot reg = registryBuilder.ingestKinds(typed, store.currentTick());
+                if (reg != null && reg.generation() > store.registrySnapshot().generation()) {
+                    store.publishRegistry(reg);
+                }
+            }
+            Object rows = catalog.get("recipes");
+            if (rows instanceof java.util.List<?> list && recipeBuilder != null) {
+                java.util.List<Map<String, Object>> typedRows = new java.util.ArrayList<>();
+                for (Object row : list) {
+                    if (row instanceof Map<?, ?> m) {
+                        Map<String, Object> r = new java.util.LinkedHashMap<>();
+                        for (Map.Entry<?, ?> e : m.entrySet()) {
+                            if (e.getKey() instanceof String k) r.put(k, e.getValue());
+                        }
+                        typedRows.add(r);
+                    }
+                }
+                ServerDataSnapshot snap = recipeBuilder.fromRuntimeRows(typedRows, store.currentTick());
+                if (snap != null && snap.generation() > store.generation()) {
+                    store.publishRecipes(snap);
+                }
+            }
+            Object diag = catalog.get("registryDiagnostics");
+            if (diag instanceof Map<?, ?> d) {
+                log("运行期目录回灌完成：kinds=" + (ids instanceof Map<?, ?> m ? m.size() : 0)
+                        + " recipes=" + (rows instanceof java.util.List<?> l ? l.size() : 0)
+                        + " holder=" + d.get("holder"), null);
+            }
+        } catch (Throwable t) {
+            log("runtimeCatalogueArrived 失败，保留上一代快照", t);
         }
     }
 

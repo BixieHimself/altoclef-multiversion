@@ -181,6 +181,60 @@ public final class RegistrySnapshotBuilder {
         }
     }
 
+    /**
+     * 把通用壳在运行期枚举到的注册表 ID 合并进当前快照。
+     *
+     * 用户口径「方块、物品都不写死，直接从运行时读」的落地入口：壳侧 RegistryProbe 按
+     * 稳定的字段名（ITEM/BLOCK/FLUID/ENTITY_TYPE/DATA_COMPONENT_TYPE）从实际加载的持有类取 ID，
+     * 分片侧只在这里做 kind 归并，不做任何类名/映射名推断。
+     * 只覆盖传入且非空的 kind，其余 kind、标签与组件集合原样保留；全部为空则不递增 generation。
+     */
+    public RegistrySnapshot ingestKinds(Map<String, ? extends java.util.Collection<String>> enumerated,
+                                        long capturedTick) {
+        if (enumerated == null || enumerated.isEmpty()) {
+            return published;
+        }
+        Map<String, List<String>> idsByKind = new HashMap<>(published.idsByKind());
+        int filled = 0;
+        for (Map.Entry<String, ? extends java.util.Collection<String>> e : enumerated.entrySet()) {
+            String kind = KIND_BY_FIELD.get(e.getKey().toLowerCase(Locale.ROOT));
+            if (kind == null || e.getValue() == null || e.getValue().isEmpty()) {
+                continue;
+            }
+            java.util.TreeSet<String> normalized = new java.util.TreeSet<>();
+            for (String id : e.getValue()) {
+                if (id != null && !id.isEmpty()) {
+                    normalized.add(normalizeId(id));
+                }
+            }
+            if (normalized.isEmpty()) {
+                continue;
+            }
+            idsByKind.put(kind, List.copyOf(normalized));
+            filled++;
+        }
+        if (filled == 0) {
+            return published;
+        }
+        Set<String> componentIds = published.componentTypeIds();
+        List<String> componentList = idsByKind.get(KIND_COMPONENT);
+        if (componentList != null && !componentList.isEmpty()) {
+            componentIds = Set.copyOf(componentList);
+        }
+        RegistrySnapshot next = new RegistrySnapshot(generation + 1, capturedTick,
+                Map.copyOf(idsByKind), published.tags(), componentIds);
+        publish(next);
+        return next;
+    }
+
+    /** 运行期字段名 -> 门面 kind；字段名是跨映射域稳定的协议约定，不是手工映射表。 */
+    private static final Map<String, String> KIND_BY_FIELD = Map.of(
+            "item", KIND_ITEM,
+            "block", KIND_BLOCK,
+            "fluid", KIND_FLUID,
+            "entity_type", KIND_ENTITY_TYPE,
+            "data_component_type", KIND_COMPONENT);
+
     private void publish(RegistrySnapshot next) {
         published = next;
         generation = next.generation();

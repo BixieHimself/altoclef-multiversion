@@ -1,23 +1,19 @@
 package adris.altoclef.multiversion.community;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 配方树展开策略：整合 EMI（MIT）的 recipe tree 规则与 EternalExchange 的全图定价思路。
+ * 配方树展开策略：整合 EMI（MIT）的 recipe tree 规则。
  *
  * EMI Legacy 更新日志明确写出其"展开整棵树"的行为：
  *  - 逐级解析到基础资源；
  *  - 跟随产物所属 mod 的配方，优先 crafting table；
  *  - 不跟随循环、选矿处理(ore processing)、存储块解包(unpacking of storage blocks)；
- *  - 标签仅当"所有成员都必须被合成"时才解析；
- *  - AE2 inscriber presses 这类催化剂只计一次；
- * 另见 AE2CraftingPlanImprove 的 force-start incomplete plans（缺料也可先提交）。
+ *  - 标签仅当"所有成员都必须被合成"时才解析。
  *
  * 本类不写死任何物品/方块 ID：识别"选矿/存储块解包"只靠配方类型与命名空间形状，
  * 不靠具体 ID 表。许可证：EMI MIT（可采用机制）；GPL/LGPL 项一律独立重写。
@@ -105,17 +101,4 @@ public final class RecipeTreePolicy {
         return out;
     }
 
-    /** 催化剂只计一次：按配方 ID + 原料集合签名去重（对应 EMI 对 inscriber presses 的处理）。 */
-    public static Set<String> catalystOnce(List<String> ingredientIds) {
-        return new LinkedHashSet<>(ingredientIds == null ? List.of() : ingredientIds);
-    }
-
-    /** 缺料也可先提交计划（force-start incomplete plans），但必须显式标注缺失项。 */
-    public static Map<String, Object> incompletePlan(Set<String> missing) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("forceStart", true);
-        m.put("missing", missing == null ? 0 : missing.size());
-        m.put("note", "缺料先提交，后续由服务端/本地补齐；不得标为已完成");
-        return m;
-    }
 }

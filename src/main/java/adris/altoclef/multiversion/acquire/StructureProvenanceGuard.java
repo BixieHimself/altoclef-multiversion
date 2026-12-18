@@ -243,7 +243,6 @@ public final class StructureProvenanceGuard {
         out.put("knownLocations", index.locations().size());
         out.put("tracker", PlayerBuildTracker.diagnose());
         out.put("provenanceBitmap", bitmap.diagnose());
-        out.put("servuxWire", adris.altoclef.multiversion.community.ServuxWire.diagnose());
         out.put("recentDecisions", new ArrayList<>(decisions));
         return out;
     }

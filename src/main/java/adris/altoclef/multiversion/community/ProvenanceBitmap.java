@@ -14,15 +14,11 @@ import java.util.Map;
  *    "no scanning, no lag"，没有 tick handler、没有世界扫描；
  *  - 玩家放置的方块即便紧挨着堡垒也不带标记，因此不会被误判为结构方块；
  *  - 安装前已生成的结构无法追溯（重要边界，不能假装能判）；
- *  - Structural Safety 补充：按结构 ID（可通配符）配置、审计日志行格式、服务端-only 模式。
  *
  * 本类维护 (chunkKey, 区块内序号) -> 结构 ID 的稀疏位图，并提供"玩家痕迹一票否决"。
  * 纯 JDK；不复制上游源码（其许可证未逐字核实，按 UNVERIFIED 处理）。
  */
 public final class ProvenanceBitmap {
-
-    /** 每区块 16×16×16 段的方块序号上限；用稀疏 Map 而非稠密数组，避免常驻内存。 */
-    public static final int SECTION_VOLUME = 4096;
 
     public static final class Verdict {
         public final boolean structureGenerated;
@@ -45,7 +41,6 @@ public final class ProvenanceBitmap {
     private final Map<String, Map<Integer, String>> chunks = new HashMap<>();
     private final Map<String, Integer> playerTraces = new HashMap<>();
     private boolean installTimeKnown;
-    private long structureBoxExpiryMs = 30_000L;
 
     /** 只有"结构生成那一刻"的标记才写入；installTimeKnown=false 表示无法追溯已有结构。 */
     public void markStructureBlock(String dimension, int chunkX, int chunkZ,
@@ -67,13 +62,6 @@ public final class ProvenanceBitmap {
         installTimeKnown = v;
     }
 
-    public void setStructureBoxExpiryMs(long ms) {
-        structureBoxExpiryMs = Math.max(1L, ms);
-    }
-
-    public long structureBoxExpiryMs() {
-        return structureBoxExpiryMs;
-    }
 
     /** 一次直接查表判定：无扫描、无 tick handler。 */
     public Verdict check(String dimension, int chunkX, int chunkZ, int localIndex) {
@@ -91,17 +79,6 @@ public final class ProvenanceBitmap {
         return new Verdict(true, id, false, "逐方块结构生成标记命中 " + id);
     }
 
-    /** 结构包围盒证据的过期判定：Servux 默认 30 秒。 */
-    public static boolean boxExpired(long capturedAtMs, long nowMs, long expiryMs) {
-        return nowMs - capturedAtMs > Math.max(1L, expiryMs);
-    }
-
-    /** Structural Safety 风格的审计行：可 grep、可导日志分析。 */
-    public static String auditLine(String action, String player, int x, int y, int z,
-                                   String target, String structure) {
-        return action + " player=" + player + " pos=" + x + "," + y + "," + z
-                + " target=" + target + " structure=" + structure;
-    }
 
     public void clear() {
         chunks.clear();
@@ -117,7 +94,6 @@ public final class ProvenanceBitmap {
         m.put("chunksWithPlayerTraces", playerTraces.size());
         m.put("installTimeKnown", installTimeKnown);
         m.put("retroactiveImpossible", !installTimeKnown);
-        m.put("boxExpiryMs", structureBoxExpiryMs);
         return m;
     }
 

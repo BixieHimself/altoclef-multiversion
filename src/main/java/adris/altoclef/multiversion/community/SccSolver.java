@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -34,26 +33,15 @@ public final class SccSolver {
         public final List<List<String>> components;
         /** 含环的分量（size>1，或 size==1 且自环）。 */
         public final List<List<String>> cyclic;
-        public final Map<String, Integer> componentOf;
         public final int memoSize;
         public final boolean truncated;
 
         Result(List<List<String>> components, List<List<String>> cyclic,
-               Map<String, Integer> componentOf, int memoSize, boolean truncated) {
+               int memoSize, boolean truncated) {
             this.components = components;
             this.cyclic = cyclic;
-            this.componentOf = componentOf;
             this.memoSize = memoSize;
             this.truncated = truncated;
-        }
-
-        public boolean isCyclic(String id) {
-            Integer c = componentOf.get(id);
-            if (c == null) return false;
-            for (List<String> comp : cyclic) {
-                if (componentOf.getOrDefault(comp.get(0), -1) == c) return true;
-            }
-            return false;
         }
     }
 
@@ -84,10 +72,8 @@ public final class SccSolver {
             if (!index.containsKey(v)) strongConnect(v);
         }
         List<List<String>> cyclic = new ArrayList<>();
-        Map<String, Integer> componentOf = new HashMap<>();
         for (int i = 0; i < components.size(); i++) {
             List<String> comp = components.get(i);
-            for (String id : comp) componentOf.put(id, i);
             boolean selfLoop = comp.size() == 1 && graph.getOrDefault(comp.get(0), Set.of())
                     .contains(comp.get(0));
             if (comp.size() > 1 || selfLoop) cyclic.add(comp);
@@ -103,8 +89,7 @@ public final class SccSolver {
                 steps++;
             }
         }
-        return new Result(List.copyOf(components), List.copyOf(cyclic),
-                Map.copyOf(componentOf), memo.size(), truncated);
+        return new Result(List.copyOf(components), List.copyOf(cyclic), memo.size(), truncated);
     }
 
     /** 局部代价：环内节点只算一次，遇到已在路径上的节点返回 1（不再递归），由 memo 复用。 */
@@ -149,12 +134,4 @@ public final class SccSolver {
         }
     }
 
-    public Map<String, Object> diagnose() {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("graphNodes", graph.size());
-        m.put("components", components.size());
-        m.put("memo", memo.size());
-        m.put("truncated", truncated);
-        return m;
-    }
 }

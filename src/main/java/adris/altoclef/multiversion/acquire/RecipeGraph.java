@@ -123,7 +123,7 @@ public final class RecipeGraph {
         diagnostics.put("warnings", warnings.size());
         // minecraft-recipe-graph 的 plan/have 口径：叶子按已知来源剪枝，矿石作为终止节点
         StockPruner.Pruned pruned = StockPruner.prune(leafIds(root),
-                DynamicCatalogue.view().candidates(), DynamicCraftHints.tagIds());
+                DynamicCatalogue.view().candidates());
         diagnostics.put("shoppingList", StockPruner.shoppingList(pruned));
         diagnostics.put("prunedByStock", pruned.satisfied.size());
         diagnostics.put("oreTerminals", pruned.oreTerminals.size());

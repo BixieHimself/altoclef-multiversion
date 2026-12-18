@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# 社区引用整合自检：出处/许可证/落地类/接线/纯 JDK 五项硬校验。
-# 目的：确保"引用大量社区已有成果"是可核对的事实，而不是一句口号或一堆孤儿类。
+# 社区引用自检：出处/许可证/落地/接线/零死代码/纯 JDK/语法 七项硬校验。
+# 原则：登记表只登记真实落地的引用；community 层每个类、每个公共方法都必须有消费点。
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COM="$ROOT/src/main/java/adris/altoclef/multiversion/community"
 ACQ="$ROOT/src/main/java/adris/altoclef/multiversion/acquire"
-SRV="$ROOT/src/main/java/adris/altoclef/multiversion/serverdata"
 FAIL=0
 PASSED=0
 ok(){ echo "[OK]   $1"; PASSED=$((PASSED+1)); }
@@ -13,22 +12,21 @@ err(){ echo "::error:: $1"; echo "[FAIL] $1"; FAIL=$((FAIL+1)); }
 has(){ grep -qF "$2" "$1" || err "缺 $2 : $(basename "$1")"; }
 exists(){ [ -f "$1" ] || err "缺文件 $1"; }
 
+COMPONENTS="SccSolver CostLedger RecipeTreePolicy StockPruner SourcePriority ProvenanceBitmap CommunityReferences"
+
 # ---- 1 登记表与引用规模
 REFS="$COM/CommunityReferences.java"
 exists "$REFS"
 N=$(grep -c '^        add("' "$REFS")
 echo "[verify-community] 登记引用数=$N"
-[ "$N" -ge 20 ] || err "社区引用不足 20 条（当前 $N）"
+[ "$N" -ge 13 ] || err "落地引用不足 13 条（当前 $N）"
 for c in COMPATIBLE WEAK_COPYLEFT STRONG_COPYLEFT UNVERIFIED; do
   grep -q "LicenseClass.$c" "$REFS" || err "缺许可证分组 $c"
 done
-for s in "all()" "byClass(" "diagnose()" "declaresIndependentRewrite("; do
-  has "$REFS" "$s"
-done
+for s in "count()" "byClass(" "diagnose()"; do has "$REFS" "$s"; done
 ok "登记表与引用规模断言完成"
 
-# ---- 2 每条引用必须写清出处、许可证、采用/不采用、落地类
-# 结构检查：每个 add(...) 块内应有 https 或明确的文档名，且 rejected 不为空
+# ---- 2 逐条出处/字段完整性
 python3 - "$REFS" <<'PY' || FAIL=1
 import re, sys
 s = open(sys.argv[1], encoding='utf-8').read()
@@ -37,16 +35,12 @@ blocks = re.split(r'\n\s*add\(', body)[1:]
 print("[verify-community] 解析 add 块=%d" % len(blocks))
 bad = []
 for b in blocks:
-    if 'https://' not in b and 'whitepaper' not in b and 'ARCHITECTURE' not in b and 'Pathing features' not in b:
+    if 'https://' not in b and 'whitepaper' not in b and 'ARCHITECTURE' not in b:
         bad.append(('无出处', b[:60]))
-    if '""' in b:
-        bad.append(('存在空字段', b[:60]))
-    if 'LicenseClass.' not in b:
-        bad.append(('缺许可证分组', b[:60]))
-    if b.count('"') < 8:
-        bad.append(('字段不全', b[:60]))
-for why, sample in bad:
-    print("::error:: " + why + " : " + sample)
+    if '""' in b: bad.append(('存在空字段', b[:60]))
+    if 'LicenseClass.' not in b: bad.append(('缺许可证分组', b[:60]))
+    if b.count('"') < 8: bad.append(('字段不全', b[:60]))
+for why, sample in bad: print("::error:: " + why + " : " + sample)
 if bad: sys.exit(1)
 PY
 ok "逐条出处/字段完整性断言完成"
@@ -63,46 +57,71 @@ for b in blocks:
         continue
     copyleft += 1
     if not any(k in b for k in ('不复制', '任何源码复制', '仅作外部构建工具', '不纳入交付 jar')):
-        print("::error:: copyleft 项未声明独立重写: " + b[:70])
-        sys.exit(1)
+        print("::error:: copyleft 项未声明独立重写: " + b[:70]); sys.exit(1)
 print("[verify-community] copyleft 项=%d 全部声明独立重写" % copyleft)
-if copyleft < 6: sys.exit(1)
+if copyleft < 4: sys.exit(1)
 PY
 ok "许可证纪律断言完成"
 
-# ---- 4 落地组件存在且纯 JDK
-for c in SccSolver CostLedger RecipeTreePolicy StockPruner SourcePriority \
-         ProvenanceBitmap ServuxWire SearchApiShape LootTableShape CommandShape; do
-  exists "$COM/$c.java"
-done
-# 世界扫描由既有 Baritone 依赖提供：不得在本仓再写第二套扫描规划/扫描器
-[ ! -f "$COM/ChunkScanPlan.java" ] || err "出现重复的世界扫描规划类（Baritone 已有）"
-if grep -rqE 'class .*(WorldScanner|ChunkScanPlan|ChunkSearcher)' "$COM" --include=*.java; then
-  err "community 层出现自建扫描器（应直接复用 Baritone）"
-else ok "世界扫描无重复实现（复用既有 Baritone 依赖）"; fi
+# ---- 4 落地组件集合封闭 + 零展示壳 + 零自建扫描器
+for c in $COMPONENTS; do exists "$COM/$c.java"; done
+ALLOWED=$(echo "$COMPONENTS" | tr ' ' '\n' | sed 's/$/.java/' | sort)
+ACTUAL=$(find "$COM" -name '*.java' -printf '%f\n' | sort)
+[ "$ALLOWED" = "$ACTUAL" ] || err "community 层出现计划外的类（实际: $(echo "$ACTUAL" | tr '\n' ' ')）"
+if grep -rqE 'class .*(WorldScanner|ChunkScanPlan|ChunkSearcher|Shape|Wire)' "$COM" --include=*.java; then
+  err "community 层出现自建扫描器或诊断展示壳"
+else ok "无展示壳/重复扫描器"; fi
 if grep -rnE '^[[:space:]]*import[[:space:]]+(net\.minecraft\.|baritone\.)' "$COM" --include=*.java >/dev/null 2>&1; then
   err "community 层出现 MC/Baritone 编译期 import"
 else ok "community 层纯 JDK"; fi
-ok "落地组件与零 MC 依赖断言完成"
+ok "落地组件封闭与零 MC 依赖断言完成"
 
-# ---- 5 真实接线（不是孤儿代码）
+# ---- 5 真实接线
 has "$ACQ/RecipeGraph.java" "new SccSolver("
 has "$ACQ/RecipeGraph.java" "CostLedger.settle"
 has "$ACQ/RecipeGraph.java" "RecipeTreePolicy.decide"
 has "$ACQ/RecipeGraph.java" "StockPruner.prune"
+has "$ACQ/RecipeGraph.java" "CommunityReferences.count()"
 has "$ACQ/SourceResolver.java" "SourcePriority.penalty"
 has "$ACQ/StructureProvenanceGuard.java" "bitmap.check("
-has "$ACQ/StructureProvenanceGuard.java" "ServuxWire.diagnose"
 has "$ACQ/AcquisitionPlanner.java" "CommunityReferences.diagnose()"
-has "$ACQ/AcquisitionPlanner.java" "SearchApiShape.diagnose()"
-has "$ACQ/AcquisitionPlanner.java" "LootTableShape.diagnose()"
-has "$ACQ/AcquisitionPlanner.java" "CommandShape.diagnose()"
 has "$ACQ/AcquisitionPlanner.java" "Baritone IWorldScanner/CachedWorld/MineProcess"
-has "$ACQ/ClientRecipeIndex.java" "PRODUCTION_TYPES"
-has "$ACQ/ClientRecipeIndex.java" "CommunityReferences.count()"
 ok "接线断言完成"
 
-# ---- 6 语法层（编译器前端解析，classpath 缺失导致的缺符号不算错）
+# ---- 6 零死代码：每个 public static 方法/常量必须有消费点
+python3 - "$ROOT" <<'PY' || FAIL=1
+import re, sys, pathlib
+root = pathlib.Path(sys.argv[1])
+com = root/'src/main/java/adris/altoclef/multiversion/community'
+src = root/'src'
+comfiles = list(com.glob('*.java'))
+others = [p for p in src.rglob('*.java') if p not in comfiles]
+alltext = [(str(p), p.read_text(encoding='utf-8')) for p in others]
+dead = []
+for f in comfiles:
+    body = f.read_text(encoding='utf-8')
+    cls = f.stem
+    members = set(re.findall(r'public static (?:final )?[\w<>, ?\[\]]+ (\w+)\s*\(', body))
+    members |= set(re.findall(r'public static final [\w<>, ?\[\]]+ (\w+)\s*=', body))
+    for m in sorted(members):
+        # 类限定外部调用
+        ext = any(re.search(r'\b'+re.escape(cls)+r'\.'+re.escape(m)+r'\b', t) for _,t in alltext)
+        # 类内自调用（排除声明行本身）
+        decl = re.search(r'public static[^\n]*\b'+re.escape(m)+r'\b', body)
+        rest = body.replace(decl.group(0),'') if decl else body
+        internal = re.search(r'\b'+re.escape(m)+r'\s*\(', rest) or re.search(r'\b'+re.escape(m)+r'\b', rest)
+        if not ext and not internal:
+            dead.append(cls+'.'+m)
+print("[verify-community] 公共成员=%d 死成员=%d" % (
+    sum(len(set(re.findall(r'public static (?:final )?[\w<>, ?\[\]]+ (\w+)\s*\(', f.read_text(encoding='utf-8')))
+        | set(re.findall(r'public static final [\w<>, ?\[\]]+ (\w+)\s*=', f.read_text(encoding='utf-8')))) for f in comfiles),
+    len(dead)))
+for d in dead: print("::error:: 死成员（无消费点）: " + d)
+if dead: sys.exit(1)
+PY
+ok "零死成员断言完成"
+
+# ---- 7 语法层（编译器前端解析，classpath 缺失导致的缺符号不算错）
 FILES=$(find "$COM" -name '*.java' | sort | tr '\n' ' ')
 OUT=/tmp/community-syntax-check
 mkdir -p "$OUT"

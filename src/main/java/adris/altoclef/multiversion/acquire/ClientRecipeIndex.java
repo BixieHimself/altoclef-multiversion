@@ -261,8 +261,6 @@ public final class ClientRecipeIndex {
             diag.put("indexed", indexed.size());
             diag.put("craftable", sorted.length);
             diag.put("reflectCache", ReflectCache.diagnose());
-            diag.put("communityRefs",
-                    adris.altoclef.multiversion.community.CommunityReferences.count());
             diag.put("skippedNonProduction", skippedType);
             diag.put("skippedRecycles", skippedRecycle);
             diag.put("skippedDuplicateSignature", skippedDup);

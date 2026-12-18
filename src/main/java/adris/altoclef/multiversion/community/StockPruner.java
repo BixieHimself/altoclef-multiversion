@@ -2,11 +2,9 @@ package adris.altoclef.multiversion.community;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -29,14 +27,11 @@ public final class StockPruner {
         public final Set<String> satisfied;
         public final Set<String> needed;
         public final Set<String> oreTerminals;
-        public final Map<String, Object> diagnostics;
 
-        Pruned(Set<String> satisfied, Set<String> needed, Set<String> oreTerminals,
-               Map<String, Object> diagnostics) {
+        Pruned(Set<String> satisfied, Set<String> needed, Set<String> oreTerminals) {
             this.satisfied = satisfied;
             this.needed = needed;
             this.oreTerminals = oreTerminals;
-            this.diagnostics = diagnostics;
         }
     }
 
@@ -46,10 +41,8 @@ public final class StockPruner {
     /**
      * @param leafIds      展开到叶子的原料 ID
      * @param available    已知可用（库存 / 已编目容器 / 统一搜索结果命中）
-     * @param dimensionEvidence 有真实坐标/区块证据的维度或命名空间；空表示无可达性证据
      */
-    public static Pruned prune(Set<String> leafIds, Set<String> available,
-                               Set<String> dimensionEvidence) {
+    public static Pruned prune(Set<String> leafIds, Set<String> available) {
         Set<String> have = new LinkedHashSet<>();
         Set<String> need = new LinkedHashSet<>();
         Set<String> ores = new LinkedHashSet<>();
@@ -64,15 +57,8 @@ public final class StockPruner {
             need.add(n);
             if (looksLikeOre(n)) ores.add(n);
         }
-        Map<String, Object> diag = new LinkedHashMap<>();
-        diag.put("leaves", leafIds == null ? 0 : leafIds.size());
-        diag.put("prunedByStock", have.size());
-        diag.put("remaining", need.size());
-        diag.put("oreTerminals", ores.size());
-        diag.put("dimensionEvidence", dimensionEvidence == null ? 0 : dimensionEvidence.size());
-        diag.put("unreachablePricedAsTrip", dimensionEvidence == null || dimensionEvidence.isEmpty());
         return new Pruned(Collections.unmodifiableSet(have), Collections.unmodifiableSet(need),
-                Collections.unmodifiableSet(ores), diag);
+                Collections.unmodifiableSet(ores));
     }
 
     /** 矿石判定只看命名空间形状（ore / raw_ / deepslate 等），不写死具体矿名。 */

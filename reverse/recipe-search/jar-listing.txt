@@ -1,0 +1,57 @@
+Archive:  out/recipe-search.jar
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  1980-02-01 00:00   META-INF/
+     2323  1980-01-01 00:00   META-INF/MANIFEST.MF
+        0  1980-02-01 00:00   com/
+        0  1980-02-01 00:00   com/recipesearch/
+      835  1980-02-01 00:00   com/recipesearch/RecipeSearchHighlight.class
+      796  1980-02-01 00:00   fabric.mod.json
+        0  1980-02-01 00:00   assets/
+        0  1980-02-01 00:00   assets/recipe-search-highlight/
+   118921  1980-02-01 00:00   assets/recipe-search-highlight/icon.png
+        0  1980-02-01 00:00   assets/recipe-search-highlight/lang/
+     2627  1980-02-01 00:00   assets/recipe-search-highlight/lang/en_us.json
+     3497  1980-02-01 00:00   assets/recipe-search-highlight/lang/ru_ru.json
+        0  1980-02-01 00:00   com/recipesearch/client/
+     2113  1980-02-01 00:00   com/recipesearch/client/KeybindTexts.class
+     1496  1980-02-01 00:00   com/recipesearch/client/RecipeSearchHighlightClient$1.class
+    12325  1980-02-01 00:00   com/recipesearch/client/RecipeSearchHighlightClient.class
+        0  1980-02-01 00:00   com/recipesearch/client/cache/
+    10416  1980-02-01 00:00   com/recipesearch/client/cache/ContainerCache.class
+        0  1980-02-01 00:00   com/recipesearch/client/compat/
+     2129  1980-02-01 00:00   com/recipesearch/client/compat/RecipeViewerCompat$ListedRecipe.class
+    12210  1980-02-01 00:00   com/recipesearch/client/compat/RecipeViewerCompat.class
+        0  1980-02-01 00:00   com/recipesearch/client/gui/
+    10507  1980-02-01 00:00   com/recipesearch/client/gui/CraftSearchScreen.class
+     8896  1980-02-01 00:00   com/recipesearch/client/gui/RecipePickerScreen.class
+    10236  1980-02-01 00:00   com/recipesearch/client/gui/TrackedRecipesScreen.class
+        0  1980-02-01 00:00   com/recipesearch/client/mixin/
+      594  1980-02-01 00:00   com/recipesearch/client/mixin/AbstractContainerScreenAccessor.class
+     2059  1980-02-01 00:00   com/recipesearch/client/mixin/AbstractContainerScreenMixin.class
+     1896  1980-02-01 00:00   com/recipesearch/client/mixin/MultiPlayerGameModeMixin.class
+      594  1980-02-01 00:00   com/recipesearch/client/mixin/RecipeBookPageAccessor.class
+     2229  1980-02-01 00:00   com/recipesearch/client/mixin/RecipeBookPageMixin.class
+     1822  1980-02-01 00:00   com/recipesearch/client/mixin/RecipeButtonMixin.class
+        0  1980-02-01 00:00   com/recipesearch/client/recipe/
+     2351  1980-02-01 00:00   com/recipesearch/client/recipe/FullRecipeIndex$ExtractedIngredients.class
+     2452  1980-02-01 00:00   com/recipesearch/client/recipe/FullRecipeIndex$Listed.class
+    12384  1980-02-01 00:00   com/recipesearch/client/recipe/FullRecipeIndex.class
+     3749  1980-02-01 00:00   com/recipesearch/client/recipe/HoverResolver$Resolved.class
+     2764  1980-02-01 00:00   com/recipesearch/client/recipe/HoverResolver.class
+     2972  1980-02-01 00:00   com/recipesearch/client/recipe/HoveredRecipeTracker$HoverData.class
+     5055  1980-02-01 00:00   com/recipesearch/client/recipe/HoveredRecipeTracker.class
+     1965  1980-02-01 00:00   com/recipesearch/client/recipe/ItemNameSearch$Scored.class
+     6957  1980-02-01 00:00   com/recipesearch/client/recipe/ItemNameSearch.class
+     2355  1980-02-01 00:00   com/recipesearch/client/recipe/RecipeIngredientExtractor$Extracted.class
+    14765  1980-02-01 00:00   com/recipesearch/client/recipe/RecipeIngredientExtractor.class
+     2706  1980-02-01 00:00   com/recipesearch/client/recipe/RecipeOption.class
+     5838  1980-02-01 00:00   com/recipesearch/client/recipe/SearchManager.class
+     3323  1980-02-01 00:00   com/recipesearch/client/recipe/TrackedRecipe.class
+        0  1980-02-01 00:00   com/recipesearch/client/render/
+     3659  1980-02-01 00:00   com/recipesearch/client/render/HighlightRenderer.class
+     2872  1980-02-01 00:00   com/recipesearch/client/render/SearchHud.class
+      336  1980-02-01 00:00   recipe-search-highlight.client.mixins.json
+     1062  1980-02-01 00:00   LICENSE_recipe-search-highlight
+---------                     -------
+   286086                     52 files

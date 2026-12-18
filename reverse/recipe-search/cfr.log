@@ -1,0 +1,25 @@
+Processing out/recipe-search.jar (use silent to silence)
+Processing com.recipesearch.RecipeSearchHighlight
+Processing com.recipesearch.client.KeybindTexts
+Processing com.recipesearch.client.RecipeSearchHighlightClient
+Processing com.recipesearch.client.cache.ContainerCache
+Processing com.recipesearch.client.compat.RecipeViewerCompat
+Processing com.recipesearch.client.gui.CraftSearchScreen
+Processing com.recipesearch.client.gui.RecipePickerScreen
+Processing com.recipesearch.client.gui.TrackedRecipesScreen
+Processing com.recipesearch.client.mixin.AbstractContainerScreenAccessor
+Processing com.recipesearch.client.mixin.AbstractContainerScreenMixin
+Processing com.recipesearch.client.mixin.MultiPlayerGameModeMixin
+Processing com.recipesearch.client.mixin.RecipeBookPageAccessor
+Processing com.recipesearch.client.mixin.RecipeBookPageMixin
+Processing com.recipesearch.client.mixin.RecipeButtonMixin
+Processing com.recipesearch.client.recipe.FullRecipeIndex
+Processing com.recipesearch.client.recipe.HoverResolver
+Processing com.recipesearch.client.recipe.HoveredRecipeTracker
+Processing com.recipesearch.client.recipe.ItemNameSearch
+Processing com.recipesearch.client.recipe.RecipeIngredientExtractor
+Processing com.recipesearch.client.recipe.RecipeOption
+Processing com.recipesearch.client.recipe.SearchManager
+Processing com.recipesearch.client.recipe.TrackedRecipe
+Processing com.recipesearch.client.render.HighlightRenderer
+Processing com.recipesearch.client.render.SearchHud

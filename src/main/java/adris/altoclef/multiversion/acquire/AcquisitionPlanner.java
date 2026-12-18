@@ -32,6 +32,8 @@ public final class AcquisitionPlanner {
     private final StructureProvenanceGuard guard;
     private final SourceResolver resolver;
     private final RecipeGraph graph;
+    private final SearchInvoker invoker;
+    private final LocalSnapshotInvoker localSnapshots;
 
     private AcquisitionPlanner(ClassLoader shellLoader, String nodeId) {
         VanillaDataPack.load(shellLoader, nodeId);
@@ -40,6 +42,12 @@ public final class AcquisitionPlanner {
         this.resolver = new SourceResolver(guard, index);
         this.graph = new RecipeGraph(RecipeGraph.DEFAULT_MAX_DEPTH,
                 RecipeGraph.DEFAULT_MAX_NODES, RecipeGraph.DEFAULT_MAX_ALTERNATIVES);
+        // 双路径搜索：服务端装了同类模组就走下发通道，没装就走本地容器快照；
+        // 两条路的结果都经统一事件回灌到来源排序，不渲染、不向服务端索取额外数据。
+        this.invoker = new SearchInvoker();
+        this.localSnapshots = new LocalSnapshotInvoker();
+        this.invoker.registerInvoker(localSnapshots);
+        this.invoker.registerResultListener(resolver::ingestSearchResults);
     }
 
     /** 幂等安装：加载壳内 vanilla-data/index.json 并复位各索引。 */
@@ -66,6 +74,35 @@ public final class AcquisitionPlanner {
 
     public SourceResolver sources() {
         return resolver;
+    }
+
+    public SearchInvoker invoker() {
+        return invoker;
+    }
+
+    public LocalSnapshotInvoker localSnapshots() {
+        return localSnapshots;
+    }
+
+    /** 由反射网络桥按 canSend 结果设置：服务端能收自定义 payload 才启用服务端扫描路径。 */
+    public void setServerChannelAvailable(boolean available) {
+        invoker.setServerChannelAvailable(available);
+    }
+
+    /** 服务端回包入口：请求 id 配对或通用通道，统一进结果事件。 */
+    public void onServerResults(long id, java.util.Collection<SearchResult> results, SearchRequest request) {
+        invoker.onServerResults(id, results, request);
+    }
+
+    /**
+     * 按运行期 ID 发起一次"世界里哪里有这个东西"的搜索。
+     * 服务端有下发能力时由反射桥走服务端扫描，否则本地快照；结果异步回灌来源排序。
+     */
+    public boolean requestSearch(String rawId) {
+        if (rawId == null || rawId.isBlank()) return false;
+        SearchRequest req = rawId.trim().startsWith("#")
+                ? SearchRequest.byTag(rawId) : SearchRequest.byId(rawId);
+        return invoker.doSearch(req, null);
     }
 
     /** 主入口：把用户输入解析成规范化 ID 后生成完整计划。 */
@@ -135,11 +172,15 @@ public final class AcquisitionPlanner {
         out.put("catalogueItems", DynamicCatalogue.itemIds().size());
         out.put("catalogueBlocks", DynamicCatalogue.blockIds().size());
         out.put("tags", adris.altoclef.multiversion.serverdata.DynamicCraftHints.tagIds().size());
+        out.put("searchInvoker", invoker.diagnose());
+        out.put("localSnapshots", localSnapshots.diagnose());
         return out;
     }
 
     /** 断线：结构坐标与人工痕迹不跨服复用；配方/注册表快照由各自的 Store 清理。 */
     public void onDisconnect() {
         guard.clear();
+        invoker.onDisconnect();
+        resolver.clearKnown();
     }
 }

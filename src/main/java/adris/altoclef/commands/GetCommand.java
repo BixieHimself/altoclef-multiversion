@@ -46,7 +46,13 @@ public class GetCommand extends Command {
             finish();
             return;
         }
+        // 按 ID 发起一次"世界里哪里有这个东西"的搜索：服务端有下发通道就走服务端扫描，
+        // 没有就走本地容器快照；结果经统一事件回灌来源排序，再生成计划。
+        adris.altoclef.multiversion.serverdata.ServerDataCoreBridge.refreshPlayerPosition();
+        boolean searchStarted = planner.requestSearch(id);
         AcquisitionPlan plan = planner.plan(id, count == 0 ? 1 : count);
+        mod.log("搜索发起=" + searchStarted + " / 服务端下发通道="
+                + planner.invoker().serverChannelAvailable());
         List<String> lines = plan.render();
         if (lines.isEmpty()) {
             mod.log("计划为空（输入为空或目录异常）。");

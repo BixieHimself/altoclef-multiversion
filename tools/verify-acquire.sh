@@ -37,7 +37,8 @@ echo "== verify-acquire.sh root=$ROOT =="
 
 # ---- 1 文件齐备
 for f in AcquisitionPlan RecipeGraph MiniJson VanillaDataPack StructureIndex \
-         StructureProvenanceGuard PlayerBuildTracker EntityDropIndex SourceResolver AcquisitionPlanner; do
+         StructureProvenanceGuard PlayerBuildTracker EntityDropIndex SourceResolver AcquisitionPlanner \
+         SearchRequest SearchResult SearchInvoker LocalSnapshotInvoker; do
   exists "$ACQ/$f.java"; done
 exists "$CMD/GetCommand.java"; exists "$CMD/AcquireCommand.java"
 exists "$ARGS/DynamicCountArg.java"; exists "$ARGS/DynamicItemArg.java"
@@ -106,6 +107,29 @@ has "$ROOT/src/main/java/adris/altoclef/multiversion/serverdata/ServerDataCoreBr
 has "$ROOT/src/main/java/adris/altoclef/multiversion/serverdata/ServerDataCoreBridge.java" \
   "onDisconnect()" || err "断线未清理结构坐标（会跨服串数据）"
 ok "启动链断言完成"
+
+# ---- 7.5 服务端下发 / 客户端依然可用（Where Is It 机制移植）
+has "$ACQ/SearchInvoker.java" "COMMAND_ID = -1L" || err "缺通用下发通道 id"
+has "$ACQ/SearchInvoker.java" "newRequestId" || err "缺请求 id 分配"
+has "$ACQ/SearchInvoker.java" "ConcurrentMap<Long" || err "缺请求/响应配对表"
+has "$ACQ/SearchInvoker.java" "removePending" || err "缺 10 秒超时清理"
+has "$ACQ/SearchInvoker.java" "anyStarted |=" || err "缺多发起者 hasAnySucceeded 语义"
+has "$ACQ/SearchInvoker.java" "fireResults" || err "缺统一结果事件"
+has "$ACQ/SearchInvoker.java" "setServerChannelAvailable" || err "缺 canSend 能力位"
+has "$ACQ/LocalSnapshotInvoker.java" "public boolean ingest(" || err "本地快照缺真实喂入口"
+has "$ACQ/LocalSnapshotInvoker.java" "worldKey" || err "快照未按世界/服务器隔离"
+has "$ACQ/LocalSnapshotInvoker.java" "stale" || err "快照未标陈旧"
+has "$ACQ/AcquisitionPlanner.java" "registerInvoker(localSnapshots)" || err "本地路径未注册"
+has "$ACQ/AcquisitionPlanner.java" "registerResultListener" || err "结果事件未回灌"
+has "$ACQ/SourceResolver.java" "ingestSearchResults" || err "来源排序未消费统一结果"
+BRIDGE="$ROOT/src/main/java/adris/altoclef/multiversion/serverdata/ServerDataCoreBridge.java"
+has "$BRIDGE" "probeServerSearchChannel" || err "缺 canSend 能力探测桥"
+has "$BRIDGE" "installContainerSnapshotBridge" || err "缺容器快照喂入桥"
+has "$BRIDGE" "refreshPlayerPosition" || err "缺玩家坐标刷新"
+has "$CMD/GetCommand.java" "requestSearch" || err "@get 未发起搜索"
+has "$ACQ/SearchInvoker.java" "LGPL-3.0" || err "未注明参考来源许可证"
+has "$ACQ/SearchInvoker.java" "未复制其源码" || err "未声明独立重写（MIT 与 LGPL 不兼容）"
+ok "服务端下发/客户端可用双路径断言完成"
 
 # ---- 8 零写死 ID / 零跨映射域引用（acquire 层）
 if grep -rnE '^[[:space:]]*import[[:space:]]+(net\.minecraft\.|baritone\.)' "$ACQ" --include=*.java >/dev/null 2>&1; then

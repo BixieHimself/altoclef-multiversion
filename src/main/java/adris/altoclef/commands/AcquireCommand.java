@@ -36,7 +36,10 @@ public class AcquireCommand extends Command {
             finish();
             return;
         }
+        adris.altoclef.multiversion.serverdata.ServerDataCoreBridge.refreshPlayerPosition();
+        boolean searchStarted = planner.requestSearch(id);
         AcquisitionPlan plan = planner.plan(id, count == 0 ? 1 : count);
+        mod.log("搜索发起=" + searchStarted + " / " + planner.invoker().diagnose());
         for (String line : plan.render()) mod.log(line);
         try {
             Map<String, Object> diag = planner.sources().diagnose(id);

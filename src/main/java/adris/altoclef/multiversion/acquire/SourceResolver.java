@@ -5,10 +5,12 @@ import adris.altoclef.multiversion.serverdata.DynamicCraftHints;
 import adris.altoclef.multiversion.serverdata.DynamicItemResolver;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 叶子来源解析：给一个 ID 与数量，列出"能从哪里拿到"的全部候选并排好序。
@@ -31,10 +33,67 @@ public final class SourceResolver {
 
     private final StructureProvenanceGuard guard;
     private final StructureIndex index;
+    /** 统一结果事件喂进来的"世界里确实有这个东西"的证据：ID -> 最近水平距离。 */
+    private final ConcurrentHashMap<String, Double> nearestKnown = new ConcurrentHashMap<>();
+    /** ID -> 已知总数（服务端扫描 / 本地快照累计）。 */
+    private final ConcurrentHashMap<String, Integer> knownCount = new ConcurrentHashMap<>();
+    /** ID -> 证据来源种类数（多来源互相印证时提升可信度）。 */
+    private final ConcurrentHashMap<String, Integer> evidenceKinds = new ConcurrentHashMap<>();
 
     public SourceResolver(StructureProvenanceGuard guard, StructureIndex index) {
         this.guard = guard;
         this.index = index;
+    }
+
+    private volatile int playerX;
+    private volatile int playerZ;
+    private volatile boolean playerKnown;
+
+    /** 玩家坐标由分片反射桥喂入；没喂时不伪造距离，只记数量与证据种类。 */
+    public void setPlayerPosition(int x, int z) {
+        this.playerX = x;
+        this.playerZ = z;
+        this.playerKnown = true;
+    }
+
+    /**
+     * 统一结果事件入口：无论数据来自服务端下发（服务端装了同类模组）还是客户端本地快照，
+     * 都按同一套规则变成来源排序里的真实距离与证据强度。
+     * 对应 WhereIsIt 的 OnResult.EVENT，本层不渲染、只喂规划器。
+     */
+    public void ingestSearchResults(Collection<SearchResult> results) {
+        if (results == null || results.isEmpty()) return;
+        for (SearchResult r : results) {
+            String id = normalize(r.id());
+            if (id.isEmpty()) continue;
+            knownCount.merge(id, r.count(), Integer::sum);
+            evidenceKinds.merge(id, 1, Integer::sum);
+            if (playerKnown) {
+                double d = r.horizontalDistanceTo(playerX, playerZ);
+                nearestKnown.merge(id, d, Math::min);
+            }
+            // 服务端下发的结果同时作为结构容器战利品的位置证据（不破坏本体方块）
+            if (r.via() == SearchResult.Via.SERVER_SCAN
+                    || r.via() == SearchResult.Via.SERVER_COMMAND) {
+                index.ingestTemplateOnly(r.viaId());
+            }
+        }
+    }
+
+    public double nearestKnownDistance(String id) {
+        Double d = nearestKnown.get(normalize(id));
+        return d == null ? -1 : d;
+    }
+
+    public int knownCountOf(String id) {
+        Integer n = knownCount.get(normalize(id));
+        return n == null ? 0 : n;
+    }
+
+    public void clearKnown() {
+        nearestKnown.clear();
+        knownCount.clear();
+        evidenceKinds.clear();
     }
 
     /** 主入口：返回已按 score 升序排序的来源候选。 */
@@ -58,6 +117,17 @@ public final class SourceResolver {
             out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.UNRESOLVED,
                     null, -1, 0.0, false, r.note, 1));
             // 目录未同步时仍继续给版本化索引候选，便于离线诊断，但 confidence 压低
+        }
+
+        // 1.5) 统一结果事件带来的"世界里确实有这个东西"的证据（服务端下发或本地快照）
+        int known = knownCountOf(norm);
+        if (known > 0) {
+            double d = nearestKnownDistance(norm);
+            int kinds = evidenceKinds.getOrDefault(norm, 1);
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.INVENTORY,
+                    "已知容器 x" + known, d, Math.min(0.95, 0.6 + 0.1 * kinds), false,
+                    "来自统一搜索结果事件（服务端扫描 / 本地容器快照），不破坏任何方块",
+                    Math.max(1, known)));
         }
 
         // 2) 实体掉落（含标签展开出的同族成员）
@@ -130,6 +200,9 @@ public final class SourceResolver {
         out.put("chestLootTables", VanillaDataPack.get().chestsContaining(norm).size());
         out.put("structureFamilies", VanillaDataPack.get().structuresContaining(norm).size());
         out.put("tags", DynamicCraftHints.tagsOf(norm));
+        out.put("knownContainerCount", knownCountOf(norm));
+        out.put("knownContainerDistance", nearestKnownDistance(norm));
+        out.put("playerKnown", playerKnown);
         out.putAll(guard.diagnose());
         return out;
     }

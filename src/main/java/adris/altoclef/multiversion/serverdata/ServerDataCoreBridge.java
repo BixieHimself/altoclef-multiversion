@@ -87,7 +87,10 @@ public final class ServerDataCoreBridge {
             log("订阅 server-items 失败", t);
         }
         try {
-            ServerDataEvents.onReady(() -> phase = "play");
+            ServerDataEvents.onReady(() -> {
+                phase = "play";
+                refreshPlayerPosition();
+            });
         } catch (Throwable t) {
             log("订阅 ready 失败", t);
         }
@@ -222,6 +225,291 @@ public final class ServerDataCoreBridge {
             } catch (Throwable t) {
                 log("事件桥 " + event + " 不可用", t);
             }
+        }
+        installContainerSnapshotBridge(cl);
+        probeServerSearchChannel(cl);
+        refreshPlayerPosition();
+    }
+
+    private static volatile int[] lastInteractPos;
+
+    /**
+     * 本地容器快照喂入：客户端-only 路径真正能工作的那一步。
+     *
+     * BlockInteractEvent 给最近交互的方块坐标，ScreenOpenEvent 给打开后的容器屏幕；
+     * 二者配对后反射枚举容器槽位（handler/menu -> slots -> stack），把「ID -> 数量」
+     * 写进 LocalSnapshotInvoker。所有 MC 类型都按形状反射，零编译期引用、
+     * 零手工映射表；任一环解析不出来就跳过该槽位，绝不伪造 ID 或数量。
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void installContainerSnapshotBridge(ClassLoader cl) {
+        try {
+            Class<?> interact = Class.forName("adris.altoclef.eventbus.events.BlockInteractEvent", true, cl);
+            EventBus.subscribe((Class) interact, (java.util.function.Consumer) o -> {
+                try {
+                    Object hit = interact.getField("hitResult").get(o);
+                    int[] p = xyzOf(hit);
+                    if (p == null && hit != null) {
+                        for (String n : new String[]{"getBlockPos", "getPos"}) {
+                            try {
+                                p = xyzOf(hit.getClass().getMethod(n).invoke(hit));
+                                if (p != null) break;
+                            } catch (ReflectiveOperationException ignored) {
+                                // 换下一个
+                            }
+                        }
+                    }
+                    if (p != null) lastInteractPos = p;
+                } catch (Throwable ignored) {
+                    // 拿不到坐标就不更新
+                }
+            });
+        } catch (Throwable t) {
+            log("交互坐标桥不可用", t);
+        }
+        try {
+            Class<?> screenEvent = Class.forName("adris.altoclef.eventbus.events.ScreenOpenEvent", true, cl);
+            EventBus.subscribe((Class) screenEvent, (java.util.function.Consumer) o -> {
+                try {
+                    if (screenEvent.getField("preOpen").getBoolean(o)) return;
+                    int[] pos = lastInteractPos;
+                    if (pos == null) return;
+                    Object screen = screenEvent.getField("screen").get(o);
+                    if (screen == null) return;
+                    Object handler = null;
+                    for (String n : new String[]{"handler", "menu", "screenHandler", "getScreenHandler", "getMenu"}) {
+                        try {
+                            java.lang.reflect.Method m = screen.getClass().getMethod(n);
+                            handler = m.invoke(screen);
+                        } catch (ReflectiveOperationException ignored) {
+                            try {
+                                java.lang.reflect.Field f = screen.getClass().getDeclaredField(n);
+                                f.setAccessible(true);
+                                handler = f.get(screen);
+                            } catch (ReflectiveOperationException ignored2) {
+                                // 换下一个
+                            }
+                        }
+                        if (handler != null) break;
+                    }
+                    if (handler == null) return;
+                    Object slots = null;
+                    for (String n : new String[]{"slots", "getSlots"}) {
+                        try {
+                            java.lang.reflect.Method m = handler.getClass().getMethod(n);
+                            slots = m.invoke(handler);
+                        } catch (ReflectiveOperationException ignored) {
+                            try {
+                                java.lang.reflect.Field f = handler.getClass().getDeclaredField(n);
+                                f.setAccessible(true);
+                                slots = f.get(handler);
+                            } catch (ReflectiveOperationException ignored2) {
+                                // 换下一个
+                            }
+                        }
+                        if (slots instanceof java.util.Collection<?>) break;
+                        slots = null;
+                    }
+                    if (!(slots instanceof java.util.Collection<?> collection)) return;
+                    java.util.Map<String, Integer> items = new java.util.LinkedHashMap<>();
+                    for (Object slot : collection) {
+                        if (slot == null) continue;
+                        Object stack = null;
+                        for (String n : new String[]{"getStack", "stack", "getItemStack"}) {
+                            try {
+                                java.lang.reflect.Method m = slot.getClass().getMethod(n);
+                                stack = m.invoke(slot);
+                            } catch (ReflectiveOperationException ignored) {
+                                // 换下一个
+                            }
+                            if (stack != null) break;
+                        }
+                        if (stack == null) continue;
+                        String id = itemIdOfStack(stack, cl);
+                        if (id == null) continue;
+                        int count = 1;
+                        for (String n : new String[]{"getCount", "count"}) {
+                            try {
+                                java.lang.reflect.Method m = stack.getClass().getMethod(n);
+                                Object v = m.invoke(stack);
+                                if (v instanceof Number num) {
+                                    count = num.intValue();
+                                    break;
+                                }
+                            } catch (ReflectiveOperationException ignored) {
+                                // 换下一个
+                            }
+                        }
+                        if (count > 0) items.merge(id, count, Integer::sum);
+                    }
+                    adris.altoclef.multiversion.acquire.AcquisitionPlanner p =
+                            adris.altoclef.multiversion.acquire.AcquisitionPlanner.get();
+                    if (p != null && !items.isEmpty()) {
+                        p.localSnapshots().setTick(System.currentTimeMillis() / 50L);
+                        p.localSnapshots().ingest(null, pos[0], pos[1], pos[2],
+                                items, System.currentTimeMillis() / 50L);
+                    }
+                } catch (Throwable ignored) {
+                    // 单个屏幕解析失败不影响游戏；快照保守地不更新
+                }
+            });
+            System.out.println("[AltoClef][serverdata] 本地容器快照桥已挂载");
+        } catch (Throwable t) {
+            log("容器快照桥不可用（获取计划层仍可用服务端/离线证据）", t);
+        }
+    }
+
+    /** 反射取 ItemStack 的物品 ID：Registries.ITEM.getId(item) 或 BuiltInRegistries.ITEM.getKey(item)。 */
+    private static String itemIdOfStack(Object stack, ClassLoader cl) {
+        try {
+            Object item = null;
+            for (String n : new String[]{"getItem", "item"}) {
+                try {
+                    java.lang.reflect.Method m = stack.getClass().getMethod(n);
+                    item = m.invoke(stack);
+                    if (item != null) break;
+                } catch (ReflectiveOperationException ignored) {
+                    // 换下一个
+                }
+            }
+            if (item == null) return null;
+            for (String registry : new String[]{"net.minecraft.registry.Registries",
+                    "net.minecraft.core.registries.BuiltInRegistries"}) {
+                try {
+                    Class<?> c = Class.forName(registry, true, cl);
+                    Object reg = c.getField("ITEM").get(null);
+                    if (reg == null) continue;
+                    for (String n : new String[]{"getId", "getKey"}) {
+                        try {
+                            for (java.lang.reflect.Method m : reg.getClass().getMethods()) {
+                                if (!m.getName().equals(n) || m.getParameterCount() != 1) continue;
+                                if (!m.getParameterTypes()[0].isInstance(item)) continue;
+                                Object id = m.invoke(reg, item);
+                                if (id != null) {
+                                    String s = id.toString();
+                                    if (s.contains(":")) return s;
+                                }
+                            }
+                        } catch (ReflectiveOperationException ignored) {
+                            // 换下一种方法
+                        }
+                    }
+                } catch (ClassNotFoundException | ReflectiveOperationException ignored) {
+                    // 换映射域的注册表类名
+                }
+            }
+        } catch (Throwable ignored) {
+            // 解析不出来就不记这一格
+        }
+        return null;
+    }
+
+    /**
+     * 服务端搜索下发通道能力探测：对应 Where Is It 的 ClientPlayNetworking.canSend(TYPE)。
+     *
+     * 服务端装了能响应「按 ID 找附近东西」的同类模组时，canSend 才为 true，获取计划层
+     * 才有第二条路；探测不到就明确置 false，只剩本地容器快照路径 —— 客户端依然可用，
+     * 绝不假装有服务端下发。不发任何包、不注册不存在的 payload。
+     */
+    private static void probeServerSearchChannel(ClassLoader cl) {
+        adris.altoclef.multiversion.acquire.AcquisitionPlanner p =
+                adris.altoclef.multiversion.acquire.AcquisitionPlanner.get();
+        if (p == null) return;
+        boolean available = false;
+        try {
+            Class<?> net = Class.forName(
+                    "net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking", true, cl);
+            java.lang.reflect.Method canSend = null;
+            for (java.lang.reflect.Method m : net.getMethods()) {
+                if (m.getName().equals("canSend") && m.getParameterCount() == 1) {
+                    canSend = m;
+                    break;
+                }
+            }
+            if (canSend != null) {
+                Class<?> param = canSend.getParameterTypes()[0];
+                Object payloadType = null;
+                // CustomPacketPayload.Type 的构造器参数就是通道 id；跨映射域按形状探测而非写死类名
+                if (param.getName().endsWith("$Type") || param.getName().contains("CustomPayload")) {
+                    for (java.lang.reflect.Constructor<?> ctor : param.getConstructors()) {
+                        if (ctor.getParameterCount() != 1) continue;
+                        Object id = makeIdentifier(ctor.getParameterTypes()[0],
+                                "altoclef:c2s_acquire_search", cl);
+                        if (id == null) continue;
+                        payloadType = ctor.newInstance(id);
+                        break;
+                    }
+                } else {
+                    payloadType = makeIdentifier(param, "altoclef:c2s_acquire_search", cl);
+                }
+                if (payloadType != null) {
+                    Object ok = canSend.invoke(null, payloadType);
+                    available = ok instanceof Boolean && (Boolean) ok;
+                }
+            }
+        } catch (Throwable t) {
+            log("服务端搜索通道探测失败（按不可用处理）", t);
+        }
+        p.setServerChannelAvailable(available);
+        System.out.println("[AltoClef][serverdata] 服务端搜索下发通道="
+                + (available ? "可用（双路径）" : "不可用（仅本地容器快照，客户端依然可用）"));
+    }
+
+    /** 反射构造通道 ID：兼容 Identifier.of / tryParse / 静态 valueOf 与字符串构造器。 */
+    private static Object makeIdentifier(Class<?> c, String value, ClassLoader cl) {
+        try {
+            for (String n : new String[]{"of", "tryParse", "ofVanilla", "valueOf", "parse"}) {
+                try {
+                    java.lang.reflect.Method m = c.getMethod(n, String.class);
+                    Object v = m.invoke(null, value);
+                    if (v != null) return v;
+                } catch (ReflectiveOperationException ignored) {
+                    // 换下一种
+                }
+            }
+            return c.getConstructor(String.class).newInstance(value);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 把玩家坐标喂给来源排序，使统一结果事件能算出真实水平距离而不是 -1。 */
+    public static void refreshPlayerPosition() {
+        ClassLoader cl = ServerDataCoreBridge.class.getClassLoader();
+        try {
+            Class<?> mc = null;
+            for (String n : new String[]{"net.minecraft.client.MinecraftClient",
+                    "net.minecraft.client.Minecraft"}) {
+                try {
+                    mc = Class.forName(n, true, cl);
+                    break;
+                } catch (ClassNotFoundException ignored) {
+                    // 换映射域的名字
+                }
+            }
+            if (mc == null) return;
+            Object inst = mc.getMethod("getInstance").invoke(null);
+            if (inst == null) return;
+            Object player = null;
+            for (String n : new String[]{"player", "getPlayer"}) {
+                try {
+                    java.lang.reflect.Field f = mc.getDeclaredField(n);
+                    f.setAccessible(true);
+                    player = f.get(inst);
+                    if (player != null) break;
+                } catch (ReflectiveOperationException ignored) {
+                    // 换 getter
+                }
+            }
+            if (player == null) return;
+            Integer x = intMember(player.getClass(), player, "getX", "x");
+            Integer z = intMember(player.getClass(), player, "getZ", "z");
+            if (x == null || z == null) return;
+            adris.altoclef.multiversion.acquire.AcquisitionPlanner p =
+                    adris.altoclef.multiversion.acquire.AcquisitionPlanner.get();
+            if (p != null) p.sources().setPlayerPosition(x, z);
+        } catch (Throwable t) {
+            log("玩家坐标探测失败（距离保持未知）", t);
         }
     }
 

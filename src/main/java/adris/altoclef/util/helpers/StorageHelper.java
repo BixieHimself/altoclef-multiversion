@@ -30,8 +30,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.GameOptionsScreen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.*;
-import net.minecraft.screen.*;
+import net.minecraft.screen.slot.Slot;
 import org.apache.commons.lang3.ArrayUtils;
 
 import java.util.*;

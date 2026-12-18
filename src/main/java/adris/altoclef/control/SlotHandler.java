@@ -13,7 +13,6 @@ import adris.altoclef.util.slots.Slot;
 import adris.altoclef.util.time.TimerGame;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.*;
 import net.minecraft.screen.slot.SlotActionType;
 
 import java.util.List;

@@ -2,7 +2,6 @@ package adris.altoclef.util.slots;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.*;
 import org.apache.commons.lang3.NotImplementedException;
 
 import java.util.List;

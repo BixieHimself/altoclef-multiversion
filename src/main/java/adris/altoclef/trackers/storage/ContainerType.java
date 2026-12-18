@@ -3,9 +3,13 @@ package adris.altoclef.trackers.storage;
 import adris.altoclef.util.slots.ChestSlot;
 import adris.altoclef.util.slots.FurnaceSlot;
 import adris.altoclef.util.slots.Slot;
-import net.minecraft.block.*;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.screen.*;
+import net.minecraft.screen.AbstractFurnaceScreenHandler;
+import net.minecraft.screen.GenericContainerScreenHandler;
+import net.minecraft.screen.ScreenHandler;
+import net.minecraft.screen.slot.Slot;
 import org.apache.commons.lang3.NotImplementedException;
 
 public enum ContainerType {

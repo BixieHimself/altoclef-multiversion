@@ -1,7 +1,10 @@
 package adris.altoclef.multiversion.blockpos;
 
 import adris.altoclef.multiversion.Pattern;
-import net.minecraft.util.math.*;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Position;
+import net.minecraft.util.math.Vec3i;
 import adris.altoclef.multiversion.blockpos.BlockPosHelper;
 
 public class BlockPosVer {

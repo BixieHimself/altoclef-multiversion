@@ -175,8 +175,33 @@ public final class SourceResolver {
                     "运行期注册表命中；采世界自然生成/掉落物，不进入结构包围盒", 1));
         }
 
-        out.sort(Comparator.comparingDouble(AcquisitionPlan.Source::score));
+        // 社区整合：Belfegor source priority 的阶段惩罚（不重复工作、优先已知存储、
+        // 破坏性来源重罚），叠加在原有距离/置信度打分之上。
+        out.sort(Comparator.comparingDouble((AcquisitionPlan.Source s) ->
+                s.score() + adris.altoclef.multiversion.community.SourcePriority.penalty(
+                        stageOf(s.kind), s.harvestAllowed)));
         return out;
+    }
+
+    private static adris.altoclef.multiversion.community.SourcePriority.Stage stageOf(
+            AcquisitionPlan.SourceKind kind) {
+        if (kind == null) return adris.altoclef.multiversion.community.SourcePriority.Stage.FAIL_OR_WANDER;
+        switch (kind) {
+            case INVENTORY:
+                return adris.altoclef.multiversion.community.SourcePriority.Stage.ALREADY_IN_INVENTORY;
+            case ENTITY_DROP:
+                return adris.altoclef.multiversion.community.SourcePriority.Stage.ENTITY_DROP;
+            case STRUCTURE_LOOT:
+                return adris.altoclef.multiversion.community.SourcePriority.Stage.STRUCTURE_LOOT;
+            case STRUCTURE_BLOCK:
+                return adris.altoclef.multiversion.community.SourcePriority.Stage.STRUCTURE_BLOCK;
+            case WORLD_GATHER:
+                return adris.altoclef.multiversion.community.SourcePriority.Stage.GATHER_OR_MINE;
+            case CRAFT:
+                return adris.altoclef.multiversion.community.SourcePriority.Stage.CRAFT_PREREQUISITE;
+            default:
+                return adris.altoclef.multiversion.community.SourcePriority.Stage.FAIL_OR_WANDER;
+        }
     }
 
     /** 合成节点专用：给来源优先级最高、置信度随配方来源变化的 CRAFT 候选。 */

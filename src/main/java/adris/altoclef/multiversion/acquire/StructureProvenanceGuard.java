@@ -63,6 +63,9 @@ public final class StructureProvenanceGuard {
     private volatile double nearDistance = DEFAULT_NEAR_DISTANCE;
     private volatile boolean preciseMarkersAvailable;
     private final List<String> decisions = Collections.synchronizedList(new ArrayList<>());
+    /** 社区整合：Protected Structures 的逐方块结构 ID 标记 + 逐区块 bitmap 直接查表。 */
+    private final adris.altoclef.multiversion.community.ProvenanceBitmap bitmap =
+            new adris.altoclef.multiversion.community.ProvenanceBitmap();
 
     public StructureProvenanceGuard(StructureIndex index) {
         this.index = index;
@@ -80,6 +83,21 @@ public final class StructureProvenanceGuard {
     /** 服务端/单机装了精确标记模组并给出过标记时置 true（由分片桥经 payload 探测设置）。 */
     public void setPreciseMarkersAvailable(boolean v) {
         this.preciseMarkersAvailable = v;
+        bitmap.setInstallTimeKnown(v);
+    }
+
+    /** 结构生成那一刻逐方块打标：唯一能精确区分"结构本体"与"旁边长得一样的玩家方块"的证据。 */
+    public void markStructureGenerated(String dimension, int x, int y, int z, String structureId) {
+        int cx = x >> 4, cz = z >> 4;
+        int local = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+        bitmap.markStructureBlock(dimension, cx, cz, local, structureId);
+    }
+
+    /** 玩家放置/破坏/区块更新过的坐标：一票否决。 */
+    public void notePlayerTrace(String dimension, int x, int y, int z) {
+        int cx = x >> 4, cz = z >> 4;
+        int local = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+        bitmap.notePlayerTrace(dimension, cx, cz, local);
     }
 
     public boolean allowStructureHarvest() {
@@ -100,6 +118,22 @@ public final class StructureProvenanceGuard {
         }
         if (PlayerBuildTracker.saturated() || PlayerBuildTracker.isTouched(dimension, x, y, z)) {
             return deny("L3", "坐标有人工改动痕迹（或痕迹集饱和），一票否决");
+        }
+        // L0：逐区块 bitmap 一次直接查表（Protected Structures 口径：无扫描、无 tick handler）
+        int cx = x >> 4, cz = z >> 4;
+        int local = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+        adris.altoclef.multiversion.community.ProvenanceBitmap.Verdict marked =
+                bitmap.check(dimension, cx, cz, local);
+        if (marked.vetoedByPlayerTrace) {
+            return deny("L0", "逐方块位图命中但同区块有玩家痕迹：" + marked.reason);
+        }
+        if (marked.harvestable()) {
+            VanillaDataPack.StructureRow row = data.structure(marked.structureId);
+            if (row != null && row.blocks.contains(id)) {
+                return allow("L0", 1.0, "逐方块结构生成标记命中 " + marked.structureId
+                        + " + 模板 palette 命中（不误判玩家建筑）");
+            }
+            return deny("L0", "有逐方块标记但模板 palette 不含 " + id);
         }
         // L1：坐标级精确标记
         if (preciseMarkersAvailable) {
@@ -208,12 +242,15 @@ public final class StructureProvenanceGuard {
         out.put("vanillaDataLoaded", data.loaded());
         out.put("knownLocations", index.locations().size());
         out.put("tracker", PlayerBuildTracker.diagnose());
+        out.put("provenanceBitmap", bitmap.diagnose());
+        out.put("servuxWire", adris.altoclef.multiversion.community.ServuxWire.diagnose());
         out.put("recentDecisions", new ArrayList<>(decisions));
         return out;
     }
 
     public void clear() {
         decisions.clear();
+        bitmap.clear();
         PlayerBuildTracker.clear();
         index.clear();
         preciseMarkersAvailable = false;

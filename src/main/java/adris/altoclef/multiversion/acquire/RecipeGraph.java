@@ -1,5 +1,10 @@
 package adris.altoclef.multiversion.acquire;
 
+import adris.altoclef.multiversion.community.CommunityReferences;
+import adris.altoclef.multiversion.community.CostLedger;
+import adris.altoclef.multiversion.community.RecipeTreePolicy;
+import adris.altoclef.multiversion.community.SccSolver;
+import adris.altoclef.multiversion.community.StockPruner;
 import adris.altoclef.multiversion.serverdata.DynamicCatalogue;
 import adris.altoclef.multiversion.serverdata.DynamicCraftHints;
 import adris.altoclef.multiversion.serverdata.DynamicItemResolver;
@@ -99,13 +104,64 @@ public final class RecipeGraph {
         diagnostics.put("registryItems", DynamicCatalogue.itemIds().size());
         diagnostics.put("registryBlocks", DynamicCatalogue.blockIds().size());
         diagnostics.put("tagCount", DynamicCraftHints.tagIds().size());
+        // 社区整合：AE2-Supergiant/AE2CraftingPlanImprove 的图 + SCC + memo 口径，
+        // 一次性判明环的结构，不再只靠展开路径"截断"来掩盖递归配方。
+        SccSolver.Result scc = new SccSolver(buildEdges(DynamicCatalogue.recipes())).solve();
+        diagnostics.put("sccComponents", scc.components.size());
+        diagnostics.put("sccCyclic", scc.cyclic.size());
+        diagnostics.put("sccMemo", scc.memoSize);
+        diagnostics.put("sccTruncated", scc.truncated);
+        diagnostics.put("communityRefs", CommunityReferences.count());
+        for (List<String> comp : scc.cyclic) {
+            warnings.add("SCC 环成分量: " + comp);
+        }
 
         AcquisitionPlan.Step root = expandStep(normalize(targetId), Math.max(1, count),
                 new LinkedHashSet<>(), 0);
         diagnostics.put("nodes", nodes);
         diagnostics.put("truncated", truncatedCount);
         diagnostics.put("warnings", warnings.size());
+        // minecraft-recipe-graph 的 plan/have 口径：叶子按已知来源剪枝，矿石作为终止节点
+        StockPruner.Pruned pruned = StockPruner.prune(leafIds(root),
+                DynamicCatalogue.view().candidates(), DynamicCraftHints.tagIds());
+        diagnostics.put("shoppingList", StockPruner.shoppingList(pruned));
+        diagnostics.put("prunedByStock", pruned.satisfied.size());
+        diagnostics.put("oreTerminals", pruned.oreTerminals.size());
+        diagnostics.put("reachabilityPenalty",
+                StockPruner.reachabilityPenalty(DynamicCraftHints.tagIds()));
         return root;
+    }
+
+    /** 由运行期配方表建 SCC 有向图：产物 -> 原料候选（标签/数组按"或"展开为边）。 */
+    private Map<String, java.util.Set<String>> buildEdges(List<RecipeEntry> recipes) {
+        Map<String, java.util.Set<String>> edges = new java.util.HashMap<>();
+        for (RecipeEntry e : recipes) {
+            if (e == null || e.outputId() == null) continue;
+            java.util.Set<String> next = edges.computeIfAbsent(normalize(e.outputId()),
+                    k -> new LinkedHashSet<>());
+            for (String raw : allSlots(e)) {
+                for (String c : alternativesOf(raw).ids) {
+                    if (!c.startsWith("#")) next.add(normalize(c));
+                }
+            }
+        }
+        return edges;
+    }
+
+    /** 收集叶子 ID（供剪枝与购物清单，不改动步骤树）。 */
+    private static java.util.Set<String> leafIds(AcquisitionPlan.Step step) {
+        java.util.Set<String> out = new LinkedHashSet<>();
+        collectLeaves(step, out);
+        return out;
+    }
+
+    private static void collectLeaves(AcquisitionPlan.Step step, java.util.Set<String> out) {
+        if (step == null) return;
+        if (step.children == null || step.children.isEmpty()) {
+            if (step.id != null && !step.id.startsWith("<")) out.add(step.id);
+            return;
+        }
+        for (AcquisitionPlan.Step c : step.children) collectLeaves(c, out);
     }
 
     // ------------------------------------------------------------------
@@ -134,7 +190,13 @@ public final class RecipeGraph {
                 return leaf(id, count, false, "所有候选配方原料均无法解析");
             }
             int perCraft = Math.max(1, chosen.outputCount());
-            int times = (int) Math.ceil((double) count / perCraft);
+            // JEC 同形整数上取整（避免浮点），并由 CostLedger 统一硬上限与原料合计
+            int times = CostLedger.multiplier(count, perCraft);
+            CostLedger.Ledger ledger = CostLedger.settle(count, perCraft,
+                    allSlots(chosen));
+            diagnostics.put("costLedger", ledger.craftTimes);
+            diagnostics.put("costSlots", ledger.slots);
+            diagnostics.put("costTruncated", ledger.truncated);
             List<AcquisitionPlan.Step> children = new ArrayList<>();
             List<String> slots = new ArrayList<>(chosen.ingredientIds());
             slots.addAll(chosen.unresolvedIngredients());
@@ -262,9 +324,32 @@ public final class RecipeGraph {
                 warnings.add("跳过自循环配方: " + e.outputId());
                 continue;
             }
+            // EMI 配方树口径：加工/选矿/解包形状不跟随，标签只在全体成员都需合成时解析
+            RecipeTreePolicy.Decision tree = RecipeTreePolicy.decide(
+                    e.type(), e.id(), e.outputId(), null, false, Set.of());
+            if (!tree.follow) {
+                warnings.add("配方树策略不跟随: " + e.outputId() + " / " + tree.reason);
+                continue;
+            }
             if (!seenSignatures.add(ClientRecipeIndex.signature(e))) continue;
             candidates.add(e);
         }
+        // EMI 的"优先 crafting table"再作一次稳定排序，并真正用于候选次序
+        Map<String, String> typeById = new LinkedHashMap<>();
+        Map<String, RecipeEntry> byId = new LinkedHashMap<>();
+        for (RecipeEntry e : candidates) {
+            String k = String.valueOf(e.id());
+            typeById.put(k, e.type());
+            byId.put(k, e);
+        }
+        List<String> ranked = RecipeTreePolicy.rankRecipeIds(new ArrayList<>(byId.keySet()), typeById);
+        List<RecipeEntry> reordered = new ArrayList<>();
+        for (String k : ranked) {
+            RecipeEntry e = byId.remove(k);
+            if (e != null) reordered.add(e);
+        }
+        reordered.addAll(byId.values());
+        candidates = reordered;
         for (RecipeEntry e : candidates) {
             boolean any = false;
             for (String raw : allSlots(e)) {

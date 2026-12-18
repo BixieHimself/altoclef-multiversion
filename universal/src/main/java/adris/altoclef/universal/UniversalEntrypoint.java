@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import adris.altoclef.universal.facade.FacadeRegistry;
 import adris.altoclef.universal.probe.RecipeProbe;
 import adris.altoclef.universal.probe.ReflectNames;
 import adris.altoclef.universal.probe.RegistryProbe;

@@ -1,6 +1,8 @@
 name: fetch-modrinth-jar
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -37,3 +39,20 @@ jobs:
         with:
           name: recipe-search-reverse
           path: out/
+
+      - name: Publish reverse bundle to diagnostics branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git clone --depth 1 --branch runner-diagnostics "https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.repository }}.git" diagrepo || \
+            { git init diagrepo; cd diagrepo; git checkout -B runner-diagnostics; cd ..; }
+          cd diagrepo
+          mkdir -p reverse/recipe-search
+          cp -r ../out/. reverse/recipe-search/
+          rm -f reverse/recipe-search/cfr.jar
+          git config user.name "Yuanbao Reverse"
+          git config user.email "reverse@local"
+          git add -f reverse/recipe-search
+          git commit -m "reverse: recipe-search jar + decompiled sources" || echo "no changes"
+          git push -f origin runner-diagnostics

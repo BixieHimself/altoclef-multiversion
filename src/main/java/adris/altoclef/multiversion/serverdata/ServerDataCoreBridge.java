@@ -95,11 +95,23 @@ public final class ServerDataCoreBridge {
             ServerDataEvents.onDisconnect(() -> {
                 phase = "configuration";
                 reset();
+                try {
+                    adris.altoclef.multiversion.acquire.AcquisitionPlanner p =
+                            adris.altoclef.multiversion.acquire.AcquisitionPlanner.get();
+                    if (p != null) p.onDisconnect();
+                } catch (Throwable ignored) {
+                    // 断线清理失败不阻断其余订阅
+                }
             });
         } catch (Throwable t) {
             log("订阅 disconnect 失败", t);
         }
-        System.out.println("[AltoClef][serverdata] 核心事件桥已安装（4 类订阅）");
+        try {
+            installReflectionBridges();
+        } catch (Throwable t) {
+            log("反射事件桥安装失败（/locate 回包与玩家建筑痕迹将不更新）", t);
+        }
+        System.out.println("[AltoClef][serverdata] 核心事件桥已安装（4 类订阅 + 反射桥）");
     }
 
     private static void onRecipes(ServerDataSnapshot snapshot) {
@@ -161,6 +173,100 @@ public final class ServerDataCoreBridge {
             EventBus.publish(new adris.altoclef.eventbus.events.ServerItemsUpdatedEvent(snap));
         } catch (Throwable t) {
             log("发布 ServerItemsUpdatedEvent 失败", t);
+        }
+    }
+
+    /**
+     * 反射事件桥：把聊天回包（/locate）与玩家放置/破坏痕迹送进获取计划层。
+     *
+     * 不能直接 import ChatMessageEvent / BlockPlaceEvent：ChatMessageEvent 持有
+     * net.minecraft.network.message.MessageType，26.x official 域没有这个类名；
+     * 坐标对象在 Yarn 与 official 下字段名也不同。用 Class.forName + 方法名候选反射，
+     * 事件类由当前节点自己的类加载器提供，零编译期 MC 引用、不需要手工映射表。
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void installReflectionBridges() {
+        ClassLoader cl = ServerDataCoreBridge.class.getClassLoader();
+        try {
+            Class<?> chat = Class.forName("adris.altoclef.eventbus.events.ChatMessageEvent", true, cl);
+            java.lang.reflect.Method content = chat.getMethod("messageContent");
+            EventBus.subscribe((Class) chat, (java.util.function.Consumer) o -> {
+                try {
+                    Object text = content.invoke(o);
+                    if (!(text instanceof CharSequence)) return;
+                    adris.altoclef.multiversion.acquire.AcquisitionPlanner p =
+                            adris.altoclef.multiversion.acquire.AcquisitionPlanner.get();
+                    if (p != null) p.structures().ingestLocateReply(text.toString());
+                } catch (Throwable ignored) {
+                    // 单条聊天解析失败不影响游戏
+                }
+            });
+            System.out.println("[AltoClef][serverdata] /locate 聊天回包桥已挂载");
+        } catch (Throwable t) {
+            log("聊天回包桥不可用", t);
+        }
+        for (String event : new String[]{"BlockPlaceEvent", "BlockBrokenEvent", "BlockBreakingEvent"}) {
+            try {
+                Class<?> c = Class.forName("adris.altoclef.eventbus.events." + event, true, cl);
+                EventBus.subscribe((Class) c, (java.util.function.Consumer) o -> {
+                    try {
+                        int[] xyz = reflectPosition(o);
+                        if (xyz != null) {
+                            adris.altoclef.multiversion.acquire.PlayerBuildTracker.markTouched(
+                                    null, xyz[0], xyz[1], xyz[2]);
+                        }
+                    } catch (Throwable ignored) {
+                        // 坐标拿不到就跳过；provenance 按保守默认处理
+                    }
+                });
+            } catch (Throwable t) {
+                log("事件桥 " + event + " 不可用", t);
+            }
+        }
+    }
+
+    /** 从事件对象里按字段名候选取 (x,y,z)：兼容 BlockPos / Vec3i / 直接 int 字段。 */
+    private static int[] reflectPosition(Object event) {
+        Class<?> c = event.getClass();
+        for (String m : new String[]{"getPos", "getBlockPos", "getPosition", "pos", "blockPos"}) {
+            try {
+                java.lang.reflect.Method mm = c.getMethod(m);
+                int[] p = xyzOf(mm.invoke(event));
+                if (p != null) return p;
+            } catch (ReflectiveOperationException ignored) {
+                // 换下一个方法
+            }
+        }
+        Integer x = intField(c, event, "x"), y = intField(c, event, "y"), z = intField(c, event, "z");
+        return x != null && y != null && z != null ? new int[]{x, y, z} : null;
+    }
+
+    private static int[] xyzOf(Object v) {
+        if (v == null) return null;
+        Class<?> c = v.getClass();
+        Integer x = intMember(c, v, "getX", "x"), y = intMember(c, v, "getY", "y"),
+                z = intMember(c, v, "getZ", "z");
+        return x != null && y != null && z != null ? new int[]{x, y, z} : null;
+    }
+
+    private static Integer intMember(Class<?> c, Object o, String getter, String field) {
+        try {
+            java.lang.reflect.Method m = c.getMethod(getter);
+            Object v = m.invoke(o);
+            if (v instanceof Number n) return n.intValue();
+        } catch (ReflectiveOperationException ignored) {
+            // 退化到字段
+        }
+        return intField(c, o, field);
+    }
+
+    private static Integer intField(Class<?> c, Object o, String name) {
+        try {
+            java.lang.reflect.Field f = c.getDeclaredField(name);
+            Object v = f.get(o);
+            return v instanceof Number n ? n.intValue() : null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
         }
     }
 

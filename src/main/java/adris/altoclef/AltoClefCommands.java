@@ -43,7 +43,8 @@ public class AltoClefCommands {
                 new CatalogueCommand(),
                 new ShellDiagCommand(),
                 new ResolveCommand(),
-                new FindCommand()
+                new FindCommand(),
+                new AcquireCommand()
         );
     }
 }

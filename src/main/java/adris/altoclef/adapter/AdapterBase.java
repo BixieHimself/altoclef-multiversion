@@ -203,6 +203,15 @@ public final class AdapterBase {
             log("registryReady 失败，不影响启动: " + describe(t));
         }
 
+        // 获取计划层：加载壳 jar 内 vanilla-data/index.json（版本化配方/实体战利品表/结构模板/箱子战利品），
+        // 建立结构证据与玩家建筑痕迹索引。失败只记日志，@get / @acquire 会如实报告未安装。
+        try {
+            adris.altoclef.multiversion.acquire.AcquisitionPlanner.install(
+                    AdapterBase.class.getClassLoader(), nodeId);
+        } catch (Throwable t) {
+            log("获取计划层安装失败（@get 将报告未安装）: " + describe(t));
+        }
+
         // 运行期目录采集：注册表 ID 与配方容器都从实际加载的类里读，不写死任何物品/方块/配方。
         // 失败只保留上一代（含离线保底），不影响启动；在线来源到达时按 generation 覆盖。
         try {

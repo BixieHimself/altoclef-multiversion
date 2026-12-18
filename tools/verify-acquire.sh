@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# tools/verify-acquire.sh —— 「获得物品」大升级层的静态自检（不编译、不启动游戏）。
+#
+# 覆盖：命令语法（ID + 可选数量）、配方依赖图、来源解析、结构证据与 provenance 保守默认、
+# 玩家建筑痕迹、版本化数据索引抽取与注入、零写死 ID、跨映射域零编译期引用。
+# 与 verify-universal.sh 分工：那个管通用壳接线，本脚本专管获取链路。
+#
+# 用法：bash tools/verify-acquire.sh [--root <repo>] [--json <report>] [--quiet]
+
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+JSON_REPORT=""
+QUIET=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT="$2"; shift 2;;
+    --json) JSON_REPORT="$2"; shift 2;;
+    --quiet) QUIET=1; shift;;
+    -h|--help) sed -n '2,10p' "${BASH_SOURCE[0]}"; exit 0;;
+    *) echo "unknown arg: $1" >&2; exit 2;;
+  esac
+done
+[ -d "$ROOT" ] || { echo "::error::--root 不存在"; exit 2; }
+
+FAIL=0; PASSED=0; ITEMS=()
+err() { FAIL=1; ITEMS+=("FAIL $1"); echo "::error::[verify-acquire] $1" >&2; }
+ok() { PASSED=$((PASSED+1)); ITEMS+=("OK $1"); [ "$QUIET" = 1 ] || echo "[OK]   $1"; }
+has() { grep -qF -- "$2" "$1" 2>/dev/null; }
+exists() { [ -f "$1" ] || err "缺文件 $1"; }
+
+ACQ="$ROOT/src/main/java/adris/altoclef/multiversion/acquire"
+CMD="$ROOT/src/main/java/adris/altoclef/commands"
+ARGS="$ROOT/src/main/java/adris/altoclef/commandsystem/args"
+WF="$ROOT/.github/workflows/universal.yml"
+
+echo "== verify-acquire.sh root=$ROOT =="
+
+# ---- 1 文件齐备
+for f in AcquisitionPlan RecipeGraph MiniJson VanillaDataPack StructureIndex \
+         StructureProvenanceGuard PlayerBuildTracker EntityDropIndex SourceResolver AcquisitionPlanner; do
+  exists "$ACQ/$f.java"; done
+exists "$CMD/GetCommand.java"; exists "$CMD/AcquireCommand.java"
+exists "$ARGS/DynamicCountArg.java"; exists "$ARGS/DynamicItemArg.java"
+exists "$ROOT/tools/extract-vanilla-data.py"
+ok "获取计划层文件齐备（13 Java + 1 Python + 2 命令 + 2 参数）"
+
+# ---- 2 命令语法：ID + 可选数量，默认 1
+has "$CMD/GetCommand.java" "new DynamicItemArg(\"id\")" || err "@get 缺动态 ID 参数"
+has "$CMD/GetCommand.java" "new DynamicCountArg(\"count\", 1)" || err "@get 缺默认 1 的数量参数"
+has "$CMD/GetCommand.java" "planner.plan(id" || err "@get 未调用规划器"
+has "$CMD/AcquireCommand.java" "new DynamicCountArg(\"count\", 1)" || err "@acquire 缺数量参数"
+has "$ARGS/DynamicCountArg.java" "MAX_COUNT" || err "数量参数无上限保护"
+has "$ARGS/DynamicCountArg.java" "BadCommandSyntaxException" || err "非法数量未报语法错误"
+grep -qF "new AcquireCommand()" "$ROOT/src/main/java/adris/altoclef/AltoClefCommands.java" \
+  || err "@acquire 未注册"
+ok "命令语法断言完成（<id> [count]，无数字默认 1）"
+
+# ---- 3 配方依赖图：递归、标签/数组、循环、数量换算、可信 ID
+has "$ACQ/RecipeGraph.java" "expandStep(" || err "缺递归展开"
+has "$ACQ/RecipeGraph.java" "alternativesOf(" || err "缺标签/数组候选展开"
+has "$ACQ/RecipeGraph.java" "路径" || err "缺循环检测说明"
+has "$ACQ/RecipeGraph.java" "Math.ceil" || err "缺按每次产出换算合成次数"
+has "$ACQ/RecipeGraph.java" "chosen.id() == null" || err "未处理 1.21.2+ 无可信配方 ID"
+has "$ACQ/RecipeGraph.java" "chooseRecipe(" || err "未按可得性选配方"
+ok "配方依赖图断言完成"
+
+# ---- 4 provenance 保守默认：绝不误挖玩家建筑
+has "$ACQ/StructureProvenanceGuard.java" "allowStructureHarvest" || err "缺显式开关"
+has "$ACQ/StructureProvenanceGuard.java" "PRECISE" || err "缺精确标记层"
+has "$ACQ/StructureProvenanceGuard.java" "mayHarvestByEvidence" || err "缺 /locate 证据级判定"
+has "$ACQ/StructureProvenanceGuard.java" "PlayerBuildTracker.isTouched" || err "未接玩家痕迹一票否决"
+has "$ACQ/PlayerBuildTracker.java" "saturated()" || err "痕迹集饱和未退化拒绝"
+has "$ACQ/StructureIndex.java" "LOCATE_PATTERN" || err "缺 /locate 回包解析"
+has "$ACQ/StructureIndex.java" "PRECISE_MARKER" || err "缺精确标记证据等级"
+if grep -qE 'allowStructureHarvest\s*=\s*true' "$ACQ/StructureProvenanceGuard.java"; then
+  err "结构采集开关默认被设为 true（必须默认 false）"
+else ok "结构本体采集默认关闭（保守不误挖玩家建筑）"; fi
+ok "provenance 断言完成"
+
+# ---- 5 来源排序：结构近远进入 score，不是写死 if-else
+has "$ACQ/SourceResolver.java" "EntityDropIndex.sourcesFor" || err "未接实体掉落"
+has "$ACQ/SourceResolver.java" "chestsContaining" || err "未接结构容器战利品"
+has "$ACQ/SourceResolver.java" "STRUCTURE_BLOCK" || err "未接结构内方块候选（带 provenance）"
+has "$ACQ/SourceResolver.java" "score()" || err "来源未按统一 score 排序"
+has "$ACQ/AcquisitionPlan.java" "distance * 0.02" || err "距离未进入排序分"
+has "$ACQ/AcquisitionPlan.java" "harvestAllowed ? 250.0 : 1_000_000.0" \
+  || err "破坏性来源未加惩罚"
+ok "来源解析与排序断言完成"
+
+# ---- 6 版本化数据索引：抽取 -> 注入 -> 运行期加载
+has "$ROOT/tools/extract-vanilla-data.py" "data/minecraft/(recipe|recipes)" || err "抽取器缺配方目录"
+has "$ROOT/tools/extract-vanilla-data.py" "loot_table|loot_tables)/entities" || err "抽取器缺实体战利品表"
+has "$ROOT/tools/extract-vanilla-data.py" "chests/" || err "抽取器缺箱子战利品表"
+has "$ROOT/tools/extract-vanilla-data.py" "structure|structures" || err "抽取器缺结构模板"
+has "$ROOT/tools/extract-vanilla-data.py" "index-" || err "索引未按节点分文件"
+has "$ROOT/tools/assemble-universal.sh" '$WORK/shell/vanilla-data/' || err "组装脚本未注入索引"
+has "$WF" "Gen vanilla-data index" || err "CI 未生成版本化索引"
+has "$ACQ/VanillaDataPack.java" "index-\" + nodeId" || err "运行期未按节点选索引"
+ok "版本化索引链路断言完成"
+
+# ---- 7 启动链接线
+has "$ROOT/src/main/java/adris/altoclef/adapter/AdapterBase.java" "AcquisitionPlanner.install(" \
+  || err "分片启动链未安装获取计划层"
+has "$ROOT/src/main/java/adris/altoclef/multiversion/serverdata/ServerDataCoreBridge.java" \
+  "installReflectionBridges" || err "缺反射聊天/痕迹桥"
+has "$ROOT/src/main/java/adris/altoclef/multiversion/serverdata/ServerDataCoreBridge.java" \
+  "onDisconnect()" || err "断线未清理结构坐标（会跨服串数据）"
+ok "启动链断言完成"
+
+# ---- 8 零写死 ID / 零跨映射域引用（acquire 层）
+if grep -rnE '^[[:space:]]*import[[:space:]]+(net\.minecraft\.|baritone\.)' "$ACQ" --include=*.java >/dev/null 2>&1; then
+  err "acquire 层出现 MC/Baritone 编译期 import"
+else ok "acquire 层零 MC/Baritone 编译期 import"; fi
+BAD_ID=0
+while IFS= read -r hit; do
+  case "$hit" in
+    *'/*'*|*' *'*|*'//'*) ;;   # 注释里的举例不进字节码
+    *) err "acquire 层写死 minecraft: 字面量: $hit"; BAD_ID=1;;
+  esac
+done < <(grep -rnE '"minecraft:[a-z_/]+"' "$ACQ" --include=*.java || true)
+[ "$BAD_ID" -eq 0 ] && ok "acquire 层零写死物品/方块/结构 ID"
+has "$ROOT/tools/extract-vanilla-data.py" "不猜、不补、不写死" \
+  || err "抽取器缺零写死声明"
+ok "零写死断言完成"
+
+# ---- 9 语法层
+for f in "$ROOT"/tools/extract-vanilla-data.py; do
+  python3 -c "import ast,sys;ast.parse(open(sys.argv[1],encoding='utf-8').read())" "$f" \
+    || err "Python 语法错误 $f"; done
+bash -n "$ROOT/tools/assemble-universal.sh" || err "assemble-universal.sh 语法错误"
+python3 - "$ROOT" <<'PY' || FAIL=1
+import pathlib, sys
+root = pathlib.Path(sys.argv[1])
+files = sorted((root/"src/main/java/adris/altoclef/multiversion/acquire").glob("*.java"))
+bad = []
+for f in files:
+    s = f.read_text()
+    if s.count('{') != s.count('}'):
+        bad.append((f.name, s.count('{'), s.count('}')))
+print("[verify-acquire] Java 文件数=%d 括号不平=%s" % (len(files), bad))
+if bad: sys.exit(1)
+PY
+ok "语法层检查完成"
+
+if [ -n "$JSON_REPORT" ]; then
+  mkdir -p "$(dirname "$JSON_REPORT")"
+  python3 - "$JSON_REPORT" "$FAIL" "$PASSED" "${ITEMS[@]}" <<'PY'
+import json, sys
+out, fail, passed, *items = sys.argv[1:]
+json.dump({"tool":"verify-acquire","status":"FAIL" if fail!="0" else "PASS",
+           "passed":int(passed),"items":items}, open(out,"w",encoding="utf-8"),
+          ensure_ascii=False, indent=2)
+PY
+fi
+[ "$FAIL" -eq 0 ] && echo "RESULT: PASS（$PASSED 项断言通过；运行行为仍待实机验证）" \
+  || echo "RESULT: FAIL（见 ::error:: 行）"
+exit "$FAIL"

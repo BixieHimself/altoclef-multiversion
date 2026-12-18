@@ -1,0 +1,143 @@
+package adris.altoclef.multiversion.acquire;
+
+import adris.altoclef.multiversion.serverdata.DynamicCatalogue;
+import adris.altoclef.multiversion.serverdata.DynamicCraftHints;
+import adris.altoclef.multiversion.serverdata.DynamicItemResolver;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 叶子来源解析：给一个 ID 与数量，列出"能从哪里拿到"的全部候选并排好序。
+ *
+ * 候选全部有出处，绝不凭空生成：
+ *  - ENTITY_DROP：版本化实体战利品表（EntityDropIndex）；羊毛场景的主路径；
+ *  - STRUCTURE_LOOT：版本化结构容器战利品表 + StructureIndex 的位置证据；取容器不破坏本体；
+ *  - STRUCTURE_BLOCK：结构模板 palette 含该方块 + StructureProvenanceGuard 的坐标级判定；
+ *    默认不采（防挖玩家房子），拒绝原因随候选一起返回；
+ *  - WORLD_GATHER：运行期方块注册表命中，采世界中自然生成的方块，不进入结构包围盒；
+ *  - CRAFT：由 RecipeGraph 展开出的合成节点，本类只给叶子，不重复给；
+ *  - SERVER_ONLY / UNRESOLVED：DynamicItemResolver 的明确结论，作为不可执行候选收尾。
+ *
+ * 排序即 AcquisitionPlan.Source.score()：破坏性来源加巨大惩罚，距离/置信度线性惩罚。
+ * "结构很近就去采、很远就杀羊"不是 if-else 写死，而是距离进入 score 后的自然结果。
+ *
+ * 纯 JDK，编译进分片。
+ */
+public final class SourceResolver {
+
+    private final StructureProvenanceGuard guard;
+    private final StructureIndex index;
+
+    public SourceResolver(StructureProvenanceGuard guard, StructureIndex index) {
+        this.guard = guard;
+        this.index = index;
+    }
+
+    /** 主入口：返回已按 score 升序排序的来源候选。 */
+    public List<AcquisitionPlan.Source> resolve(String id, int count) {
+        List<AcquisitionPlan.Source> out = new ArrayList<>();
+        String norm = normalize(id);
+        DynamicItemResolver.Resolution r = DynamicItemResolver.resolve(norm);
+
+        // 1) 服务端专有物品：明确标注不可真正获得，但给出运行期推断的替代物线索
+        if (r.status == DynamicItemResolver.Status.SERVER_ONLY
+                || r.status == DynamicItemResolver.Status.SERVER_ONLY_NO_FALLBACK) {
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.SERVER_ONLY,
+                    r.fallback, -1, 0.2, false,
+                    r.fallback == null ? "服务端专有物品且无本地替代物"
+                            : "服务端专有物品；本地替代物 " + r.fallback + " 由同标签成员推断",
+                    1));
+            return out;
+        }
+        if (r.status == DynamicItemResolver.Status.UNKNOWN
+                || r.status == DynamicItemResolver.Status.NOT_SYNCED) {
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.UNRESOLVED,
+                    null, -1, 0.0, false, r.note, 1));
+            // 目录未同步时仍继续给版本化索引候选，便于离线诊断，但 confidence 压低
+        }
+
+        // 2) 实体掉落（含标签展开出的同族成员）
+        for (EntityDropIndex.Candidate c : EntityDropIndex.sourcesFor(norm)) {
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.ENTITY_DROP,
+                    c.entity, -1, c.confidence, false, c.note, 1));
+        }
+
+        // 3) 结构容器战利品：不破坏任何方块，只要版本化箱子战利品表里有该物品
+        for (VanillaDataPack.ChestLootRow chest : VanillaDataPack.get().chestsContaining(norm)) {
+            StructureProvenanceGuard.Verdict v = guard.mayLootContainer(
+                    "minecraft:" + chest.family, null, 0, 0, 0);
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.STRUCTURE_LOOT,
+                    chest.lootTable, -1, v.confidence, false,
+                    v.allowed ? "版本化容器战利品表证据；取容器不破坏结构本体" : v.reason, 1));
+        }
+
+        // 4) 结构内方块：必须经过坐标级 provenance 判定；拒绝也保留为可诊断候选
+        List<VanillaDataPack.StructureRow> structures =
+                VanillaDataPack.get().structuresContaining(norm);
+        List<StructureIndex.Location> positions = index.nearestContaining(norm);
+        for (StructureIndex.Location loc : positions) {
+            StructureProvenanceGuard.Verdict v;
+            if (loc.evidence == StructureIndex.Evidence.PRECISE_MARKER && loc.boundingBox != null) {
+                // 有包围盒时取盒心 Y 做坐标级判定（/locate 只给 X/Z 的场景不走这里）
+                int y = (loc.boundingBox[1] + loc.boundingBox[4]) / 2;
+                v = guard.mayHarvest(norm, null, loc.x, y, loc.z);
+            } else {
+                v = guard.mayHarvestByEvidence(norm, loc.structure, loc.distance, loc.evidence);
+            }
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.STRUCTURE_BLOCK,
+                    loc.structure, loc.distance, v.confidence, v.allowed,
+                    v.allowed ? v.reason : v.reason + " (" + loc.evidence + ")", 1));
+        }
+        if (positions.isEmpty() && !structures.isEmpty()) {
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.STRUCTURE_BLOCK,
+                    structures.get(0).structure, -1, VanillaDataPack.get().templateConfidence(norm),
+                    false, "只有模板 palette 证据、无坐标证据，禁止采结构方块", 1));
+        }
+
+        // 5) 世界自然采集：运行期注册表命中即给候选，但明确不进入结构包围盒
+        if (DynamicCatalogue.hasBlock(norm) || DynamicCatalogue.hasItem(norm)) {
+            out.add(new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.WORLD_GATHER,
+                    norm, -1, 0.4, false,
+                    "运行期注册表命中；采世界自然生成/掉落物，不进入结构包围盒", 1));
+        }
+
+        out.sort(Comparator.comparingDouble(AcquisitionPlan.Source::score));
+        return out;
+    }
+
+    /** 合成节点专用：给来源优先级最高、置信度随配方来源变化的 CRAFT 候选。 */
+    public AcquisitionPlan.Source craftSource(String recipeId, String outputId) {
+        double conf = DynamicCatalogue.source().hasTrustedIds() && recipeId != null ? 0.95 : 0.6;
+        return new AcquisitionPlan.Source(AcquisitionPlan.SourceKind.CRAFT,
+                recipeId, -1, conf, false,
+                "运行期配方快照来源=" + DynamicCatalogue.source()
+                        + (recipeId == null ? "（该来源不含可信配方 ID，不伪造）" : ""),
+                1);
+    }
+
+    /** 诊断用：某 ID 的结构近远判定与守卫状态。 */
+    public Map<String, Object> diagnose(String id) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        String norm = normalize(id);
+        out.put("id", norm);
+        out.put("sources", resolve(norm, 1).size());
+        out.put("nearStructure", guard.nearStructureWith(norm));
+        out.put("entitySources", EntityDropIndex.sourcesFor(norm).size());
+        out.put("chestLootTables", VanillaDataPack.get().chestsContaining(norm).size());
+        out.put("structureFamilies", VanillaDataPack.get().structuresContaining(norm).size());
+        out.put("tags", DynamicCraftHints.tagsOf(norm));
+        out.putAll(guard.diagnose());
+        return out;
+    }
+
+    private static String normalize(String id) {
+        if (id == null || id.isEmpty()) return "";
+        String body = id.startsWith("#") ? id.substring(1) : id;
+        if (!body.contains(":")) body = "minecraft:" + body;
+        return body.toLowerCase(java.util.Locale.ROOT);
+    }
+}

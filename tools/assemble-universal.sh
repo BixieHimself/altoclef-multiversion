@@ -143,6 +143,35 @@ else
   echo "  - 无离线保底目录 $FALLBACK_SRC（在线数据路径不受影响）"
 fi
 
+# ---- 3.6 版本化原版数据索引（可选）：tools/extract-vanilla-data.py 从本版本游戏 jar 抽取 ----
+# 内含 recipe / loot_table/entities / loot_table/chests / structure 模板 palette 的归一化索引，
+# 供获取计划层判定"这类结构可能含哪些方块""这东西能杀谁拿到""这东西在哪些箱子里"。
+# 缺索引不阻断打包，但 @get / @acquire 会如实报告 vanillaDataLoaded=false 并按保守默认不采结构方块。
+VANILLA_SRC="${VANILLA_DATA_DIR:-$STAGING/vanilla-data}"
+mkdir -p "$WORK/shell/vanilla-data"
+VANILLA_COUNT=0
+if [ -d "$VANILLA_SRC" ]; then
+  for f in "$VANILLA_SRC"/index-*.json "$VANILLA_SRC"/index.json; do
+    [ -s "$f" ] || continue
+    python3 - "$f" <<'PY' || { echo "::error::版本化数据索引格式错误 $f" >&2; exit 3; }
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+assert d.get("schema") == "altoclef-vanilla-data-1", "schema 不对"
+for k in ("recipes", "entityDrops", "chestLoot", "structures"):
+    assert isinstance(d.get(k, {}).get("rows"), list), f"缺 {k}.rows 数组"
+print("[assemble] vanilla-data %s: recipes=%d drops=%d chests=%d structures=%d mc=%s" % (
+    sys.argv[1].rsplit("/", 1)[-1], d["recipes"]["count"], d["entityDrops"]["count"],
+    d["chestLoot"]["count"], d["structures"]["count"], d.get("mc", "")))
+PY
+    cp -f "$f" "$WORK/shell/vanilla-data/$(basename "$f")"
+    echo "  + vanilla-data/$(basename "$f")"
+    VANILLA_COUNT=$((VANILLA_COUNT + 1))
+  done
+fi
+[ "$VANILLA_COUNT" -gt 0 ] \
+  && echo "  [vanilla-data] 共注入 $VANILLA_COUNT 份节点索引（运行期按节点选 index-<mc>.json）" \
+  || echo "  - 无版本化数据索引 $VANILLA_SRC（获取计划层将无模板/掉落/战利品证据）"
+
 # ---- 4. 重打包为单一交付 jar（确定性：固定时间戳与顺序）----
 if [ "$COMPLETE" = "true" ]; then
   FINAL="$DIST/altoclef-universal-$VERSION.jar"

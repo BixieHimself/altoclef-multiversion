@@ -134,6 +134,23 @@ has "$ROOT/preprocessor/src/main/kotlin/com/replaymod/gradle/preprocess/Preproce
   '!name.endsWith("Code")' || err "PreprocessPlugin 未把 mappings 限定到 code 任务"
 ok "构建门禁与预处理断言完成"
 
+# ---------------------------------------------------------------- 7.5 获取物品大升级层
+ACQ="$ROOT/src/main/java/adris/altoclef/multiversion/acquire"
+exists "$ACQ/AcquisitionPlanner.java"; exists "$ACQ/RecipeGraph.java"
+exists "$ACQ/StructureProvenanceGuard.java"; exists "$ACQ/VanillaDataPack.java"
+exists "$ROOT/tools/extract-vanilla-data.py"; exists "$ROOT/tools/verify-acquire.sh"
+has "$ROOT/src/main/java/adris/altoclef/commands/GetCommand.java" \
+  "new DynamicCountArg(\"count\", 1)" || err "@get 未升级为 <id> [count]"
+has "$ROOT/src/main/java/adris/altoclef/adapter/AdapterBase.java" \
+  "AcquisitionPlanner.install(" || err "启动链未安装获取计划层"
+has "$ROOT/tools/assemble-universal.sh" '$WORK/shell/vanilla-data/' \
+  || err "壳 jar 未注入版本化原版数据索引"
+has "$WF/universal.yml" "Gen vanilla-data index" || err "CI 未生成版本化索引"
+if grep -rnE '^[[:space:]]*import[[:space:]]+(net\.minecraft\.|baritone\.)' "$ACQ" --include=*.java >/dev/null 2>&1; then
+  err "获取计划层出现 MC/Baritone 编译期 import"
+fi
+ok "获取计划层接线断言完成"
+
 # ---------------------------------------------------------------- 8 节点表一致
 python3 - "$ROOT" <<'PY' || FAIL=1
 import json, re, sys, pathlib

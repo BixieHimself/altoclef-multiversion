@@ -138,6 +138,25 @@ jobs:
           done
           echo "保底清单数=$(find "$out" -name 'recipe-fallback-*.json' | wc -l)"
 
+      # 版本化原版数据索引：从各节点本地游戏 jar 抽 recipe / 实体战利品表 / 箱子战利品表 /
+      # 结构模板 palette，产出 index-<mc>.json，由 assemble-universal.sh 注入壳 jar。
+      # 这是"结构含哪些方块 / 这东西能杀谁拿到"的机器可读来源，不抄维基、不写死 ID。
+      - name: Gen vanilla-data index（按节点抽取，失败不阻断）
+        id: gen_vanilla_data
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          out="$PWD/build/universal-staging/vanilla-data"
+          mkdir -p "$out"
+          for node in 1.21.1 1.21.3 1.21.4 1.21.5 1.21.8 1.21.10 1.21.11 26.1 26.2 26.3; do
+            jar="$(find "$HOME/.gradle/caches" "$PWD/versions" "$PWD/node-dist" -maxdepth 9 -type f -name '*.jar' 2>/dev/null \
+                    | grep -F "$node" | grep -vE 'sources|javadoc|adapter|baritone|altoclef-universal' | head -1)"
+            if [ -z "$jar" ]; then echo "[$node] 未找到本地游戏 jar，跳过版本化索引"; continue; fi
+            python3 tools/extract-vanilla-data.py --jar "$jar" --mc "$node" --out-dir "$out" \
+              2>&1 | tee "diag/extract-vanilla-$node.log" || echo "::warning::[$node] 索引抽取失败"
+          done
+          echo "版本化索引数=$(find "$out" -name 'index-*.json' | wc -l)"
+
       - name: 3/3 assemble-universal.sh（产单一交付 jar）
         id: assemble
         continue-on-error: true
@@ -160,6 +179,9 @@ jobs:
           bash tools/verify-universal.sh --root "$PWD" --json diag/verify-universal.json \
             2>&1 | tee diag/verify-universal.log
           echo "verify-universal rc=${PIPESTATUS[0]}"
+          bash tools/verify-acquire.sh --root "$PWD" --json diag/verify-acquire.json \
+            2>&1 | tee diag/verify-acquire.log
+          echo "verify-acquire rc=${PIPESTATUS[0]}"
           python3 tools/gen-recipe-fallback.py --help 2>&1 | tee diag/gen-recipe-fallback-help.log
           echo "gen-recipe-fallback help rc=${PIPESTATUS[0]}"
           python3 - <<'PY' 2>&1 | tee diag/serverdata-contract.log

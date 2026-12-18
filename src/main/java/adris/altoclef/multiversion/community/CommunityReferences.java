@@ -72,38 +72,28 @@ public final class CommunityReferences {
                 "CostLedger", "https://wiki.3facfe.com/justenoughcalculation");
         add("EMI (Emi)", "MIT",
                 LicenseClass.COMPATIBLE,
-                "配方树展开到基础资源：跟随产物所属 mod 的配方、优先 crafting table、"
-                        + "不跟随循环/选矿/存储块解包、标签仅当全体成员都需合成才解析",
-                "渲染、书签、配方填充按钮、屏幕与按键",
+                "只跟随七类生产配方且优先 crafting table；配方 ID 含选矿/加工/解包形状时不跟随",
+                "渲染、书签、配方填充按钮、屏幕与按键；"
+                        + "未落地：跟随产物所属 mod 的配方、标签全体成员判定、催化剂只计一次",
                 "RecipeTreePolicy", "https://modrinth.com/mod/emi");
         add("minecraft-recipe-graph (Jacob-Lasky)", "开源仓库（许可证未逐字核实）",
                 LicenseClass.UNVERIFIED,
-                "按已有库存剪枝、矿石终止（矿是去挖不是去合成）、维度 .mca 作为可到达性证据、"
-                        + "分层 build/plan/have 三阶段",
-                "AE2 存档解析 Python 实现、HTML 视图",
+                "按真实已知集剪枝、矿石终止（矿是去挖不是去合成）、稳定排序的购物清单",
+                "AE2 存档解析 Python 实现、HTML 视图；未落地：DIM/region/*.mca 维度可达性证据",
                 "StockPruner", "https://github.com/Jacob-Lasky/minecraft-recipe-graph");
         add("Belfegor (whitepaper / ARCHITECTURE / COMMANDS)", "文档公开",
                 LicenseClass.UNVERIFIED,
-                "来源优先级链（已有库存→光标→掉落→潜影盒→容器→采集→合成→失败），"
-                        + "以阶段惩罚形式叠加到 SourceResolver 的打分",
+                "优先已知存储、破坏性来源重罚的阶段次序，以惩罚形式叠加到来源打分",
                 "UI、AI advisor、战斗/建造链、持久化 memory 文件",
                 "SourcePriority", "Belfegor whitepaper / ARCHITECTURE.md / COMMANDS.md");
 
         // ---- 世界扫描 / 缓存：Baritone 已是本仓既有依赖，只登记复用事实，不写第二套实现 ----
         add("Baritone (cabaletta) FasterWorldScanner / CachedWorld / MineProcess",
                 "LGPL-3.0 (以仓库 LICENSE 为准)", LicenseClass.WEAK_COPYLEFT,
-                "既有依赖直接提供 IWorldScanner.scanChunkRadius / repack / CachedWorld / MineProcess"
-                        + "（调色板 boolean[] O(1)、2-bit 分类、x>>9 换算、prune、过期、"
-                        + "blacklist/GoalComposite）；本仓不再写扫描规划类，只消费统一结果事件",
+                "既有依赖直接提供 IWorldScanner / CachedWorld / MineProcess；"
+                        + "本仓不写第二套扫描器，只消费统一结果事件",
                 "A* 寻路执行、破坏/放置方块、渲染；本仓不再写第二套扫描规划类；不复制源码",
                 "(既有 Baritone 依赖)", "https://deepwiki.com/cabaletta/baritone/7.3-block-filtering-and-searching");
-
-        add("Protected Structures / Structure Protection (SighFye)", "未逐字核实",
-                LicenseClass.UNVERIFIED,
-                "StructureStart.placeInChunk 时给每个实际生成方块打结构 ID、逐区块 compact bitmap 直接查表、"
-                        + "无 tick handler 无世界扫描、安装前已生成结构不可追溯",
-                "保护/拦截玩家破坏的玩法逻辑、Mod Menu 配置屏",
-                "ProvenanceBitmap", "https://mineuniverse.net/mod/protected-structures");
 
         // ---- 服务端下发 / 协议 / 双端 ----
 
@@ -141,10 +131,6 @@ public final class CommunityReferences {
     }
 
     private CommunityReferences() {
-    }
-
-    public static int count() {
-        return REFS.size();
     }
 
     public static List<Ref> byClass(LicenseClass cls) {

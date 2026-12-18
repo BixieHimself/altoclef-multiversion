@@ -1,10 +1,8 @@
 package adris.altoclef.multiversion.acquire;
 
-import adris.altoclef.multiversion.community.CommunityReferences;
 import adris.altoclef.multiversion.community.CostLedger;
 import adris.altoclef.multiversion.community.RecipeTreePolicy;
 import adris.altoclef.multiversion.community.SccSolver;
-import adris.altoclef.multiversion.community.StockPruner;
 import adris.altoclef.multiversion.serverdata.DynamicCatalogue;
 import adris.altoclef.multiversion.serverdata.DynamicCraftHints;
 import adris.altoclef.multiversion.serverdata.DynamicItemResolver;
@@ -111,7 +109,6 @@ public final class RecipeGraph {
         diagnostics.put("sccCyclic", scc.cyclic.size());
         diagnostics.put("sccMemo", scc.memoSize);
         diagnostics.put("sccTruncated", scc.truncated);
-        diagnostics.put("communityRefs", CommunityReferences.count());
         for (List<String> comp : scc.cyclic) {
             warnings.add("SCC 环成分量: " + comp);
         }
@@ -121,14 +118,6 @@ public final class RecipeGraph {
         diagnostics.put("nodes", nodes);
         diagnostics.put("truncated", truncatedCount);
         diagnostics.put("warnings", warnings.size());
-        // minecraft-recipe-graph 的 plan/have 口径：叶子按已知来源剪枝，矿石作为终止节点
-        StockPruner.Pruned pruned = StockPruner.prune(leafIds(root),
-                DynamicCatalogue.view().candidates());
-        diagnostics.put("shoppingList", StockPruner.shoppingList(pruned));
-        diagnostics.put("prunedByStock", pruned.satisfied.size());
-        diagnostics.put("oreTerminals", pruned.oreTerminals.size());
-        diagnostics.put("reachabilityPenalty",
-                StockPruner.reachabilityPenalty(DynamicCraftHints.tagIds()));
         return root;
     }
 
@@ -148,8 +137,8 @@ public final class RecipeGraph {
         return edges;
     }
 
-    /** 收集叶子 ID（供剪枝与购物清单，不改动步骤树）。 */
-    private static java.util.Set<String> leafIds(AcquisitionPlan.Step step) {
+    /** 收集叶子 ID（供规划层做库存剪枝，不改动步骤树）。 */
+    public static java.util.Set<String> leafIds(AcquisitionPlan.Step step) {
         java.util.Set<String> out = new LinkedHashSet<>();
         collectLeaves(step, out);
         return out;
@@ -190,10 +179,10 @@ public final class RecipeGraph {
                 return leaf(id, count, false, "所有候选配方原料均无法解析");
             }
             int perCraft = Math.max(1, chosen.outputCount());
-            // JEC 同形整数上取整（避免浮点），并由 CostLedger 统一硬上限与原料合计
-            int times = CostLedger.multiplier(count, perCraft);
+            // JEC 同形整数上取整（避免浮点），次数与硬上限统一由 CostLedger 给出
             CostLedger.Ledger ledger = CostLedger.settle(count, perCraft,
                     allSlots(chosen));
+            int times = ledger.craftTimes;
             diagnostics.put("costLedger", ledger.craftTimes);
             diagnostics.put("costSlots", ledger.slots);
             diagnostics.put("costTruncated", ledger.truncated);
@@ -325,8 +314,7 @@ public final class RecipeGraph {
                 continue;
             }
             // EMI 配方树口径：加工/选矿/解包形状不跟随，标签只在全体成员都需合成时解析
-            RecipeTreePolicy.Decision tree = RecipeTreePolicy.decide(
-                    e.type(), e.id(), e.outputId(), null, false, Set.of());
+            RecipeTreePolicy.Decision tree = RecipeTreePolicy.decide(e.type(), e.id());
             if (!tree.follow) {
                 warnings.add("配方树策略不跟随: " + e.outputId() + " / " + tree.reason);
                 continue;

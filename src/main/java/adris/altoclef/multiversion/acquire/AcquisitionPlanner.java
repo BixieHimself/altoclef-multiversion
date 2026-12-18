@@ -135,6 +135,15 @@ public final class AcquisitionPlanner {
         }
         warnings.addAll(graph.warnings());
         diag.putAll(graph.diagnostics());
+        // minecraft-recipe-graph 的 have 口径：剪枝用统一结果事件的真实已知集，
+        // 不能用 CatalogueView.candidates()（那是 tab 补全全集，会把所有叶子都误判为已有）。
+        adris.altoclef.multiversion.community.StockPruner.Pruned pruned =
+                adris.altoclef.multiversion.community.StockPruner.prune(
+                        RecipeGraph.leafIds(skeleton), resolver.knownIds());
+        diag.put("shoppingList",
+                adris.altoclef.multiversion.community.StockPruner.shoppingList(pruned));
+        diag.put("prunedByStock", pruned.satisfied.size());
+        diag.put("oreTerminals", pruned.oreTerminals.size());
 
         AcquisitionPlan.Step filled = fill(skeleton);
         RecipeSource src = DynamicCatalogue.source();
@@ -153,7 +162,7 @@ public final class AcquisitionPlanner {
             sources.add(resolver.craftSource(s.recipeId, s.id));
             // 合成节点也可以直接由实体/结构来源拿到成品，作为备选一起排序
             sources.addAll(resolver.resolve(s.id, s.count));
-            sources.sort(java.util.Comparator.comparingDouble(AcquisitionPlan.Source::score));
+            resolver.sortSources(sources);
         } else {
             sources = resolver.resolve(s.id, s.count);
         }
@@ -175,8 +184,6 @@ public final class AcquisitionPlanner {
         out.put("searchInvoker", invoker.diagnose());
         out.put("localSnapshots", localSnapshots.diagnose());
         out.put("community", adris.altoclef.multiversion.community.CommunityReferences.diagnose());
-        out.put("worldScan", "Baritone IWorldScanner/CachedWorld/MineProcess（既有依赖，本层不重复实现；"
-                + "只消费统一结果事件）");
         return out;
     }
 

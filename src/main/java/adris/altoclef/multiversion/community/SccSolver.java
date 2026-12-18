@@ -85,7 +85,11 @@ public final class SccSolver {
                     truncated = true;
                     break;
                 }
-                memo.computeIfAbsent(id, k -> localCost(k, new LinkedHashSet<>()));
+                // 不能用 computeIfAbsent：localCost 内部会 memo.put，
+                // 在 mapping function 里修改同一 HashMap 会抛 ConcurrentModificationException。
+                if (!memo.containsKey(id)) {
+                    memo.put(id, localCost(id, new LinkedHashSet<>()));
+                }
                 steps++;
             }
         }

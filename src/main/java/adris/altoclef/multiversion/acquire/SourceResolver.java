@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -24,7 +25,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *  - CRAFT：由 RecipeGraph 展开出的合成节点，本类只给叶子，不重复给；
  *  - SERVER_ONLY / UNRESOLVED：DynamicItemResolver 的明确结论，作为不可执行候选收尾。
  *
- * 排序即 AcquisitionPlan.Source.score()：破坏性来源加巨大惩罚，距离/置信度线性惩罚。
+ * 排序统一走 sortSources()：Source.score()（破坏性重罚、距离/置信度线性惩罚）
+ * 再叠加 SourcePriority 的阶段惩罚。
  * "结构很近就去采、很远就杀羊"不是 if-else 写死，而是距离进入 score 后的自然结果。
  *
  * 纯 JDK，编译进分片。
@@ -88,6 +90,11 @@ public final class SourceResolver {
     public int knownCountOf(String id) {
         Integer n = knownCount.get(normalize(id));
         return n == null ? 0 : n;
+    }
+
+    /** "世界里确实有"的 ID 集合：库存剪枝唯一可信的 have 来源（不是补全候选全集）。 */
+    public Set<String> knownIds() {
+        return new java.util.LinkedHashSet<>(knownCount.keySet());
     }
 
     public void clearKnown() {
@@ -175,12 +182,17 @@ public final class SourceResolver {
                     "运行期注册表命中；采世界自然生成/掉落物，不进入结构包围盒", 1));
         }
 
-        // 社区整合：Belfegor source priority 的阶段惩罚（不重复工作、优先已知存储、
-        // 破坏性来源重罚），叠加在原有距离/置信度打分之上。
-        out.sort(Comparator.comparingDouble((AcquisitionPlan.Source s) ->
-                s.score() + adris.altoclef.multiversion.community.SourcePriority.penalty(
-                        stageOf(s.kind), s.harvestAllowed)));
+        sortSources(out);
         return out;
+    }
+
+    /** 唯一的来源排序口径：leaf 与合成节点都走这里，避免两处打分漂移。 */
+    public void sortSources(List<AcquisitionPlan.Source> sources) {
+        if (sources == null) return;
+        // 社区整合：Belfegor source priority 阶段惩罚叠加在原有距离/置信度打分之上
+        sources.sort(Comparator.comparingDouble((AcquisitionPlan.Source s) ->
+                s.score() + adris.altoclef.multiversion.community.SourcePriority.penalty(
+                        stageOf(s.kind))));
     }
 
     private static adris.altoclef.multiversion.community.SourcePriority.Stage stageOf(

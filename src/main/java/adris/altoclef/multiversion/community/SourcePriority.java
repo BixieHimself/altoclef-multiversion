@@ -1,30 +1,24 @@
 package adris.altoclef.multiversion.community;
 
 /**
- * 来源优先级：整合 Belfegor 的 source priority 口径。
+ * 来源优先级：整合 Belfegor 的 source priority 口径中本仓真正落地的部分。
  *
- * Belfegor ARCHITECTURE.md 的优先级链：
- *   已在库存 → 恢复光标 → 附近掉落 → 已编目潜影盒 → 已知容器 → 采集/挖矿 → 合成/熔炼 → 失败/游走
- * 设计原则："不重复工作；优先已知存储；保持库存事务安全；只有存储没有才去采集/合成。"
+ * Belfegor ARCHITECTURE.md 的优先级链（已有库存 → 光标 → 掉落 → 潜影盒 → 容器 →
+ * 采集/挖矿 → 合成/熔炼 → 失败/游走），本仓落地为"优先已知存储、破坏性来源重罚"。
+ * 阶段次序与 AcquisitionPlan.SourceKind 的默认优先级一致，避免与 score() 的 ordinal 项反向拉扯。
  *
- * 本类把这条链固化为可查询的权重表供 SourceResolver 打分使用；
- * 不搬它的任务树、UI、AI advisor、战斗/建造链。许可证未逐字核实，按 UNVERIFIED 独立重写。
+ * 许可证未逐字核实，按 UNVERIFIED 独立重写。
  */
 public final class SourcePriority {
 
     public enum Stage {
         ALREADY_IN_INVENTORY(0),
-        CURSOR_RECOVERY(1),
-        NEARBY_DROPS(2),
-        CATALOGUED_SHULKER(3),
-        KNOWN_CONTAINER(4),
+        ENTITY_DROP(1),
+        STRUCTURE_LOOT(2),
+        CRAFT_PREREQUISITE(3),
+        STRUCTURE_BLOCK(4),
         GATHER_OR_MINE(5),
-        SMELT_OR_DIGEST(6),
-        CRAFT_PREREQUISITE(7),
-        ENTITY_DROP(8),
-        STRUCTURE_LOOT(9),
-        STRUCTURE_BLOCK(10),
-        FAIL_OR_WANDER(99);
+        FAIL_OR_WANDER(6);
 
         public final int rank;
 
@@ -36,11 +30,8 @@ public final class SourcePriority {
     private SourcePriority() {
     }
 
-    /** 把阶段序号映射成可加进 score 的惩罚；破坏性来源额外加罚，保证"宁可漏采不误挖"。 */
-    public static double penalty(Stage stage, boolean destructive) {
-        if (stage == null) return 100.0;
-        double base = stage.rank * 0.35;
-        if (destructive) base += 50.0;
-        return base;
+    /** 阶段惩罚，叠在 AcquisitionPlan.Source.score() 之上；破坏性重罚由 score() 自己处理。 */
+    public static double penalty(Stage stage) {
+        return (stage == null ? Stage.FAIL_OR_WANDER.rank : stage.rank) * 0.35;
     }
 }

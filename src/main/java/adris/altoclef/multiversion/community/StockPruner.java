@@ -8,17 +8,15 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * 库存剪枝与可到达性证据：整合 minecraft-recipe-graph 的 plan/have 口径。
+ * 库存剪枝：整合 minecraft-recipe-graph 的 plan/have 口径中本仓落地的部分。
  *
- * 上游 README 的关键取舍：
- *  - 展开整条配方链，但在"AE2 网络已有的原料"处停止（have 剪枝）；
- *  - 在"矿石"处停止——矿是去挖的，不是去合成的；用 pack 自己的 ore* 注册作为信号，
- *    使购物清单写成 "4 Sednanite Ore" 而不是一路展开到最小面值；
- *  - 用 DIM/region/*.mca 的存在作为"该维度真的去过/可到达"的证据，
- *    没去过的行星就按"一趟旅程"计价而不是按圆石计价。
+ *  - 展开整条配方链，在"世界里已知的原料"处停止（have 剪枝）；
+ *  - 在"矿石"处停止——矿是去挖的，不是去合成的；用 ID 形状（ore / raw_ / deepslate_）
+ *    作为信号，不写死具体矿名；
+ *  - 输出稳定排序的购物清单。
+ * 未落地：AE2 存档解析、DIM/region/*.mca 维度可达性证据、"一趟旅程"计价。
  *
- * 本仓对应：剪枝来源为运行期目录与统一搜索结果（不是 AE2 存档），
- * 维度证据为 StructureIndex 的坐标证据与玩家所在世界；一律不写死物品 ID。
+ * have 必须由调用方传入真实证据集（SourceResolver.knownIds），不能拿补全候选全集冒充。
  * 许可证：上游仓库许可证未逐字核实，按 UNVERIFIED 口径只采用机制、独立重写。
  */
 public final class StockPruner {
@@ -68,11 +66,6 @@ public final class StockPruner {
         String path = p.contains(":") ? p.substring(p.indexOf(':') + 1) : p;
         return path.contains("ore") || path.startsWith("raw_") || path.startsWith("deepslate_")
                 || path.endsWith("_ore");
-    }
-
-    /** 无维度证据时按"一趟旅程"计价：返回有限惩罚而不是把原料价压到 0。 */
-    public static double reachabilityPenalty(Set<String> dimensionEvidence) {
-        return dimensionEvidence == null || dimensionEvidence.isEmpty() ? 1000.0 : 0.0;
     }
 
     /** 稳定排序的购物清单输出（对应上游 "shopping list"）。 */

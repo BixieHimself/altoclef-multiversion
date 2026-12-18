@@ -12,6 +12,7 @@ import java.util.Map;
 import adris.altoclef.universal.probe.RecipeProbe;
 import adris.altoclef.universal.probe.ReflectNames;
 import adris.altoclef.universal.probe.RegistryProbe;
+import adris.altoclef.universal.probe.TagProbe;
 
 /**
  * 通用壳入口（fabric.mod.json entrypoints.main 指向本类）。
@@ -154,7 +155,8 @@ public final class UniversalEntrypoint implements ModInitializer {
                                                       String[] registryHolderCandidates,
                                                       String[] registryFieldNames,
                                                       String[] recipeContainerCandidates,
-                                                      String[] clientCandidates) {
+                                                      String[] clientCandidates,
+                                                      String[] tagAccessorNames) {
         if (recipeHolder == null) {
             recipeHolder = RecipeProbe.resolveHolder(clientCandidates);
         }
@@ -163,6 +165,13 @@ public final class UniversalEntrypoint implements ModInitializer {
                 RegistryProbe.enumerateFields(registryHolderCandidates, registryFieldNames);
         out.put("idsByKind", idsByKind);
         out.put("registryDiagnostics", RegistryProbe.fieldDiagnostics());
+
+        // 标签在服务端同步后重建：只按运行时发现的容器读，不写死任何标签 ID。
+        TagProbe.Result tags = TagProbe.enumerate(registryHolderCandidates, clientCandidates,
+                registryFieldNames, tagAccessorNames);
+        out.put("tagsByKind", tags.tagsByKind);
+        out.put("tagDiagnostics", tags.diagnostics);
+
         RecipeProbe.Result recipes = RecipeProbe.read(recipeHolder, trustedIds, recipeContainerCandidates);
         List<Map<String, Object>> rows = new java.util.ArrayList<>();
         for (RecipeProbe.Entry e : recipes.entries) {
@@ -176,6 +185,38 @@ public final class UniversalEntrypoint implements ModInitializer {
         out.put("trustedIds", recipes.trustedIds);
         out.put("recipeSource", recipes.source);
         out.put("recipeDiagnostics", recipes.diagnostics);
+
+        // 服务端专有物品推断：标签成员与配方原料里出现、但本地物品注册表里不存在的 ID。
+        // 完全由运行时数据求差集得到，不写死任何 ID；替代物取同一标签内第一个本地存在的成员。
+        java.util.Set<String> localItems = idsByKind.getOrDefault("item", java.util.Set.of());
+        java.util.Set<String> referenced = new java.util.LinkedHashSet<>();
+        for (Map<String, java.util.List<String>> kind : tags.tagsByKind.values()) {
+            for (java.util.List<String> members : kind.values()) {
+                referenced.addAll(members);
+            }
+        }
+        for (RecipeProbe.Entry e : recipes.entries) {
+            referenced.addAll(e.ingredients);
+        }
+        java.util.Set<String> serverItems = new java.util.LinkedHashSet<>(referenced);
+        serverItems.removeAll(localItems);
+        java.util.Map<String, String> fallback = new LinkedHashMap<>();
+        for (String missing : serverItems) {
+            for (Map<String, java.util.List<String>> kind : tags.tagsByKind.values()) {
+                for (java.util.List<String> members : kind.values()) {
+                    if (!members.contains(missing)) continue;
+                    for (String candidate : members) {
+                        if (localItems.contains(candidate)) {
+                            fallback.putIfAbsent(missing, candidate);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        out.put("serverItemIds", serverItems);
+        out.put("itemFallback", fallback);
+        out.put("localItemCount", localItems.size());
         return out;
     }
 

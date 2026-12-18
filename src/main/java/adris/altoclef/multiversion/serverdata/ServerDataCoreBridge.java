@@ -55,6 +55,11 @@ public final class ServerDataCoreBridge {
             log("动态目录挂载失败", t);
         }
         try {
+            DynamicCraftHints.install();
+        } catch (Throwable t) {
+            log("字符串级动态目录索引挂载失败", t);
+        }
+        try {
             ServerDataEvents.onRecipesUpdated(ServerDataCoreBridge::onRecipes);
         } catch (Throwable t) {
             log("订阅 recipes 失败", t);
@@ -157,6 +162,11 @@ public final class ServerDataCoreBridge {
             DynamicCatalogue.clear();
         } catch (Throwable t) {
             log("动态目录清理失败", t);
+        }
+        try {
+            DynamicCraftHints.clear();
+        } catch (Throwable t) {
+            log("字符串级索引清理失败", t);
         }
     }
 

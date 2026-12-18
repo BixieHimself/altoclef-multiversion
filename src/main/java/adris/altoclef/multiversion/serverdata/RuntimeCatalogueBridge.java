@@ -26,10 +26,18 @@ public final class RuntimeCatalogueBridge {
             "ITEM", "BLOCK", "FLUID", "ENTITY_TYPE", "DATA_COMPONENT_TYPE"
     };
 
+    /** 标签容器访问方法名候选，与壳侧 TagProbe 的逐候选发现一致。 */
+    private static final String[] TAG_ACCESSORS = {
+            "getTags", "tags", "getTagMap", "getEntries", "getTagKeys",
+            "streamTags", "getTagEntries", "getBindings"
+    };
+
     /** 最近一次采集所用的候选，供 JOIN/重连后无参重采（进服后注册表与配方容器才完整）。 */
     private static volatile String[] lastRegistryHolders;
     private static volatile String[] lastRecipeContainers;
     private static volatile String[] lastClientCandidates;
+    /** 最近一次采集的结构化诊断，供 @shelldiag / @catalog diag 直接读取（不触发新采集）。 */
+    private static volatile Map<String, Object> lastDiagnostics = Map.of();
 
     private RuntimeCatalogueBridge() {
     }
@@ -61,12 +69,13 @@ public final class RuntimeCatalogueBridge {
                     RuntimeCatalogueBridge.class.getClassLoader());
             Method m = entry.getMethod("catalogSnapshot",
                     Object.class, boolean.class,
-                    String[].class, String[].class, String[].class, String[].class);
+                    String[].class, String[].class, String[].class, String[].class, String[].class);
             Object raw = m.invoke(null, null, trustedIds,
                     registryHolders == null ? new String[0] : registryHolders,
                     REGISTRY_FIELDS,
                     recipeContainers == null ? new String[0] : recipeContainers,
-                    clientCandidates == null ? new String[0] : clientCandidates);
+                    clientCandidates == null ? new String[0] : clientCandidates,
+                    TAG_ACCESSORS);
             if (!(raw instanceof Map<?, ?> map)) {
                 diag.put("error", "壳返回非 Map: " + (raw == null ? "null" : raw.getClass().getName()));
                 return diag;
@@ -76,13 +85,63 @@ public final class RuntimeCatalogueBridge {
                 if (e.getKey() instanceof String k) catalog.put(k, e.getValue());
             }
             ServerDataEvents.runtimeCatalogueArrived(catalog);
+
+            // 标签：JOIN 之前由 ServerDataEvents.tagsArrived 缓存为 pendingTags，joined() 重放；
+            // JOIN 之后直接 publishTags 并触发 TAGS_UPDATED。不写死任何标签 ID。
+            Object rawTags = catalog.get("tagsByKind");
+            if (rawTags instanceof Map<?, ?> kinds) {
+                Map<String, Map<String, java.util.List<String>>> typed = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : kinds.entrySet()) {
+                    if (!(e.getKey() instanceof String kind)
+                            || !(e.getValue() instanceof Map<?, ?> tags)) continue;
+                    Map<String, java.util.List<String>> inner = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> t : tags.entrySet()) {
+                        if (!(t.getKey() instanceof String tag)
+                                || !(t.getValue() instanceof java.util.Collection<?> members)) continue;
+                        java.util.List<String> ids = new java.util.ArrayList<>();
+                        for (Object v : members) {
+                            if (v instanceof CharSequence s && !s.isEmpty()) ids.add(s.toString());
+                        }
+                        inner.put(tag, ids);
+                    }
+                    typed.put(kind, inner);
+                }
+                ServerDataEvents.tagsArrived(typed);
+                diag.put("tagKinds", typed.size());
+            }
+
+            // 服务端专有物品：运行时求差集得到，替代物取同标签内本地存在的成员。
+            Object rawIds = catalog.get("serverItemIds");
+            Object rawFallback = catalog.get("itemFallback");
+            java.util.Set<String> serverIds = new java.util.LinkedHashSet<>();
+            if (rawIds instanceof java.util.Collection<?> col) {
+                for (Object o : col) {
+                    if (o instanceof CharSequence s && !s.isEmpty()) serverIds.add(s.toString());
+                }
+            }
+            Map<String, String> fallback = new LinkedHashMap<>();
+            if (rawFallback instanceof Map<?, ?> fm) {
+                for (Map.Entry<?, ?> e : fm.entrySet()) {
+                    if (e.getKey() instanceof CharSequence k && e.getValue() instanceof CharSequence v) {
+                        fallback.put(k.toString(), v.toString());
+                    }
+                }
+            }
+            if (!serverIds.isEmpty() || !fallback.isEmpty()) {
+                ServerDataEvents.serverItemsArrived(serverIds, fallback);
+            }
+            diag.put("serverItemIds", serverIds.size());
+            diag.put("itemFallback", fallback.size());
+
             Object ids = catalog.get("idsByKind");
             Object recipes = catalog.get("recipes");
             diag.put("kinds", ids instanceof Map<?, ?> mm ? mm.size() : 0);
             diag.put("recipes", recipes instanceof java.util.List<?> l ? l.size() : 0);
             diag.put("registryDiagnostics", catalog.get("registryDiagnostics"));
+            diag.put("tagDiagnostics", catalog.get("tagDiagnostics"));
             diag.put("recipeDiagnostics", catalog.get("recipeDiagnostics"));
-            return diag;
+            lastDiagnostics = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(diag));
+            return lastDiagnostics;
         } catch (ClassNotFoundException e) {
             diag.put("error", "壳入口不可用（非通用壳启动？）: " + e);
         } catch (NoSuchMethodException e) {
@@ -92,6 +151,11 @@ public final class RuntimeCatalogueBridge {
         }
         System.err.println("[serverdata][runtime-catalogue] " + diag);
         return diag;
+    }
+
+    /** 最近一次采集诊断（kinds / recipes / tagKinds / serverItemIds / 三份子诊断）。 */
+    public static Map<String, Object> lastDiagnostics() {
+        return lastDiagnostics;
     }
 
     /**

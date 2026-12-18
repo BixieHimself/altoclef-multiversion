@@ -21,10 +21,10 @@ public final class RecipesUpdatedEvent {
     /** 与 snapshot.generation() 同值，便于订阅者快速判重。 */
     public final long generation;
 
-    /** VANILLA_BOOK / FABRIC_SYNC / FALLBACK_JSON / NONE。 */
+    /** VANILLA_BOOK / FABRIC_SYNC / FALLBACK_JSON / RUNTIME_PROBE / NONE。 */
     public final RecipeSource source;
 
-    /** 触发来源："vanilla" 或 "fabric:recipe_sync"。 */
+    /** 触发来源："vanilla" / "fabric:recipe_sync" / "fallback_json" / "runtime_probe" / "none"。 */
     public final String trigger;
 
     public RecipesUpdatedEvent(ServerDataSnapshot snapshot, String trigger) {

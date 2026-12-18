@@ -62,6 +62,7 @@ fi
 SRV="$ROOT/src/main/java/adris/altoclef/multiversion/serverdata"
 JBR="$ROOT/src/main/java/adris/altoclef/multiversion/jeibridge"
 ADP="$ROOT/src/main/java/adris/altoclef/adapter"
+UNI="$ROOT/universal/src/main/java/adris/altoclef/universal"
 for f in RecipeSnapshotBuilder RegistrySnapshotBuilder ServerDataEvents ServerDataSnapshotStore; do
   [ -f "$SRV/$f.java" ] && ok "serverdata/$f.java" || err "缺失 serverdata/$f.java"
 done
@@ -196,7 +197,7 @@ else
 fi
 
 # ---------------------------------------------------------------- D 禁止项
-scan_dirs=("$SRV" "$JBR")
+scan_dirs=("$SRV" "$JBR" "$UNI")
 for d in "${scan_dirs[@]}"; do
   [ -d "$d" ] || continue
   while IFS= read -r hit; do

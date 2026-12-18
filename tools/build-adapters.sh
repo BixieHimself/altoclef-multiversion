@@ -19,6 +19,10 @@
 #               bash .github/scripts/collect-jar.sh --mc <node> --out <dist>（modern 自动加 --non-remap）。
 #   --offline-reuse 只查已有产物，不触发 gradle（默认即为只查；显式写出便于 CI 自述）。
 #   --require-all 缺任一节点即 exit 3（默认软失败，供「不完整包」流程使用）。
+#   --embed-baritone 把该节点 baritone-unoptimized-fabric-<node>.jar 合并进分片，使单个壳 jar
+#       自包含底座（源仓库 README 的「两个 jar」口径收成一份）。默认关闭以不改变既有 CI；
+#       开启后缺 baritone jar 只告警、不阻断分片收集，由 --require-all 决定是否升级为失败。
+#   --baritone-repo 覆盖 baritone jar 的查找根目录（默认 local-maven/cabaletta/baritone-unoptimized-fabric）。
 
 set -euo pipefail
 
@@ -30,6 +34,8 @@ DO_BUILD=0
 TARGET="all"
 BUILD_ARGS=""
 REQUIRE_ALL=0
+EMBED_BARITONE=0
+BARITONE_REPO=""
 MANIFEST_SRC="$ROOT/universal/src/main/resources/adapters/manifest.json"
 LOCK="$ROOT/.github/scripts/baritone-lock.json"
 ADAPTER_ROOT="adapters"
@@ -44,6 +50,8 @@ while [ $# -gt 0 ]; do
     --build-args) BUILD_ARGS="$2"; shift 2;;
     --target) TARGET="$2"; shift 2;;
     --require-all) REQUIRE_ALL=1; shift;;
+    --embed-baritone) EMBED_BARITONE=1; shift;;
+    --baritone-repo) BARITONE_REPO="$2"; shift 2;;
     --offline-reuse) shift;;
     -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0;;
     *) echo "unknown arg: $1" >&2; exit 2;;
@@ -116,6 +124,35 @@ for node in "${NODE_LIST[@]}"; do
   fi
   dst="$STAGING/$ADAPTER_ROOT/altoclef-adapter-$node.jar"
   cp -f "$src" "$dst"
+  if [ "$EMBED_BARITONE" -eq 1 ]; then
+    brepo="${BARITONE_REPO:-$ROOT/local-maven/cabaletta/baritone-unoptimized-fabric}"
+    bjar=""
+    # artifact 解包目录层级不固定（node-dist/baritone-<mc>/... 或 local-maven/.../<mc>/...），
+    # 故按节点名限定目录、按 artifactId 限定文件名递归找，排除 altoclef/adapter/sources/dev。
+    for base in "$brepo" "${DIST:-/nonexistent}"; do
+      [ -d "$base" ] || continue
+      # -path 用精确目录段 */$node/*：* 不跨 /，故 1.21.1 不会误配 1.21.10/1.21.11 的 artifact。
+      bjar="$(find "$base" -type f -name 'baritone*.jar' \
+        -path "*/$node/*" ! -name '*sources*' ! -name '*javadoc*' ! -name '*dev*' \
+        ! -name '*altoclef*' ! -name '*adapter*' 2>/dev/null | sort | head -1)"
+      [ -n "$bjar" ] && break
+      # artifact 解包后可能没有独立版本目录，退化为文件名带精确 -<node>.jar。
+      bjar="$(find "$base" -type f -name "baritone*-$node.jar" \
+        ! -name '*sources*' ! -name '*javadoc*' ! -name '*dev*' \
+        ! -name '*altoclef*' ! -name '*adapter*' 2>/dev/null | sort | head -1)"
+      [ -n "$bjar" ] && break
+    done
+    if [ -n "$bjar" ]; then
+      if python3 "$ROOT/tools/embed-baritone.py" --adapter "$dst" --baritone "$bjar" \
+          --out "$dst" --json "$STAGING/embed-$node.json"; then
+        echo "[$node] 底座已内嵌: $bjar"
+      else
+        echo "::warning::[$node] 底座内嵌失败，分片保持原样（运行时可能缺 baritone.**）" >&2
+      fi
+    else
+      echo "::warning::[$node] 未找到 baritone jar（已试 $brepo/$node/ 与 dist），分片未内嵌底座" >&2
+    fi
+  fi
   sum="$(sha256sum "$dst" | awk '{print $1}')"
   OK_NODES+=("$node")
   echo "[$node] $src -> $dst  sha256=$sum"

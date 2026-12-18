@@ -4,6 +4,7 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.commandsystem.ArgParser;
 import adris.altoclef.commandsystem.Command;
 import adris.altoclef.commandsystem.exception.CommandException;
+import adris.altoclef.multiversion.serverdata.RuntimeCatalogueBridge;
 
 import java.lang.reflect.Method;
 import java.util.Map;
@@ -44,7 +45,40 @@ public class ShellDiagCommand extends Command {
             mod.log("壳诊断失败: " + t.getClass().getSimpleName()
                     + (t.getMessage() == null ? "" : " " + t.getMessage()));
         }
+        try {
+            Map<String, Object> cat = RuntimeCatalogueBridge.lastDiagnostics();
+            if (cat.isEmpty()) {
+                mod.log("运行期目录尚未采集（启动期采集失败或未进服）。");
+            } else {
+                mod.log("运行期目录: kinds=" + cat.get("kinds")
+                        + " recipes=" + cat.get("recipes")
+                        + " tagKinds=" + cat.get("tagKinds")
+                        + " serverItemIds=" + cat.get("serverItemIds")
+                        + " fallbacks=" + cat.get("itemFallback"));
+                mod.log("注册表探测: " + brief(cat.get("registryDiagnostics"))
+                        + " 标签探测: " + brief(cat.get("tagDiagnostics"))
+                        + " 配方探测: " + brief(cat.get("recipeDiagnostics")));
+            }
+        } catch (Throwable t) {
+            mod.log("运行期目录诊断不可用: " + t.getClass().getSimpleName());
+        }
         finish();
+    }
+
+    /** 子诊断可能含长列表，只取计数/持有者/原因等短键，避免刷屏。 */
+    private String brief(Object raw) {
+        if (!(raw instanceof Map<?, ?> m)) return String.valueOf(raw);
+        StringBuilder sb = new StringBuilder();
+        for (String key : new String[]{"holder", "client", "owner", "reason", "method", "error", "usedAccessor@Minecraft"}) {
+            Object v = m.get(key);
+            if (v != null) sb.append(key).append('=').append(v).append(' ');
+        }
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            if (e.getKey() instanceof String k && (k.startsWith("count@") || k.startsWith("missing@"))) {
+                sb.append(k).append('=').append(e.getValue()).append(' ');
+            }
+        }
+        return sb.length() == 0 ? "{}" : sb.toString().trim();
     }
 
     /** names 诊断可能含长列表，只取计数与最近未命中，避免刷屏。 */

@@ -11,7 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
@@ -151,8 +153,14 @@ public final class AdapterLoader {
                     .normalize();
             Path jar = extractAndVerify(rv, entry, extractDir);
 
+            // 分片可能由 loom include / embed-baritone 带上 META-INF/jars/ 下的嵌套 jar；
+            // 自定义 ClassLoader 不走 Fabric Loader 的 nested-jar 发现，必须显式解压并纳入 URL，
+            // 否则分片第一次引用嵌套 jar 里的类就 NoClassDefFoundError。
+            List<URL> urls = new ArrayList<>();
+            urls.add(urlOf(jar));
+            urls.addAll(extractNestedJars(jar, extractDir));
             AdapterClassLoader cl = new AdapterClassLoader(
-                    new URL[]{urlOf(jar)}, AdapterLoader.class.getClassLoader(), rv, jar);
+                    urls.toArray(new URL[0]), AdapterLoader.class.getClassLoader(), rv, jar);
             Object instance = instantiate(cl, rv, entry);
 
             AdapterHandle h = new AdapterHandle(rv, entry, extractDir, cl, instance);
@@ -237,6 +245,48 @@ public final class AdapterLoader {
         } catch (IOException e) {
             throw new IllegalStateException("解压分片到 " + extractDir + " 失败", e);
         }
+    }
+
+    /**
+     * 把分片内 META-INF/jars/*.jar 解压到 .altoclef/adapters/<node>/nested/ 并转成 URL。
+     *
+     * 只认分片自身携带的嵌套 jar（与壳 manifest 的 sha256 校验同一份字节，不额外联网）；
+     * 单条损坏只跳过并记警告，不阻断分片装载；目录不存在时返回空列表。
+     */
+    private static List<URL> extractNestedJars(Path jar, Path extractDir) {
+        List<URL> out = new ArrayList<>();
+        Path nested = extractDir.resolve("nested");
+        try (ZipFile zf = new ZipFile(jar.toFile())) {
+            var it = zf.entries();
+            while (it.hasMoreElements()) {
+                ZipEntry ze = it.nextElement();
+                String n = ze.getName();
+                if (ze.isDirectory() || !n.startsWith("META-INF/jars/") || !n.endsWith(".jar")) continue;
+                String simple = n.substring(n.lastIndexOf('/') + 1);
+                if (simple.isEmpty() || simple.contains("..")) continue;
+                Path dst = nested.resolve(simple);
+                try (InputStream in = zf.getInputStream(ze)) {
+                    Files.createDirectories(nested);
+                    Files.copy(in, dst, StandardCopyOption.REPLACE_EXISTING);
+                }
+                if (Files.size(dst) == 0) {
+                    System.err.println("[AltoClef][shell] 忽略空的嵌套 jar: " + n);
+                    continue;
+                }
+                // 校验容器可打开，避免把 HTML/截断产物塞进 classpath。
+                try (ZipFile ignored = new ZipFile(dst.toFile())) {
+                    out.add(urlOf(dst));
+                } catch (ZipException e) {
+                    System.err.println("[AltoClef][shell] 忽略非法的嵌套 jar: " + n + "（" + e.getMessage() + "）");
+                }
+            }
+        } catch (IOException e) {
+            System.err.println("[AltoClef][shell] 读取分片嵌套 jar 失败（不影响分片自身）: " + e);
+        }
+        if (!out.isEmpty()) {
+            System.out.println("[AltoClef][shell] 已纳入 " + out.size() + " 个分片内嵌 jar 到隔离 ClassLoader");
+        }
+        return out;
     }
 
     private static Path writeTemp(byte[] bytes, RuntimeVersion rv) throws IOException {

@@ -90,6 +90,11 @@ jobs:
             --pattern 'altoclef-*' --dir node-dist 2>&1 | tee diag/download-nodes.log || {
             echo "::warning::artifact 下载失败/部分缺失，交由 build-adapters.sh --build 兜底" >&2
           }
+          # 同批 baritone-* artifacts 供 --embed-baritone 把底座并入分片，使单个壳 jar 自包含。
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'baritone-*' --dir node-dist 2>&1 | tee diag/download-baritone.log || {
+            echo "::warning::baritone artifact 下载失败/部分缺失，分片将退化为不含底座" >&2
+          }
           find node-dist -type f | sort | tee diag/node-dist-tree.log
 
       - name: 1/3 build-adapters.sh（收集 10 分片 + 实值 manifest）
@@ -98,7 +103,9 @@ jobs:
         run: |
           set -o pipefail
           args=(--root "$PWD" --staging "$PWD/build/universal-staging" --dist "$PWD/node-dist")
-          if [ ! -s node-dist-tree.log ] || [ "$(find node-dist -name '*.jar' 2>/dev/null | wc -l)" -lt 10 ]; then
+          args+=(--embed-baritone --baritone-repo "$PWD/node-dist")
+          # 只数 altoclef 分片，不能把同目录的 baritone jar 计入（否则会误判 10 分片齐全而跳过 --build）。
+          if [ ! -s node-dist-tree.log ] || [ "$(find node-dist -type f -name 'altoclef-*.jar' 2>/dev/null | wc -l)" -lt 10 ]; then
             args+=(--build)   # 只调现有 :<node>:build + collect-jar.sh，不新写构建逻辑
           fi
           [ "${{ inputs.allow_incomplete }}" = "true" ] || args+=(--require-all)

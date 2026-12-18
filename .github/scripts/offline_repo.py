@@ -79,6 +79,9 @@ def txt(node: ET.Element | None, name: str) -> str:
     if node is None:
         return ""
     el = node.find(NS + name)
+    if el is None:
+        # 2009 年代的老 POM 不带 xmlns（如 javax.inject:1、oro:2.0.8），回退无命名空间查找
+        el = node.find(name)
     return (el.text or "").strip() if el is not None else ""
 
 

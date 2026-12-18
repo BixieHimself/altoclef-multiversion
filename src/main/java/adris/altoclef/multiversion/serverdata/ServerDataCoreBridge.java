@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 门面/分片/网络线程，也不写死任何物品、方块或配方 ID。
  *
  * 触发链：
+ *   客户端本地 ResourceManager 重建 RecipeManager -> ClientRecipeIndex -> fallbackArrived(LOCAL_INDEX)
  *   vanilla 配方包 / fabric:recipe_sync -> ServerDataEvents.recipesArrived/fabricRecipesArrived
  *     -> onRecipesUpdated      -> EventBus.publish(RecipesUpdatedEvent)
  *   标签包（configuration/play）      -> onTagsUpdated  -> EventBus.publish(TagsUpdatedEvent)
@@ -90,6 +91,8 @@ public final class ServerDataCoreBridge {
             ServerDataEvents.onReady(() -> {
                 phase = "play";
                 refreshPlayerPosition();
+                // JOIN 后客户端 level 就绪，本地全量配方索引此时才有真实上下文可重建
+                adris.altoclef.multiversion.acquire.ClientRecipeIndex.onResourcesReloaded();
             });
         } catch (Throwable t) {
             log("订阅 ready 失败", t);
@@ -98,6 +101,7 @@ public final class ServerDataCoreBridge {
             ServerDataEvents.onDisconnect(() -> {
                 phase = "configuration";
                 reset();
+                adris.altoclef.multiversion.acquire.ClientRecipeIndex.invalidate();
                 try {
                     adris.altoclef.multiversion.acquire.AcquisitionPlanner p =
                             adris.altoclef.multiversion.acquire.AcquisitionPlanner.get();
@@ -229,6 +233,8 @@ public final class ServerDataCoreBridge {
         installContainerSnapshotBridge(cl);
         probeServerSearchChannel(cl);
         refreshPlayerPosition();
+        // 客户端本地全量配方索引：不依赖服务端下发、不依赖配方书解锁
+        adris.altoclef.multiversion.acquire.ClientRecipeIndex.install(cl);
     }
 
     private static volatile int[] lastInteractPos;

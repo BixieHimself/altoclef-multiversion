@@ -233,7 +233,19 @@ public final class RecipeGraph {
                 .thenComparingInt(e -> ingredientScore(e, path))
                 .thenComparingInt(e -> e.ingredientIds().size() + e.unresolvedIngredients().size())
                 .thenComparing(e -> String.valueOf(e.id())));
+        // 逆向所得的两条真实约束：原料含产物本身的配方会形成无意义自循环；
+        // 多配方按"原料集合签名"去重（而非按配方 ID），避免同一份原料需求被重复展开。
+        List<RecipeEntry> candidates = new ArrayList<>();
+        Set<String> seenSignatures = new LinkedHashSet<>();
         for (RecipeEntry e : sorted) {
+            if (ClientRecipeIndex.recycles(e)) {
+                warnings.add("跳过自循环配方: " + e.outputId());
+                continue;
+            }
+            if (!seenSignatures.add(ClientRecipeIndex.signature(e))) continue;
+            candidates.add(e);
+        }
+        for (RecipeEntry e : candidates) {
             boolean any = false;
             for (String raw : allSlots(e)) {
                 if (!alternativesOf(raw).ids.isEmpty()) {

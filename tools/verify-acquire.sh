@@ -131,6 +131,31 @@ has "$ACQ/SearchInvoker.java" "LGPL-3.0" || err "未注明参考来源许可证"
 has "$ACQ/SearchInvoker.java" "未复制其源码" || err "未声明独立重写（MIT 与 LGPL 不兼容）"
 ok "服务端下发/客户端可用双路径断言完成"
 
+# ---- 7.6 客户端本地全量配方索引（Recipe-search 逆向所得机制，交互/高亮一概不搬）
+exists "$ACQ/ClientRecipeIndex.java"
+for f in ClientRecipeIndex; do exists "$ACQ/$f.java"; done
+has "$ACQ/ClientRecipeIndex.java" "getSingleplayerServer" || err "缺单机 manager 复用"
+has "$ACQ/ClientRecipeIndex.java" "\"prepare\"" || err "缺本地 RecipeManager 重建"
+has "$ACQ/ClientRecipeIndex.java" "finalizeRecipeLoading" || err "缺 finalizeRecipeLoading"
+has "$ACQ/ClientRecipeIndex.java" "PRODUCTION_TYPES" || err "缺七类生产配方白名单"
+has "$ACQ/ClientRecipeIndex.java" "placementInfo" || err "原料未走 placementInfo"
+has "$ACQ/ClientRecipeIndex.java" "resolveForStacks" || err "产物未走 display 解析"
+has "$ACQ/ClientRecipeIndex.java" "recycles" || err "缺自循环排除"
+has "$ACQ/ClientRecipeIndex.java" "signature" || err "缺原料签名去重"
+has "$ACQ/ClientRecipeIndex.java" "searchByScore" || err "缺名称打分搜索"
+has "$ACQ/ClientRecipeIndex.java" "onResourcesReloaded" || err "缺资源重载 epoch 失效"
+has "$ACQ/ClientRecipeIndex.java" "installReloadListener" || err "缺资源重载监听器"
+has "$ACQ/ClientRecipeIndex.java" "LOCAL_INDEX" || err "未回灌 LOCAL_INDEX 来源"
+has "$ACQ/ClientRecipeIndex.java" "未复制其源码" || err "未声明独立重写"
+has "$ROOT/universal/src/main/java/adris/altoclef/universal/facade/RecipeSnapshotApi.java" "LOCAL_INDEX" \
+  || err "门面枚举缺 LOCAL_INDEX"
+has "$ACQ/RecipeGraph.java" "ClientRecipeIndex.recycles" || err "配方图未排除自循环"
+has "$ACQ/RecipeGraph.java" "seenSignatures" || err "配方图未做签名去重"
+has "$BRIDGE" "ClientRecipeIndex.install" || err "启动链未挂载本地索引"
+has "$BRIDGE" "ClientRecipeIndex.invalidate" || err "断线未失效本地索引"
+has "$ACQ/ClientRecipeIndex.java" "没有按键" || err "未声明不搬交互/高亮特性"
+ok "客户端本地全量配方索引断言完成"
+
 # ---- 8 零写死 ID / 零跨映射域引用（acquire 层）
 if grep -rnE '^[[:space:]]*import[[:space:]]+(net\.minecraft\.|baritone\.)' "$ACQ" --include=*.java >/dev/null 2>&1; then
   err "acquire 层出现 MC/Baritone 编译期 import"

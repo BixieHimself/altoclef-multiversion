@@ -1,0 +1,39 @@
+name: fetch-modrinth-jar
+on:
+  workflow_dispatch:
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Modrinth metadata and jar
+        run: |
+          set -e
+          mkdir -p out
+          curl -sS "https://api.modrinth.com/v2/project/cLfczdUw/version" -o out/versions.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open('out/versions.json'))
+          for v in d:
+              if '26.2' in v.get('game_versions',[]) and 'fabric' in v.get('loaders',[]):
+                  for f in v['files']:
+                      open('out/download_url.txt','w').write(f['url'])
+                      print(f['url'])
+                      raise SystemExit
+          PY
+          curl -fL --retry 3 -o out/recipe-search.jar "$(cat out/download_url.txt)"
+          file out/recipe-search.jar
+          sha256sum out/recipe-search.jar
+          unzip -l out/recipe-search.jar > out/jar-listing.txt
+          head -150 out/jar-listing.txt
+      - name: Decompile with CFR
+        run: |
+          set -e
+          curl -sSL -o out/cfr.jar "https://repo1.maven.org/maven2/org/benf/cfr/0.152/cfr-0.152.jar"
+          java -jar out/cfr.jar out/recipe-search.jar --outputdir out/src --comments false 2> out/cfr.log || true
+          find out/src -name '*.java' | wc -l
+          find out/src -name '*.java' | sort > out/decompiled-files.txt
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: recipe-search-reverse
+          path: out/

@@ -95,26 +95,26 @@ public final class CommunityReferences {
                 "等价交换玩法与全部游戏内容",
                 "RecipeTreePolicy", "https://aliyounes.dev/work/eternal-exchange");
 
-        // ---- 世界扫描 / 缓存 / 结构证据 ----
+        // ---- 世界扫描 / 缓存：Baritone 已是本仓既有依赖，只登记复用事实，不写第二套实现 ----
         add("Baritone (cabaletta) FasterWorldScanner / CachedWorld / MineProcess",
                 "LGPL-3.0 (以仓库 LICENSE 为准)", LicenseClass.WEAK_COPYLEFT,
-                "调色板 boolean[] O(1) 命中、全局调色板映射、2-bit 区块分类、"
-                        + "regionX=x>>9 与 (x>>4)&31 坐标换算、repack 半径、prune 距离、"
-                        + "区块过期、blacklist/knownOreLocations/GoalComposite",
-                "A* 寻路执行、破坏/放置方块、渲染；不复制源码",
-                "ChunkScanPlan", "https://deepwiki.com/cabaletta/baritone/7.3-block-filtering-and-searching");
+                "既有依赖直接提供 IWorldScanner.scanChunkRadius / repack / CachedWorld / MineProcess"
+                        + "（调色板 boolean[] O(1)、2-bit 分类、x>>9 换算、prune、过期、"
+                        + "blacklist/GoalComposite）；本仓不再写扫描规划类，只消费统一结果事件",
+                "A* 寻路执行、破坏/放置方块、渲染；本仓不再写第二套扫描规划类；不复制源码",
+                "(既有 Baritone 依赖)", "https://deepwiki.com/cabaletta/baritone/7.3-block-filtering-and-searching");
         add("Baritone Pathing features", "LGPL-3.0 (以仓库 LICENSE 为准)",
                 LicenseClass.WEAK_COPYLEFT,
-                "增量代价回退选段、最小改进重传播阈值 0.01 tick、"
-                        + "回溯代价偏好、blockBreakAdditionalPenalty 与 blocksToAvoidBreaking",
-                "路径执行器本体；不复制源码",
-                "ChunkScanPlan", "Baritone Pathing features 文档");
+                "既有 Baritone 依赖提供的增量代价回退选段、0.01 tick 最小改进重传播阈值、"
+                        + "回溯代价偏好、blockBreakAdditionalPenalty 与 blocksToAvoidBreaking 口径",
+                "路径执行器本体；本层只引用其结论做来源打分，不实现寻路；不复制源码",
+                "(既有 Baritone 依赖)", "Baritone Pathing features 文档");
         add("Wurst Search (ChunkSearcherCoordinator)", "GPL-3.0 (Wurst 系)",
                 LicenseClass.STRONG_COPYLEFT,
-                "每区块一个搜索器 + 线程池、按目标方块/维度差异与区块更新做增量替换、"
-                        + "只用客户端已加载区块数据不额外发包",
-                "渲染高亮、客户端模块体系；任何源码复制",
-                "ChunkScanPlan", "https://github.com/Wurst-Imperium/Wurst7 (Search / ChunkSearcherCoordinator)");
+                "仅作机制对照：每区块搜索器 + 线程池增量替换、只读客户端已加载区块不额外发包；"
+                        + "该能力已由既有 Baritone 依赖覆盖，本仓不落地实现",
+                "渲染高亮、客户端模块体系；不落地实现；任何源码复制",
+                "(不落地：Baritone 已覆盖)", "https://github.com/Wurst-Imperium/Wurst7 (Search / ChunkSearcherCoordinator)");
         add("Protected Structures / Structure Protection (SighFye)", "未逐字核实",
                 LicenseClass.UNVERIFIED,
                 "StructureStart.placeInChunk 时给每个实际生成方块打结构 ID、逐区块 compact bitmap 直接查表、"

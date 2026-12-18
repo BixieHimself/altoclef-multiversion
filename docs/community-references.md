@@ -9,6 +9,9 @@
 
 共 **21** 条引用。
 
+> 注：世界扫描/缓存由**既有 Baritone 依赖**直接提供（`IWorldScanner` / `CachedWorld` /
+> `MineProcess`），本仓不写第二套扫描器，只消费统一结果事件；相关条目仅登记复用事实。
+
 ## 1. AE2CraftingPlanImprove (Circulate233, 上游 AE2-Supergiant)
 - 许可证：LGPL-3.0 (AE2 系)（WEAK_COPYLEFT）
 - 采用：图建模 + Tarjan SCC 求解递归配方 + 分支 memo；43s→80ms→<20ms 的重复模拟消除
@@ -60,23 +63,23 @@
 
 ## 8. Baritone (cabaletta) FasterWorldScanner / CachedWorld / MineProcess
 - 许可证：LGPL-3.0 (以仓库 LICENSE 为准)（WEAK_COPYLEFT）
-- 采用：调色板 boolean[] O(1) 命中、全局调色板映射、2-bit 区块分类、 regionX=x>>9 与 (x>>4)&31 坐标换算、repack 半径、prune 距离、 区块过期、blacklist/knownOreLocations/GoalComposite
-- 不采用：A* 寻路执行、破坏/放置方块、渲染；不复制源码
-- 落地：`ChunkScanPlan`
+- 采用：既有依赖直接提供 IWorldScanner.scanChunkRadius / repack / CachedWorld / MineProcess （调色板 boolean[] O(1)、2-bit 分类、x>>9 换算、prune、过期、 blacklist/GoalComposite）；本仓不再写扫描规划类，只消费统一结果事件
+- 不采用：A* 寻路执行、破坏/放置方块、渲染；本仓不再写第二套扫描规划类；不复制源码
+- 落地：`(既有 Baritone 依赖)`
 - 出处：https://deepwiki.com/cabaletta/baritone/7.3-block-filtering-and-searching
 
 ## 9. Baritone Pathing features
 - 许可证：LGPL-3.0 (以仓库 LICENSE 为准)（WEAK_COPYLEFT）
-- 采用：增量代价回退选段、最小改进重传播阈值 0.01 tick、 回溯代价偏好、blockBreakAdditionalPenalty 与 blocksToAvoidBreaking
-- 不采用：路径执行器本体；不复制源码
-- 落地：`ChunkScanPlan`
+- 采用：既有 Baritone 依赖提供的增量代价回退选段、0.01 tick 最小改进重传播阈值、 回溯代价偏好、blockBreakAdditionalPenalty 与 blocksToAvoidBreaking 口径
+- 不采用：路径执行器本体；本层只引用其结论做来源打分，不实现寻路；不复制源码
+- 落地：`(既有 Baritone 依赖)`
 - 出处：Baritone Pathing features 文档
 
 ## 10. Wurst Search (ChunkSearcherCoordinator)
 - 许可证：GPL-3.0 (Wurst 系)（STRONG_COPYLEFT）
-- 采用：每区块一个搜索器 + 线程池、按目标方块/维度差异与区块更新做增量替换、 只用客户端已加载区块数据不额外发包
-- 不采用：渲染高亮、客户端模块体系；任何源码复制
-- 落地：`ChunkScanPlan`
+- 采用：仅作机制对照：每区块搜索器 + 线程池增量替换、只读客户端已加载区块不额外发包； 该能力已由既有 Baritone 依赖覆盖，本仓不落地实现
+- 不采用：渲染高亮、客户端模块体系；不落地实现；任何源码复制
+- 落地：`(不落地：Baritone 已覆盖)`
 - 出处：https://github.com/Wurst-Imperium/Wurst7 (Search / ChunkSearcherCoordinator)
 
 ## 11. Protected Structures / Structure Protection (SighFye)
@@ -160,8 +163,9 @@
 - `RecipeGraph` → SccSolver / CostLedger / RecipeTreePolicy / StockPruner
 - `SourceResolver` → SourcePriority
 - `StructureProvenanceGuard` → ProvenanceBitmap / ServuxWire
-- `AcquisitionPlanner.diagnose` → CommunityReferences / SearchApiShape / ChunkScanPlan / LootTableShape / CommandShape / SourcePriority
+- `AcquisitionPlanner.diagnose` → CommunityReferences / SearchApiShape / LootTableShape / CommandShape / SourcePriority
 - `ClientRecipeIndex` → CommunityReferences（诊断计数）
+- **世界扫描** → 既有 Baritone 依赖（无本仓新增实现）
 
 ## 边界
 - 强/弱 copyleft 项目一律只采用机制并独立重写，未复制源码；GPL 预处理工具仅在构建期使用。

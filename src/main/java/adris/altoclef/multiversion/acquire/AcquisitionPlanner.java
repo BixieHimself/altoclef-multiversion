@@ -176,8 +176,8 @@ public final class AcquisitionPlanner {
         out.put("localSnapshots", localSnapshots.diagnose());
         out.put("community", adris.altoclef.multiversion.community.CommunityReferences.diagnose());
         out.put("searchApi", adris.altoclef.multiversion.community.SearchApiShape.diagnose());
-        out.put("chunkScan", adris.altoclef.multiversion.community.ChunkScanPlan.diagnose(
-                adris.altoclef.multiversion.community.ChunkScanPlan.plan(0, 0, 0, false, false), 0));
+        out.put("worldScan", "Baritone IWorldScanner/CachedWorld/MineProcess（既有依赖，本层不重复实现；"
+                + "只消费统一结果事件）");
         out.put("lootShape", adris.altoclef.multiversion.community.LootTableShape.diagnose());
         out.put("commandShape", adris.altoclef.multiversion.community.CommandShape.diagnose());
         out.put("sourcePriority", adris.altoclef.multiversion.community.SourcePriority.chain());

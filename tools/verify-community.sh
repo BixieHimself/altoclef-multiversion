@@ -71,10 +71,15 @@ PY
 ok "许可证纪律断言完成"
 
 # ---- 4 落地组件存在且纯 JDK
-for c in SccSolver CostLedger RecipeTreePolicy StockPruner SourcePriority ChunkScanPlan \
+for c in SccSolver CostLedger RecipeTreePolicy StockPruner SourcePriority \
          ProvenanceBitmap ServuxWire SearchApiShape LootTableShape CommandShape; do
   exists "$COM/$c.java"
 done
+# 世界扫描由既有 Baritone 依赖提供：不得在本仓再写第二套扫描规划/扫描器
+[ ! -f "$COM/ChunkScanPlan.java" ] || err "出现重复的世界扫描规划类（Baritone 已有）"
+if grep -rqE 'class .*(WorldScanner|ChunkScanPlan|ChunkSearcher)' "$COM" --include=*.java; then
+  err "community 层出现自建扫描器（应直接复用 Baritone）"
+else ok "世界扫描无重复实现（复用既有 Baritone 依赖）"; fi
 if grep -rnE '^[[:space:]]*import[[:space:]]+(net\.minecraft\.|baritone\.)' "$COM" --include=*.java >/dev/null 2>&1; then
   err "community 层出现 MC/Baritone 编译期 import"
 else ok "community 层纯 JDK"; fi
@@ -92,6 +97,7 @@ has "$ACQ/AcquisitionPlanner.java" "CommunityReferences.diagnose()"
 has "$ACQ/AcquisitionPlanner.java" "SearchApiShape.diagnose()"
 has "$ACQ/AcquisitionPlanner.java" "LootTableShape.diagnose()"
 has "$ACQ/AcquisitionPlanner.java" "CommandShape.diagnose()"
+has "$ACQ/AcquisitionPlanner.java" "Baritone IWorldScanner/CachedWorld/MineProcess"
 has "$ACQ/ClientRecipeIndex.java" "PRODUCTION_TYPES"
 has "$ACQ/ClientRecipeIndex.java" "CommunityReferences.count()"
 ok "接线断言完成"

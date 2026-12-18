@@ -332,6 +332,10 @@ jobs:
           if [ "$rc" -ne 0 ]; then
             echo "::error::legacy gradle tasks rc=$rc"
             echo "::error::stderr tail: $(tail -12 tasks.err | tr '\n' ' ' | cut -c1-800)"
+            # NoSuchMethodError 类故障需要完整堆栈定位调用者（哪个插件编译自旧 Gradle）
+            grep -aE "at (org\.gradle|com\.github|net\.fabricmc|org\.jetbrains|me\.fall)" tasks.err | head -40 | sed 's/^/STACK: /'
+            grep -aB2 "getIsolatedProjects\|NoSuchMethodError\|AbstractMethodError" tasks.err | head -30 | sed 's/^/STACKCTX: /'
+            tail -60 tasks.err | sed 's/^/ERRFULL: /' | cut -c1-400
             tail -40 tasks.txt
             exit 1
           fi
@@ -478,6 +482,10 @@ jobs:
           if [ "$rc" -ne 0 ]; then
             echo "::error::modern gradle tasks rc=$rc"
             echo "::error::stderr tail: $(tail -12 tasks.err | tr '\n' ' ' | cut -c1-800)"
+            # NoSuchMethodError 类故障需要完整堆栈定位调用者（哪个插件编译自旧 Gradle）
+            grep -aE "at (org\.gradle|com\.github|net\.fabricmc|org\.jetbrains|me\.fall)" tasks.err | head -40 | sed 's/^/STACK: /'
+            grep -aB2 "getIsolatedProjects\|NoSuchMethodError\|AbstractMethodError" tasks.err | head -30 | sed 's/^/STACKCTX: /'
+            tail -60 tasks.err | sed 's/^/ERRFULL: /' | cut -c1-400
             tail -40 tasks.txt
             exit 1
           fi

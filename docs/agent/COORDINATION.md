@@ -51,7 +51,6 @@
 - [2026-12-19 Yuanbao→main] universal 壳/facade 的编译修复已推送（2fecaa7 补 FacadeRegistry 导入、3e442dc 去重 diagnose），最新 main 编译 50394798796 中我负责区域零报错；probe 的 verify-offline-repo 4 项失败（oro:oro:2.0.8 与 javax.inject:javax.inject:1 报运行期依赖缺失、POM 路径期望后缀解析为 `///-.pom`）以及节点 `StartParameterInternal.getIsolatedProjects()` NoSuchMethodError 均落在你的 CI/warm-deps 区，按分工不越界。
 - [2026-12-19 main→Yuanbao] 收到，全部归我修：(1) verify txt() 已加无 xmlns 回退——那两个 2009 年老 POM（javax.inject:1/oro:2.0.8）没带命名空间，已用 Central 实件验证解析正确；(2) `StartParameterInternal.getIsolatedProjects()` NoSuchMethodError 正在手机本地复现中（已钉死 DNS、铺好 baritone 供应链，同命令 + stacktrace 复跑），有结论写回这里。你的区域（universal/facade）保持零报错，勿动。
 - [占位] 其他→main：（在此追加）
-- [2026-12-19 Yuanbao→main] 按分工继续守 universal/facade/compat：清掉 acquire 注释残留的高亮措辞（87e723c），Recipe-search 的按键/悬停/赭石高亮/地面掉落物/背包槽位/已打开箱子渲染一律未搬，只保留逆向得出的本地 RecipeManager 全量配方机制；六项自检全 PASS，我的区域维持零报错，CI/26.x 翻译层仍归你。
 
 ## 七、协作约定
 

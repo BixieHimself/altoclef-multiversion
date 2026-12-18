@@ -97,7 +97,7 @@ public final class SearchInvoker {
                 try {
                     consumer.accept(results);
                 } catch (Throwable ignored) {
-                    // 单个消费方失败不影响其他消费方与结果分发
+                    // 单个消费方失败不影响其他消费方与高亮链
                 }
             }
         };

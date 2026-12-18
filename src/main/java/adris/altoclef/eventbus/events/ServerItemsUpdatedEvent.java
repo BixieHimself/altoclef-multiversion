@@ -12,7 +12,8 @@ import java.util.Set;
  *
  * 由 ServerDataSnapshotStore.publishServerItems 派发 SERVER_ITEMS_UPDATED 后，经
  * ServerDataCoreBridge 转成核心事件；载荷与 TagsUpdatedEvent 同为 ServerDataSnapshot，
- * 但 generation 不变（只翻 serverItemIds / itemFallback 两个字段）。
+ * generation 按整表替换语义 +1（与 TagsUpdatedEvent 一致），但 recipes / tags / source 沿用上一代，
+ * 只有 serverItemIds / itemFallback 两个字段变化，因此订阅者不应把它当作新配方表。
  *
  * 只持有门面 DTO，不含任何 net.minecraft / baritone 类型；核心侧据此更新
  * DynamicCraftHints 的替代物索引，不需要认识网络线程或分片 ClassLoader。

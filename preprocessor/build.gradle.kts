@@ -47,6 +47,10 @@ tasks.withType<Test> {
 
 repositories {
     mavenLocal()
+    // warm-deps 预热产物（kotlin-analysis-api/mapping-io/asm 等）随 artifact 落在
+    // 主仓库根的 local-maven；放首位使 CI 不再直连 Maven Central 触发 429。
+    // （本地独立构建时该目录可能不存在，Gradle 会忽略空仓库，无害。）
+    maven { url = uri("${rootDir}/../local-maven") }
     mavenCentral()
     maven(url = "https://jitpack.io")
     maven(url = "https://maven.fabricmc.net")

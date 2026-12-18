@@ -13,6 +13,10 @@ group = "com.github.replaymod"
 version = "5755a0125325d9630aded76e539ad6d303742392"
 
 repositories {
+    // warm-deps 预热产物（kotlinx-coroutines/kotlin-analysis-api 等高频 429 受害者）
+    // 随 artifact 落在主仓库根 local-maven；放首位，CI 不再直连 Maven Central。
+    // 本地独立构建时该目录可能不存在，Gradle 忽略空仓库，无害。
+    maven { url = uri("${rootDir}/../local-maven") }
     mavenCentral()
     maven("https://repo.spongepowered.org/repository/maven-public/")
 }

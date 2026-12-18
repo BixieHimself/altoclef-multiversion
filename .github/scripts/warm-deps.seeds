@@ -16,3 +16,14 @@ at.yawk.lz4:lz4-java:1.10.1
 com.azure:azure-json:1.4.0
 com.github.oshi:oshi-core:6.9.0
 org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.8.0:portal
+# --- 收编复合构建（preprocessor/remap）的工具链闭包，防 429 反复---
+org.jetbrains.kotlin:kotlin-analysis-api:2.5.0-Beta2:portal
+org.jetbrains.kotlin:kotlin-analysis-api-implementation:2.5.0-Beta2:portal
+org.jetbrains.kotlin:kotlin-analysis-api-intellij-implementation-components:2.5.0-Beta2:portal
+org.jetbrains.kotlin:kotlin-stdlib:2.4.20
+org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20:portal
+org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.20:portal
+org.ow2.asm:asm:9.9.1
+org.ow2.asm:asm-tree:9.9.1
+net.fabricmc:mapping-io:0.6.1
+net.java.dev.jna:jna:5.10.0

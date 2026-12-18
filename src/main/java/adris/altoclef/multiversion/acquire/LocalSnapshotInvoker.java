@@ -85,7 +85,7 @@ public final class LocalSnapshotInvoker implements SearchInvoker.Invoker {
         return true;
     }
 
-    /** 容器被破坏/替换时移除快照，避免高亮已经不存在的箱子。 */
+    /** 容器被破坏/替换时移除快照，避免把已经不存在的容器算作可用来源。 */
     public void forget(String dimension, int x, int y, int z) {
         snapshots.remove(key(dimension, x, y, z));
     }

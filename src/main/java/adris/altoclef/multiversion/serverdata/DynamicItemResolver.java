@@ -3,7 +3,6 @@ package adris.altoclef.multiversion.serverdata;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +21,10 @@ import java.util.Set;
  *  3) 标签 ID（带 #）解析为标签，附带成员列表；
  *  4) 服务端专有物品：给出本地替代物（由运行期差集推断，不是写死别名表）；
  *  5) 多处命中返回 AMBIGUOUS 并列出候选，让调用方决定，绝不悄悄取第一个。
+ *
+ * 性能口径（本次优化）：全部查询走 CatalogueView 的倒排与有序前缀数组。
+ * 此前短名/前缀解析要三重遍历全表并逐项 pathOf+toLowerCase，tab 补全每次合并五张全表；
+ * 现在精确与短名 O(1)、前缀 O(log n + k)、补全直接返回缓存的不可变 List。
  *
  * 纯 JDK + 纯字符串，无 net.minecraft / baritone 编译期引用，任意线程可调（只读并发快照）。
  */
@@ -59,7 +62,8 @@ public final class DynamicItemResolver {
         Resolution(Status status, String id, List<String> candidates, String fallback, String note) {
             this.status = status;
             this.id = id;
-            this.candidates = Collections.unmodifiableList(new ArrayList<>(candidates));
+            this.candidates = candidates == null || candidates.isEmpty()
+                    ? List.of() : List.copyOf(candidates);
             this.fallback = fallback;
             this.note = note;
         }
@@ -92,38 +96,32 @@ public final class DynamicItemResolver {
         if (raw.isEmpty()) {
             return new Resolution(Status.UNKNOWN, "", List.of(), null, "输入为空");
         }
-        boolean synced = DynamicCatalogue.itemIds().size() + DynamicCatalogue.blockIds().size()
-                + DynamicCraftHints.knownOutputs().size() > 0;
-        if (raw.startsWith("#")) {
-            return resolveTag(raw, maxCandidates, synced);
-        }
-        String normalized = normalize(raw);
+        CatalogueView view = DynamicCatalogue.view();
         Set<String> items = DynamicCatalogue.itemIds();
         Set<String> blocks = DynamicCatalogue.blockIds();
         Set<String> serverOnly = DynamicCraftHints.serverItemIds();
-
-        if (items.contains(normalized) || blocks.contains(normalized)) {
-            return new Resolution(Status.RESOLVED, normalized, List.of(), null, "运行时注册表精确命中");
+        boolean synced = !items.isEmpty() || !blocks.isEmpty()
+                || !DynamicCraftHints.knownOutputs().isEmpty()
+                || !DynamicCraftHints.tagIds().isEmpty();
+        if (raw.startsWith("#")) {
+            return resolveTag(raw, maxCandidates, synced, view);
         }
-        if (serverOnly.contains(normalized)) {
+        String normalized = normalize(raw);
+        String low = normalized.toLowerCase(Locale.ROOT);
+
+        if (view.hasItem(low) || view.hasBlock(low)) {
+            return new Resolution(Status.RESOLVED, low, List.of(), null, "运行时注册表精确命中");
+        }
+        if (view.hasServerItem(low)) {
             String fb = DynamicCraftHints.fallbackFor(normalized);
             return new Resolution(fb == null ? Status.SERVER_ONLY_NO_FALLBACK : Status.SERVER_ONLY,
-                    normalized, List.of(), fb,
+                    low, List.of(), fb,
                     fb == null ? "服务端专有物品且无本地替代物" : "服务端专有物品，替代物由同标签成员推断");
         }
 
-        // 短名/路径名唯一命中：只在路径段上比，避免 "minecraft:iron_ingot" 被当成短名重复枚举。
-        List<String> shortHits = new ArrayList<>();
-        String path = pathOf(normalized);
-        for (String id : items) {
-            if (pathOf(id).equalsIgnoreCase(path)) shortHits.add(id);
-        }
-        for (String id : blocks) {
-            if (pathOf(id).equalsIgnoreCase(path) && !shortHits.contains(id)) shortHits.add(id);
-        }
-        for (String id : serverOnly) {
-            if (pathOf(id).equalsIgnoreCase(path) && !shortHits.contains(id)) shortHits.add(id);
-        }
+        // 短名/路径名唯一命中：走倒排 O(1)，不再三重遍历全表
+        String path = pathOf(low);
+        List<String> shortHits = view.byPath(path);
         if (shortHits.size() == 1) {
             String hit = shortHits.get(0);
             String fb = serverOnly.contains(hit) ? DynamicCraftHints.fallbackFor(hit) : null;
@@ -135,14 +133,8 @@ public final class DynamicItemResolver {
                     shortHits.size() + " 个同路径候选，需指定命名空间");
         }
 
-        // 前缀补全候选（输入是前缀时给出可选项，不自动选第一个）
-        List<String> prefix = new ArrayList<>();
-        String low = normalized.toLowerCase(Locale.ROOT);
-        for (String id : items) {
-            if (id.toLowerCase(Locale.ROOT).startsWith(low) || pathOf(id).toLowerCase(Locale.ROOT).startsWith(low)) {
-                prefix.add(id);
-            }
-        }
+        // 前缀补全候选：有序数组二分 O(log n + k)，不逐项 toLowerCase / pathOf
+        List<String> prefix = view.prefixMatches(low);
         if (!prefix.isEmpty()) {
             return new Resolution(prefix.size() == 1 ? Status.UNIQUE_SHORT_NAME : Status.AMBIGUOUS,
                     prefix.size() == 1 ? prefix.get(0) : raw,
@@ -150,7 +142,7 @@ public final class DynamicItemResolver {
                     prefix.size() == 1 ? "唯一前缀命中" : prefix.size() + " 个前缀候选");
         }
         // 也许是标签（不带 # 输入）
-        Resolution tag = resolveTag("#" + raw, maxCandidates, synced);
+        Resolution tag = resolveTag("#" + raw, maxCandidates, synced, view);
         if (tag.status != Status.UNKNOWN) {
             return tag;
         }
@@ -158,21 +150,17 @@ public final class DynamicItemResolver {
                 synced ? "运行期目录中无此 ID" : "目录尚未同步（可能未进服或注册表事件未到达）");
     }
 
-    private static Resolution resolveTag(String raw, int maxCandidates, boolean synced) {
+    private static Resolution resolveTag(String raw, int maxCandidates, boolean synced,
+                                         CatalogueView view) {
         String tag = normalizeTag(raw);
         List<String> members = DynamicCraftHints.membersOf(tag);
         if (!members.isEmpty()) {
             return new Resolution(Status.TAG, tag, limit(members, maxCandidates), null,
                     "标签成员来自服务端同步后的运行期目录");
         }
-        // 标签名前缀候选：从已索引的标签里挑
-        List<String> prefix = new ArrayList<>();
+        // 标签名前缀候选：从已索引的标签里挑（有序数组二分）
         String path = pathOf(tag);
-        for (String candidate : DynamicCraftHints.tagIds()) {
-            if (pathOf(candidate).toLowerCase(Locale.ROOT).startsWith(path.toLowerCase(Locale.ROOT))) {
-                prefix.add(candidate);
-            }
-        }
+        List<String> prefix = view.tagPrefixMatches(path);
         if (prefix.size() == 1) {
             List<String> m = DynamicCraftHints.membersOf(prefix.get(0));
             return new Resolution(Status.TAG, prefix.get(0), limit(m, maxCandidates), null, "唯一标签名命中");
@@ -180,6 +168,10 @@ public final class DynamicItemResolver {
         if (prefix.size() > 1) {
             return new Resolution(Status.AMBIGUOUS, raw, limit(prefix, maxCandidates), null,
                     prefix.size() + " 个标签候选");
+        }
+        // 标签目录口径仍以 DynamicCraftHints.tagIds() 为准
+        if (DynamicCraftHints.tagIds().isEmpty() && !synced) {
+            return new Resolution(Status.NOT_SYNCED, raw, List.of(), null, "标签目录尚未同步");
         }
         return new Resolution(synced ? Status.UNKNOWN : Status.NOT_SYNCED, raw, List.of(), null,
                 synced ? "运行期目录中无此标签" : "标签目录尚未同步");
@@ -189,28 +181,16 @@ public final class DynamicItemResolver {
     // 命令层辅助：候选流 / 批量解析 / 诊断
     // ------------------------------------------------------------------
 
-    /** tab 补全候选：物品 + 方块 + 已知产物 + 标签 + 服务端专有物品，全部来自运行期目录。 */
+    /** tab 补全候选：直接返回视图缓存的不可变 List，零合并、零复制。 */
     public static List<String> suggestions() {
-        Set<String> out = new LinkedHashSet<>();
-        out.addAll(DynamicCatalogue.itemIds());
-        out.addAll(DynamicCatalogue.blockIds());
-        out.addAll(DynamicCraftHints.knownOutputs());
-        out.addAll(DynamicCraftHints.serverItemIds());
-        out.addAll(DynamicCraftHints.tagIds());
-        return new ArrayList<>(out);
+        return DynamicCatalogue.view().candidateList();
     }
 
     /** 按前缀过滤候选（供 Arg.getSuggestions 用），不修改目录。 */
     public static List<String> suggestions(String prefix) {
         String p = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
-        List<String> out = new ArrayList<>();
-        for (String s : suggestions()) {
-            if (s.toLowerCase(Locale.ROOT).startsWith(p)
-                    || pathOf(s).toLowerCase(Locale.ROOT).startsWith(p)) {
-                out.add(s);
-            }
-        }
-        return out;
+        if (p.isEmpty()) return suggestions();
+        return DynamicCatalogue.view().prefixMatches(p);
     }
 
     /** 一次解析多个输入，返回有序结果（供 @resolve 与后续任务层批量调用）。 */

@@ -9,30 +9,25 @@ import adris.altoclef.universal.facade.FacadeTypes.ServerDataSnapshot;
 import adris.altoclef.universal.facade.RecipeSnapshotApi.RecipeSource;
 import adris.altoclef.universal.facade.RegistrySnapshotApi.RegistrySnapshot;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 核心可读的动态目录：把"不写死物品/方块/配方"落成一处可查询入口。
  *
- * 此前框架层（门面、快照、事件）齐了，但核心仍只能去读自己的静态字段；本类由
- * ServerDataCoreBridge.install() 挂载四类事件订阅，维护最新的物品/方块/标签/配方视图。
- * 业务消费点为 commands/CatalogueCommand（@catalog 查询），后续 tasks/util 可直接调用
- * {@link #recipesFor(String)} / {@link #hasItem(String)} / {@link #members(String, String)}，
- * 不再把 ID 写死在源码里。
- *
  * 数据来源层次（与调研结论一致）：
- *  - 物品/方块/状态/组件：客户端运行时注册表枚举（RegistrySnapshotReadyEvent），自动含其他 mod；
+ *  - 物品/方块/状态/组件：客户端运行时注册表枚举（RegistrySnapshotReadyEvent）；
  *  - 标签：服务端同步后重建（TagsUpdatedEvent），带 # 前缀；
- *  - 配方：vanilla 下发包（1.21.2+ 只有展示数据、id 为 null）、fabric:recipe_sync（完整带 ID）、
- *    离线 JSON 保底（RecipesUpdatedEvent 的 source 字段区分）；
- *  - 服务器独有物品：ServerDataSnapshot.serverItemIds / itemFallback，由自定义 payload 补充。
+ *  - 配方：vanilla 下发包 / fabric:recipe_sync / 客户端本地全量索引 / 离线 JSON 保底；
+ *  - 服务器独有物品：ServerDataSnapshot.serverItemIds / itemFallback。
  *
- * 所有字段用不可变快照或并发 Map 原子替换；读取无锁、写入只发生在事件回调（网络/主线程），
- * 事件缺失时保留上一代，绝不返回半初始化状态。
+ * 性能口径（本次优化）：换代时一次性构建 {@link CatalogueView}（倒排 + 有序前缀数组 +
+ * 不可变配方索引），用 volatile 单次赋值原子替换。所有查询走视图，无锁、零全表复制：
+ *   - hasItem/hasBlock：HashSet O(1)（此前 List.contains 为 O(n)）
+ *   - itemIds()/blockIds()/recipesFor()：直接返回不可变集合（此前每次 Set/List.copyOf 全表）
+ *   - 短名/前缀解析：倒排 O(1) / 有序数组二分 O(log n + k)
+ * 且不再有 ConcurrentHashMap「clear 再 putAll」中间态，读线程不可能看到空索引。
  *
  * preprocessor：源码 = mainProject 1.21.4，不使用条件宏，十节点同一份字节码语义。
  */
@@ -40,8 +35,7 @@ public final class DynamicCatalogue {
 
     private static volatile ServerDataSnapshot data = ServerDataSnapshot.empty();
     private static volatile RegistrySnapshot registry = RegistrySnapshot.empty();
-    private static final Map<String, List<RecipeEntry>> BY_OUTPUT = new ConcurrentHashMap<>();
-    private static final Map<String, RecipeEntry> BY_ID = new ConcurrentHashMap<>();
+    private static volatile CatalogueView view = CatalogueView.EMPTY;
     private static volatile boolean installed;
     private static volatile long lastGeneration = -1L;
 
@@ -62,7 +56,7 @@ public final class DynamicCatalogue {
         EventBus.subscribe(adris.altoclef.eventbus.events.ServerModDetectedEvent.class,
                 evt -> System.out.println("[AltoClef][catalogue] 服务端能力=" + evt.jeiStatus
                         + " channels=" + evt.channels.size()));
-        System.out.println("[AltoClef][catalogue] 动态目录已挂载（4 类事件）");
+        System.out.println("[AltoClef][catalogue] 动态目录已挂载（4 类事件，原子视图索引）");
     }
 
     private static void onRecipes(RecipesUpdatedEvent evt) {
@@ -71,23 +65,23 @@ public final class DynamicCatalogue {
         }
         lastGeneration = evt.generation;
         data = evt.snapshot;
-        rebuildRecipeIndex(evt.snapshot);
+        rebuildView();
     }
 
     private static void onTags(TagsUpdatedEvent evt) {
         if (evt == null || evt.snapshot == null || evt.generation < lastGeneration) {
             return;
         }
-        // 与 onRecipes 共用单一 generation 水位；且 data 换快照后必须重建索引，
-        // 否则 recipes() 与 BY_OUTPUT/BY_ID 来自不同代快照（D4）。
+        // 与 onRecipes 共用单一 generation 水位；换快照后必须整体重建视图，
+        // 否则 recipes() 与按产物索引会来自不同代快照（D4）。
         if (evt.generation > lastGeneration) {
             lastGeneration = evt.generation;
         }
         data = evt.snapshot;
-        rebuildRecipeIndex(evt.snapshot);
+        rebuildView();
     }
 
-    /** 服务端专有物品单独到达：只换快照，不重建配方索引（generation 不变）。 */
+    /** 服务端专有物品单独到达：generation 不变，但仍需重建视图以纳入新的 serverItemIds。 */
     private static void onServerItems(adris.altoclef.eventbus.events.ServerItemsUpdatedEvent evt) {
         if (evt == null || evt.snapshot == null) {
             return;
@@ -96,6 +90,7 @@ public final class DynamicCatalogue {
             return;
         }
         data = evt.snapshot;
+        rebuildView();
     }
 
     private static void onRegistry(RegistrySnapshotReadyEvent evt) {
@@ -103,27 +98,22 @@ public final class DynamicCatalogue {
             return;
         }
         registry = evt.snapshot;
+        rebuildView();
     }
 
-    private static void rebuildRecipeIndex(ServerDataSnapshot snap) {
-        Map<String, List<RecipeEntry>> byOutput = new ConcurrentHashMap<>();
-        Map<String, RecipeEntry> byId = new ConcurrentHashMap<>();
-        for (RecipeEntry e : snap.recipes()) {
-            if (e == null) {
-                continue;
-            }
-            if (e.hasId()) {
-                byId.put(e.id(), e);
-            }
-            String out = e.outputId();
-            if (out != null && !out.isEmpty()) {
-                byOutput.computeIfAbsent(normalize(out), k -> new ArrayList<>()).add(e);
-            }
+    /** 换代：一次构建、一次 volatile 赋值，读线程永远看到完整一致的一代索引。 */
+    private static void rebuildView() {
+        try {
+            view = new CatalogueView(lastGeneration < 0 ? 0L : lastGeneration, data, registry);
+        } catch (Throwable t) {
+            // 构建失败保留上一代完整视图，绝不留半初始化状态
+            System.out.println("[AltoClef][catalogue] 视图重建失败，保留上一代: " + t);
         }
-        BY_OUTPUT.clear();
-        BY_OUTPUT.putAll(byOutput);
-        BY_ID.clear();
-        BY_ID.putAll(byId);
+    }
+
+    /** 供解析器与命令层直接消费的只读视图。 */
+    public static CatalogueView view() {
+        return view;
     }
 
     private static String normalize(String id) {
@@ -138,25 +128,23 @@ public final class DynamicCatalogue {
         if (outputId == null || outputId.isEmpty()) {
             return List.of();
         }
-        List<RecipeEntry> v = BY_OUTPUT.get(normalize(outputId));
-        return v == null ? List.of() : List.copyOf(v);
+        return view.recipesFor(normalize(outputId.toLowerCase(java.util.Locale.ROOT)));
     }
 
     public static RecipeEntry recipeById(String id) {
-        return id == null ? null : BY_ID.get(id);
+        return view.recipeById(id);
     }
 
     public static boolean hasItem(String id) {
-        return id != null && (registry.ids("item").contains(normalize(id))
-                || data.serverItemIds().contains(normalize(id)));
+        return id != null && view.hasItem(normalize(id.toLowerCase(java.util.Locale.ROOT)));
     }
 
     public static boolean hasBlock(String id) {
-        return id != null && registry.ids("block").contains(normalize(id));
+        return id != null && view.hasBlock(normalize(id.toLowerCase(java.util.Locale.ROOT)));
     }
 
     public static List<String> members(String kind, String tagId) {
-        Map<String, List<String>> byTag = data.tags().get(kind);
+        Map<String, List<String>> byTag = view.tags().get(kind);
         if (byTag == null) {
             return List.of();
         }
@@ -164,12 +152,14 @@ public final class DynamicCatalogue {
         return byTag.getOrDefault(key, List.of());
     }
 
+    /** 不可变视图，零复制。 */
     public static Set<String> itemIds() {
-        return Set.copyOf(registry.ids("item"));
+        return view.items();
     }
 
+    /** 不可变视图，零复制。 */
     public static Set<String> blockIds() {
-        return Set.copyOf(registry.ids("block"));
+        return view.blocks();
     }
 
     public static List<RecipeEntry> recipes() {
@@ -181,7 +171,7 @@ public final class DynamicCatalogue {
     }
 
     public static boolean hasTrustedRecipeIds() {
-        return data.source() == RecipeSource.FABRIC_SYNC;
+        return data.source() == RecipeSource.FABRIC_SYNC || data.source() == RecipeSource.LOCAL_INDEX;
     }
 
     public static ServerDataSnapshot snapshot() {
@@ -196,8 +186,7 @@ public final class DynamicCatalogue {
     public static void clear() {
         data = ServerDataSnapshot.empty();
         registry = RegistrySnapshot.empty();
-        BY_OUTPUT.clear();
-        BY_ID.clear();
+        view = CatalogueView.EMPTY;
         lastGeneration = -1L;
     }
 }

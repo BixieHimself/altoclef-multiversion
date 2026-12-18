@@ -59,9 +59,15 @@ public final class ClientRecipeIndex {
             "net.minecraft.core.registries.BuiltInRegistries",
             "net.minecraft.registry.Registries"};
 
+    private static final String[] EMPTY_IDS = new String[0];
+
     private static volatile int resourceEpoch;
     private static volatile int builtEpoch = -1;
     private static volatile List<RecipeEntry> indexed = List.of();
+    /** 按 ID 排序的可合成产物数组，名称打分搜索直接扫描，无需每次建集合与排序。 */
+    private static volatile String[] craftableSorted = EMPTY_IDS;
+    /** 上一次发布的索引内容签名，内容未变则不重复发布快照。 */
+    private static volatile String publishedSignature = "";
     private static volatile Map<String, Object> lastDiagnostics = new LinkedHashMap<>();
     private static volatile boolean reloadListenerInstalled;
 
@@ -70,6 +76,10 @@ public final class ClientRecipeIndex {
 
     /** 由分片启动链在反射桥就绪后调用；失败只记诊断，绝不抛给游戏。 */
     public static synchronized void install(ClassLoader cl) {
+        if (builtEpoch == resourceEpoch) {
+            installReloadListener(cl);
+            return;
+        }
         probe(cl);
         installReloadListener(cl);
     }
@@ -77,6 +87,7 @@ public final class ClientRecipeIndex {
     /** 资源重载 / 注册表刷新：epoch 前进后重建（对应 FullRecipeIndex.onResourcesReloaded）。 */
     public static void onResourcesReloaded() {
         resourceEpoch++;
+        ReflectCache.clear();
         probe(ServerDataEvents.class.getClassLoader());
     }
 
@@ -84,10 +95,13 @@ public final class ClientRecipeIndex {
     public static void invalidate() {
         builtEpoch = -1;
         indexed = List.of();
+        craftableSorted = EMPTY_IDS;
+        publishedSignature = "";
+        ReflectCache.clear();
     }
 
     public static List<RecipeEntry> indexed() {
-        return List.copyOf(indexed);
+        return indexed;
     }
 
     public static Map<String, Object> diagnose() {
@@ -102,21 +116,22 @@ public final class ClientRecipeIndex {
     public static List<String> searchByScore(String query) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
         if (q.isEmpty()) return List.of();
-        Set<String> craftable = new LinkedHashSet<>();
-        for (RecipeEntry e : indexed) craftable.add(normalize(e.outputId()));
-        List<String[]> scored = new ArrayList<>();
-        for (String id : craftable) {
+        String[] ids = craftableSorted;
+        // 数组本身按 ID 有序，三桶按 score 顺序追加即得最终序，不需要再排序
+        List<String> exact = new ArrayList<>();
+        List<String> starts = new ArrayList<>();
+        List<String> contains = new ArrayList<>();
+        for (String id : ids) {
             String path = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
             int score = scoreMatch(q, path, path, id);
-            if (score < 0) continue;
-            scored.add(new String[]{id, String.valueOf(score)});
+            if (score == 0) exact.add(id);
+            else if (score == 1) starts.add(id);
+            else if (score == 2) contains.add(id);
         }
-        scored.sort((a, b) -> {
-            int c = Integer.compare(Integer.parseInt(a[1]), Integer.parseInt(b[1]));
-            return c != 0 ? c : a[0].compareTo(b[0]);
-        });
-        List<String> out = new ArrayList<>();
-        for (String[] s : scored) out.add(s[0]);
+        List<String> out = new ArrayList<>(exact.size() + starts.size() + contains.size());
+        out.addAll(exact);
+        out.addAll(starts);
+        out.addAll(contains);
         return out;
     }
 
@@ -234,7 +249,18 @@ public final class ClientRecipeIndex {
             }
             indexed = List.copyOf(out);
             builtEpoch = resourceEpoch;
+            Set<String> craftable = new LinkedHashSet<>();
+            StringBuilder sig = new StringBuilder(out.size() * 24);
+            for (RecipeEntry e : out) {
+                craftable.add(normalize(e.outputId()));
+                sig.append(e.outputId()).append('|').append(signature(e)).append(';');
+            }
+            String[] sorted = craftable.toArray(new String[0]);
+            java.util.Arrays.sort(sorted);
+            craftableSorted = sorted;
             diag.put("indexed", indexed.size());
+            diag.put("craftable", sorted.length);
+            diag.put("reflectCache", ReflectCache.diagnose());
             diag.put("skippedNonProduction", skippedType);
             diag.put("skippedRecycles", skippedRecycle);
             diag.put("skippedDuplicateSignature", skippedDup);
@@ -254,12 +280,17 @@ public final class ClientRecipeIndex {
         if (!ServerDataEvents.installed() || indexed.isEmpty()) return;
         var store = ServerDataEvents.store();
         if (store == null) return;
+        // 内容未变则不重复构造快照（ServerDataSnapshot 构造会 Map.copyOf 整张标签表），
+        // 也不重复推高 generation；只有本地索引真的换了一代才发布。
+        String sig = Integer.toHexString(indexed.hashCode()) + ":" + craftableSorted.length;
+        if (sig.equals(publishedSignature)) return;
         ServerDataSnapshot base = store.latest();
         ServerDataSnapshot next = new ServerDataSnapshot(
                 base.generation() + 1, RecipeSource.LOCAL_INDEX, indexed,
                 base.tags(), base.serverItemIds(), base.itemFallback(),
                 base.jeiPresent(), base.cheatGranted());
         ServerDataEvents.fallbackArrived(next);
+        publishedSignature = sig;
     }
 
     /** 单机直接复用 IntegratedServer 的 manager；多人用客户端资源管理器重建一份。 */
@@ -565,16 +596,14 @@ public final class ClientRecipeIndex {
 
     private static Class<?> firstClass(String[] names, ClassLoader cl) {
         for (String n : names) {
-            try {
-                return Class.forName(n, true, cl);
-            } catch (ClassNotFoundException ignored) {
-                // 换映射域的名字
-            }
+            Class<?> c = ReflectCache.classFor(n, cl);
+            if (c != null) return c;
         }
         return null;
     }
 
     private static Method declared(Class<?> c, String name, int params) {
+        // prepare/apply 这类非公开方法只在重建 manager 时调一次，无需进热缓存
         for (Method m : c.getDeclaredMethods()) {
             if (m.getName().equals(name) && m.getParameterCount() == params) return m;
         }
@@ -589,12 +618,12 @@ public final class ClientRecipeIndex {
     /** 带一个参数的调用（按参数形状选重载）；名字候选独立，避免与 varargs 版混淆。 */
     private static Object callWith(Object target, Object arg, String... names) {
         if (target == null || arg == null) return null;
+        Class<?> owner = target.getClass();
         for (String n : names) {
+            Method m = ReflectCache.oneArg(owner, n, arg);
+            if (m == null) continue;
             try {
-                for (Method m : target.getClass().getMethods()) {
-                    if (!m.getName().equals(n) || m.getParameterCount() != 1) continue;
-                    if (m.getParameterTypes()[0].isInstance(arg)) return m.invoke(target, arg);
-                }
+                return m.invoke(target, arg);
             } catch (Throwable ignored) {
                 // 换下一个候选名
             }
@@ -604,13 +633,15 @@ public final class ClientRecipeIndex {
 
     private static Object call(Object target, String[] names, Object arg) {
         if (target == null) return null;
+        Class<?> owner = target.getClass();
         for (String n : names) {
             try {
-                for (Method m : target.getClass().getMethods()) {
-                    if (!m.getName().equals(n)) continue;
-                    if (arg == null && m.getParameterCount() == 0) return m.invoke(target);
-                    if (arg != null && m.getParameterCount() == 1
-                            && m.getParameterTypes()[0].isInstance(arg)) return m.invoke(target, arg);
+                if (arg == null) {
+                    Method m = ReflectCache.noArg(owner, n);
+                    if (m != null) return m.invoke(target);
+                } else {
+                    Method m = ReflectCache.oneArg(owner, n, arg);
+                    if (m != null) return m.invoke(target, arg);
                 }
             } catch (Throwable ignored) {
                 // 换下一个候选名
@@ -621,9 +652,10 @@ public final class ClientRecipeIndex {
 
     private static Object callStatic(Class<?> c, String... names) {
         for (String n : names) {
+            Method m = ReflectCache.staticMethod(c, n, 0);
+            if (m == null) continue;
             try {
-                Method m = c.getMethod(n);
-                if (Modifier.isStatic(m.getModifiers())) return m.invoke(null);
+                return m.invoke(null);
             } catch (Throwable ignored) {
                 // 换下一个
             }
@@ -633,10 +665,11 @@ public final class ClientRecipeIndex {
 
     private static Object field(Object target, String... names) {
         if (target == null) return null;
+        Class<?> owner = target.getClass();
         for (String n : names) {
+            java.lang.reflect.Field f = ReflectCache.declaredField(owner, n);
+            if (f == null) continue;
             try {
-                java.lang.reflect.Field f = target.getClass().getDeclaredField(n);
-                f.setAccessible(true);
                 return f.get(target);
             } catch (Throwable ignored) {
                 // 换下一个

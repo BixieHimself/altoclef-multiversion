@@ -52,8 +52,9 @@ public final class SearchInvoker {
         void onResults(Collection<SearchResult> results);
     }
 
-    private final List<Invoker> invokers = Collections.synchronizedList(new ArrayList<>());
-    private final List<ResultListener> listeners = Collections.synchronizedList(new ArrayList<>());
+    // 注册极少、读取极多：CopyOnWrite 让 doSearch/fireResults 不再每次复制整个列表
+    private final List<Invoker> invokers = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<ResultListener> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final AtomicLong packetCounter = new AtomicLong(0);
     private final ConcurrentMap<Long, Consumer<Collection<SearchResult>>> pending = new ConcurrentHashMap<>();
     private final Timer cleanup = new Timer("AltoClef SearchInvoker Cleanup", true);
@@ -165,9 +166,7 @@ public final class SearchInvoker {
     }
 
     private static <T> List<T> snapshot(List<T> src) {
-        synchronized (src) {
-            return new ArrayList<>(src);
-        }
+        return src;
     }
 
     /** 断线：清空待配对请求，能力位复位（下个服要重新 canSend 探测），不动快照缓存的归属。 */

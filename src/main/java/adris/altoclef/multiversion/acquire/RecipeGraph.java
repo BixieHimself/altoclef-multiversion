@@ -8,6 +8,7 @@ import adris.altoclef.universal.facade.RecipeSnapshotApi.RecipeSource;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -58,6 +59,12 @@ public final class RecipeGraph {
     private final int maxAlternatives;
     private final List<String> warnings = new ArrayList<>();
     private final Map<String, Object> diagnostics = new LinkedHashMap<>();
+    /**
+     * 原料槽位解析缓存：优化前 chooseRecipe 的 ingredientScore 与 expandStep 会对同一个
+     * 标签/数组描述反复 alternativesOf，多配方时接近指数级重复；现在同一代数据内只解析一次。
+     */
+    private final Map<String, Alternatives> altMemo = new HashMap<>();
+    private long memoGeneration = Long.MIN_VALUE;
     private int nodes;
     private int truncatedCount;
 
@@ -165,6 +172,19 @@ public final class RecipeGraph {
 
     /** 原料槽位 -> 候选 ID 列表：处理裸 ID、带 # 的标签、以及 "[a,b]" 形态的数组描述。 */
     public Alternatives alternativesOf(String raw) {
+        long gen = DynamicCatalogue.view().generation();
+        if (gen != memoGeneration) {
+            altMemo.clear();
+            memoGeneration = gen;
+        }
+        Alternatives hit = altMemo.get(raw);
+        if (hit != null) return hit;
+        Alternatives computed = computeAlternatives(raw);
+        altMemo.put(raw, computed);
+        return computed;
+    }
+
+    private Alternatives computeAlternatives(String raw) {
         String s = raw.trim();
         if (s.isEmpty()) return new Alternatives(raw, List.of());
         if (s.startsWith("#")) {

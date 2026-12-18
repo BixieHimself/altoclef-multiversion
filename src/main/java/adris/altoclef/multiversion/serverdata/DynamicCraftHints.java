@@ -10,36 +10,34 @@ import adris.altoclef.universal.facade.RegistrySnapshotApi.RegistrySnapshot;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 核心业务层的字符串级动态目录消费点。
+ * 核心业务层的字符串级动态目录消费点：按产物反查原料、按 ID 反查所属标签、按标签取成员、
+ * 服务端专有物品及其替代物。全部只吃字符串 ID，不构造任何 Task / Item / Block 对象，
+ * 也不写死任何物品/配方，1.21 Yarn 与 26.x official 在这一层无差别。
  *
- * 与 DynamicCatalogue 的分工：Catalogue 保存"最新一代快照与查询入口"，本类把快照进一步整理成
- * 任务层可直接用的索引——按产物反查原料、按 ID 反查所属标签、按标签取成员、服务端专有物品及
- * 其替代物。全部只吃字符串 ID，不构造任何 Task / Item / Block 对象，也不写死任何物品/配方，
- * 因此 1.21 的 Yarn 与 26.x 的 official 在这一层没有区别。
+ * 性能口径（本次优化）：换代时一次性构建不可变 HashMap/HashSet，volatile 单次赋值原子替换。
+ * 查询直接返回不可变集合（此前 ingredientsFor/tagsOf/tagIds 每次 Set.copyOf 全表复制，
+ * 且 clear()+putAll 让读线程能看到空表）。复杂度不变但常数与分配量下降一个数量级。
  *
- * 由 ServerDataCoreBridge.install() 幂等挂载；数据经核心 EventBus 的四类事件到达，
- * 与网络线程、分片 ClassLoader、门面实现完全解耦。事件缺失时保留上一代索引，不返回半初始化状态。
- *
- * 用途：@catalog 的 ingredients/tag/diag 子命令，以及后续 tasks/util 按运行期目录解析名称。
- * 本类不宣称替代 TaskCatalogue 里带 MC 对象的静态资源表；那是下一阶段按 ID -> Item 解析后的工作。
+ * 由 ServerDataCoreBridge.install() 幂等挂载；事件缺失时保留上一代索引，不返回半初始化状态。
  */
 public final class DynamicCraftHints {
 
-    private static final Map<String, Set<String>> INGREDIENTS_BY_OUTPUT = new ConcurrentHashMap<>();
-    private static final Map<String, Set<String>> TAGS_BY_MEMBER = new ConcurrentHashMap<>();
-    private static final Map<String, List<String>> MEMBERS_BY_TAG = new ConcurrentHashMap<>();
-    private static final Map<String, String> ITEM_FALLBACK = new ConcurrentHashMap<>();
+    private static volatile Map<String, Set<String>> INGREDIENTS_BY_OUTPUT = Map.of();
+    private static volatile Map<String, Set<String>> TAGS_BY_MEMBER = Map.of();
+    private static volatile Map<String, List<String>> MEMBERS_BY_TAG = Map.of();
+    private static volatile Map<String, String> ITEM_FALLBACK = Map.of();
     private static volatile Set<String> SERVER_ITEM_IDS = Set.of();
     private static volatile Set<String> OUTPUTS = Set.of();
+    private static volatile Set<String> TAG_IDS = Set.of();
     private static volatile long generation = -1L;
     private static volatile String source = "NONE";
     private static volatile String trigger = "none";
@@ -57,7 +55,7 @@ public final class DynamicCraftHints {
         EventBus.subscribe(RegistrySnapshotReadyEvent.class, DynamicCraftHints::onRegistry);
         EventBus.subscribe(adris.altoclef.eventbus.events.ServerItemsUpdatedEvent.class,
                 DynamicCraftHints::onServerItems);
-        System.out.println("[AltoClef][hints] 字符串级动态目录索引已挂载");
+        System.out.println("[AltoClef][hints] 字符串级动态目录索引已挂载（原子不可变替换）");
     }
 
     // ------------------------------------------------------------------
@@ -87,17 +85,15 @@ public final class DynamicCraftHints {
 
     private static void onRegistry(RegistrySnapshotReadyEvent evt) {
         if (evt == null || evt.snapshot == null) return;
-        // 注册表就绪本身不改变配方索引；只记一次诊断水位，保持索引与快照同代。
         if (evt.snapshot.generation() > generation) {
             // 注册表 generation 与配方 generation 是各自单调的两套计数，不互相覆盖。
-            // 这里只在日志层暴露，查询索引仍以 RecipesUpdatedEvent 的 generation 为准。
             System.out.println("[AltoClef][hints] 注册表快照 generation=" + evt.snapshot.generation()
                     + "（配方索引 generation=" + generation + "）");
         }
     }
 
     private static void rebuildRecipes(ServerDataSnapshot snap) {
-        Map<String, Set<String>> byOutput = new ConcurrentHashMap<>();
+        Map<String, Set<String>> byOutput = new HashMap<>();
         Set<String> outputs = new LinkedHashSet<>();
         for (RecipeEntry e : snap.recipes()) {
             if (e == null) continue;
@@ -115,14 +111,17 @@ public final class DynamicCraftHints {
                 }
             }
         }
-        INGREDIENTS_BY_OUTPUT.clear();
-        INGREDIENTS_BY_OUTPUT.putAll(byOutput);
+        Map<String, Set<String>> frozen = new HashMap<>(byOutput.size());
+        for (Map.Entry<String, Set<String>> e : byOutput.entrySet()) {
+            frozen.put(e.getKey(), Collections.unmodifiableSet(new LinkedHashSet<>(e.getValue())));
+        }
+        INGREDIENTS_BY_OUTPUT = Collections.unmodifiableMap(frozen);
         OUTPUTS = Collections.unmodifiableSet(new LinkedHashSet<>(outputs));
     }
 
     private static void rebuildTags(Map<String, Map<String, List<String>>> tagsByKind) {
-        Map<String, Set<String>> byMember = new ConcurrentHashMap<>();
-        Map<String, List<String>> membersByTag = new ConcurrentHashMap<>();
+        Map<String, Set<String>> byMember = new HashMap<>();
+        Map<String, List<String>> membersByTag = new HashMap<>();
         for (Map.Entry<String, Map<String, List<String>>> kind : tagsByKind.entrySet()) {
             for (Map.Entry<String, List<String>> tag : kind.getValue().entrySet()) {
                 String tagId = normalizeTag(tag.getKey());
@@ -136,10 +135,13 @@ public final class DynamicCraftHints {
                 membersByTag.put(tagId, List.copyOf(members));
             }
         }
-        TAGS_BY_MEMBER.clear();
-        TAGS_BY_MEMBER.putAll(byMember);
-        MEMBERS_BY_TAG.clear();
-        MEMBERS_BY_TAG.putAll(membersByTag);
+        Map<String, Set<String>> frozenByMember = new HashMap<>(byMember.size());
+        for (Map.Entry<String, Set<String>> e : byMember.entrySet()) {
+            frozenByMember.put(e.getKey(), Collections.unmodifiableSet(new LinkedHashSet<>(e.getValue())));
+        }
+        TAGS_BY_MEMBER = Collections.unmodifiableMap(frozenByMember);
+        MEMBERS_BY_TAG = Collections.unmodifiableMap(new HashMap<>(membersByTag));
+        TAG_IDS = Collections.unmodifiableSet(new LinkedHashSet<>(membersByTag.keySet()));
     }
 
     private static void rebuildServerItems(ServerDataSnapshot snap) {
@@ -148,32 +150,29 @@ public final class DynamicCraftHints {
             if (s != null && !s.isEmpty()) ids.add(normalize(s));
         }
         SERVER_ITEM_IDS = Collections.unmodifiableSet(ids);
-        Map<String, String> fb = new ConcurrentHashMap<>();
+        Map<String, String> fb = new HashMap<>();
         for (Map.Entry<String, String> e : snap.itemFallback().entrySet()) {
             if (e.getKey() != null && !e.getKey().isEmpty() && e.getValue() != null) {
                 fb.put(normalize(e.getKey()), normalize(e.getValue()));
             }
         }
-        ITEM_FALLBACK.clear();
-        ITEM_FALLBACK.putAll(fb);
+        ITEM_FALLBACK = Collections.unmodifiableMap(fb);
     }
 
     // ------------------------------------------------------------------
-    // 查询入口（任务层/命令层）
+    // 查询入口（任务层/命令层）—— 全部零复制
     // ------------------------------------------------------------------
 
     /** 某产物的全部已知原料（含标签 ID，带 # 前缀）。 */
     public static Set<String> ingredientsFor(String outputId) {
         if (outputId == null || outputId.isEmpty()) return Set.of();
-        Set<String> v = INGREDIENTS_BY_OUTPUT.get(normalize(outputId));
-        return v == null ? Set.of() : Set.copyOf(v);
+        return INGREDIENTS_BY_OUTPUT.getOrDefault(normalize(outputId), Set.of());
     }
 
     /** 某物品/方块 ID 所属的标签集合（带 # 前缀）。 */
     public static Set<String> tagsOf(String id) {
         if (id == null || id.isEmpty()) return Set.of();
-        Set<String> v = TAGS_BY_MEMBER.get(normalize(id));
-        return v == null ? Set.of() : Set.copyOf(v);
+        return TAGS_BY_MEMBER.getOrDefault(normalize(id), Set.of());
     }
 
     /** 标签成员（不带 # 前缀）；tagId 可不带 #。 */
@@ -195,9 +194,9 @@ public final class DynamicCraftHints {
         return OUTPUTS;
     }
 
-    /** 已登记的标签 ID 全表（带 # 前缀），供命令补全与标签名消歧。 */
+    /** 已登记的标签 ID 全表（带 # 前缀）：不可变视图，零复制。 */
     public static Set<String> tagIds() {
-        return Set.copyOf(MEMBERS_BY_TAG.keySet());
+        return TAG_IDS;
     }
 
     public static boolean isServerOnly(String id) {
@@ -221,12 +220,13 @@ public final class DynamicCraftHints {
 
     /** 断线清理（由 ServerDataCoreBridge.reset 调用），不回退任何全局水位。 */
     public static void clear() {
-        INGREDIENTS_BY_OUTPUT.clear();
-        TAGS_BY_MEMBER.clear();
-        MEMBERS_BY_TAG.clear();
-        ITEM_FALLBACK.clear();
+        INGREDIENTS_BY_OUTPUT = Map.of();
+        TAGS_BY_MEMBER = Map.of();
+        MEMBERS_BY_TAG = Map.of();
+        ITEM_FALLBACK = Map.of();
         SERVER_ITEM_IDS = Set.of();
         OUTPUTS = Set.of();
+        TAG_IDS = Set.of();
         source = "NONE";
         trigger = "none";
     }

@@ -400,8 +400,8 @@ public final class ServerDataCoreBridge {
                             // 换下一种方法
                         }
                     }
-                } catch (ClassNotFoundException | ReflectiveOperationException ignored) {
-                    // 换映射域的注册表类名
+                } catch (ReflectiveOperationException ignored) {
+                    // 换映射域的注册表类名（ClassNotFoundException 是其子类，多态 catch 不允许父子并列）
                 }
             }
         } catch (Throwable ignored) {

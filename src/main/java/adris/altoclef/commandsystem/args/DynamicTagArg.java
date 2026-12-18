@@ -1,6 +1,7 @@
 package adris.altoclef.commandsystem.args;
 
 import adris.altoclef.commandsystem.StringReader;
+import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.commandsystem.exception.CommandNotFinishedException;
 import adris.altoclef.multiversion.serverdata.DynamicCraftHints;
 
@@ -27,7 +28,7 @@ public class DynamicTagArg extends Arg<String> {
         super(name, defaultValue, showDefault);
     }
 
-    public static String parse(StringReader parser) throws CommandNotFinishedException {
+    public static String parse(StringReader parser) throws CommandException {
         String v = parser.next();
         if (v.isEmpty()) {
             throw new CommandNotFinishedException("运行期标签 ID 不能为空");

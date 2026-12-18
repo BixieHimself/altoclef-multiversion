@@ -1,6 +1,7 @@
 package adris.altoclef.commandsystem.args;
 
 import adris.altoclef.commandsystem.StringReader;
+import adris.altoclef.commandsystem.exception.CommandException;
 import adris.altoclef.commandsystem.exception.CommandNotFinishedException;
 import adris.altoclef.multiversion.serverdata.DynamicItemResolver;
 
@@ -31,7 +32,7 @@ public class DynamicItemArg extends Arg<String> {
         super(name, defaultValue, showDefault);
     }
 
-    public static String parse(StringReader parser) throws CommandNotFinishedException {
+    public static String parse(StringReader parser) throws CommandException {
         String value = parser.next();
         if (value.isEmpty()) {
             throw new CommandNotFinishedException("运行期物品 ID 不能为空");

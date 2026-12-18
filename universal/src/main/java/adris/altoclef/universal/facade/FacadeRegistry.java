@@ -3,9 +3,7 @@ package adris.altoclef.universal.facade;
 import adris.altoclef.universal.AdapterLoader;
 import adris.altoclef.universal.RuntimeVersion;
 
-import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -88,17 +86,6 @@ public final class FacadeRegistry {
 
     public static boolean isInstalled() {
         return CURRENT != null;
-    }
-
-    /** 壳诊断入口：只回报当前注册状态，不触发 install、不改任何状态。 */
-    public static Map<String, Object> diagnose() {
-        Map<String, Object> out = new LinkedHashMap<>();
-        Adapter a = CURRENT;
-        out.put("installed", a != null);
-        out.put("version", String.valueOf(VERSION));
-        out.put("adapterClass", a == null ? "null" : a.getClass().getName());
-        out.put("node", a == null ? "none" : a.node().id());
-        return out;
     }
 
     public static Adapter adapter() {

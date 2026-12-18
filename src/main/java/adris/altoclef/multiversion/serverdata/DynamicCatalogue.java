@@ -57,6 +57,8 @@ public final class DynamicCatalogue {
         EventBus.subscribe(RecipesUpdatedEvent.class, DynamicCatalogue::onRecipes);
         EventBus.subscribe(TagsUpdatedEvent.class, DynamicCatalogue::onTags);
         EventBus.subscribe(RegistrySnapshotReadyEvent.class, DynamicCatalogue::onRegistry);
+        EventBus.subscribe(adris.altoclef.eventbus.events.ServerItemsUpdatedEvent.class,
+                DynamicCatalogue::onServerItems);
         EventBus.subscribe(adris.altoclef.eventbus.events.ServerModDetectedEvent.class,
                 evt -> System.out.println("[AltoClef][catalogue] 服务端能力=" + evt.jeiStatus
                         + " channels=" + evt.channels.size()));
@@ -83,6 +85,17 @@ public final class DynamicCatalogue {
         }
         data = evt.snapshot;
         rebuildRecipeIndex(evt.snapshot);
+    }
+
+    /** 服务端专有物品单独到达：只换快照，不重建配方索引（generation 不变）。 */
+    private static void onServerItems(adris.altoclef.eventbus.events.ServerItemsUpdatedEvent evt) {
+        if (evt == null || evt.snapshot == null) {
+            return;
+        }
+        if (evt.snapshot.generation() < lastGeneration) {
+            return;
+        }
+        data = evt.snapshot;
     }
 
     private static void onRegistry(RegistrySnapshotReadyEvent evt) {

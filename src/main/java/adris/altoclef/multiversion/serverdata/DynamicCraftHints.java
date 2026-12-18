@@ -55,6 +55,8 @@ public final class DynamicCraftHints {
         EventBus.subscribe(RecipesUpdatedEvent.class, DynamicCraftHints::onRecipes);
         EventBus.subscribe(TagsUpdatedEvent.class, DynamicCraftHints::onTags);
         EventBus.subscribe(RegistrySnapshotReadyEvent.class, DynamicCraftHints::onRegistry);
+        EventBus.subscribe(adris.altoclef.eventbus.events.ServerItemsUpdatedEvent.class,
+                DynamicCraftHints::onServerItems);
         System.out.println("[AltoClef][hints] 字符串级动态目录索引已挂载");
     }
 
@@ -74,6 +76,12 @@ public final class DynamicCraftHints {
     private static void onTags(TagsUpdatedEvent evt) {
         if (evt == null || evt.snapshot == null || evt.tags == null) return;
         rebuildTags(evt.tags);
+        rebuildServerItems(evt.snapshot);
+    }
+
+    /** 服务端专有物品单独到达（不经标签包）时也要更新替代物索引。 */
+    private static void onServerItems(adris.altoclef.eventbus.events.ServerItemsUpdatedEvent evt) {
+        if (evt == null || evt.snapshot == null) return;
         rebuildServerItems(evt.snapshot);
     }
 
@@ -185,6 +193,11 @@ public final class DynamicCraftHints {
 
     public static Set<String> knownOutputs() {
         return OUTPUTS;
+    }
+
+    /** 已登记的标签 ID 全表（带 # 前缀），供命令补全与标签名消歧。 */
+    public static Set<String> tagIds() {
+        return Set.copyOf(MEMBERS_BY_TAG.keySet());
     }
 
     public static boolean isServerOnly(String id) {

@@ -187,7 +187,10 @@ public final class ServerDataEvents {
             return;
         }
         if (!joinSeen) {
-            pendingTags = tagsByKind == null ? null : Map.copyOf(tagsByKind);
+            // Map.copyOf 只浅拷贝：内层 Map/List 仍指向 mixin 传进来的可变结构，
+            // configuration 阶段若被后续 update_tags 复用/改写，JOIN 重放会读到错代数据。
+            // 这里做逐层不可变深拷贝，保证重放的是到达时刻的快照。
+            pendingTags = tagsByKind == null ? null : deepCopyTags(tagsByKind);
             return;
         }
         try {
@@ -366,6 +369,8 @@ public final class ServerDataEvents {
                     localDispatch(ServerDataSnapshotStore.Channel.REGISTRY_SNAPSHOT_READY, payload);
             case EventApi.Events.SERVER_MOD_DETECTED ->
                     localDispatch(ServerDataSnapshotStore.Channel.SERVER_MOD_DETECTED, payload);
+            case EventApi.Events.SERVER_ITEMS_UPDATED ->
+                    localDispatch(ServerDataSnapshotStore.Channel.SERVER_ITEMS_UPDATED, payload);
             case EventApi.Events.GAME_DISCONNECT -> localDispatch(
                     ServerDataSnapshotStore.Channel.DISCONNECT, null);
             default -> log("未知事件类型: " + eventType, null);
@@ -406,10 +411,38 @@ public final class ServerDataEvents {
         return store == null ? null : store.subscribeDisconnect(h);
     }
 
+    /** 通用订阅：供新增通道（如 SERVER_ITEMS_UPDATED）直接挂回调，不必逐个加便捷方法。 */
+    public static ServerDataSnapshotStore.Handle subscribe(
+            ServerDataSnapshotStore.Channel channel, java.util.function.Consumer<Object> handler) {
+        return store == null ? null : store.subscribe(channel, handler);
+    }
+
     public static void unsubscribe(ServerDataSnapshotStore.Handle handle) {
         if (store != null) {
             store.unsubscribe(handle);
         }
+    }
+
+    /** tagsByKind 三层结构（kind -> tagId -> 成员列表）的不可变深拷贝。 */
+    private static Map<String, Map<String, List<String>>> deepCopyTags(
+            Map<String, Map<String, List<String>>> src) {
+        Map<String, Map<String, List<String>>> out = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, Map<String, List<String>>> kind : src.entrySet()) {
+            if (kind.getKey() == null || kind.getValue() == null) continue;
+            Map<String, List<String>> inner = new java.util.LinkedHashMap<>();
+            for (Map.Entry<String, List<String>> tag : kind.getValue().entrySet()) {
+                if (tag.getKey() == null) continue;
+                List<String> members = new java.util.ArrayList<>();
+                if (tag.getValue() != null) {
+                    for (String m : tag.getValue()) {
+                        if (m != null) members.add(m);
+                    }
+                }
+                inner.put(tag.getKey(), List.copyOf(members));
+            }
+            out.put(kind.getKey(), Map.copyOf(inner));
+        }
+        return Map.copyOf(out);
     }
 
     private static void log(String msg, Throwable t) {

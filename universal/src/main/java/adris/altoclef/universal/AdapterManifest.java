@@ -117,7 +117,68 @@ public final class AdapterManifest {
                     "manifest 节点数=" + m.entries.size() + "，期望 10（1.21.1/1.21.3/1.21.4/1.21.5/1.21.8/"
                             + "1.21.10/1.21.11/26.1/26.2/26.3）；拒绝装载，防止半张清单导致错分片。");
         }
+        m.validate();
         return m;
+    }
+
+    /**
+     * 全表交叉校验：manifest 的 group / javaTarget 必须与 RuntimeVersion.Node 的静态真值一致，
+     * file 必须是约定名，sha256 必须是 64 位十六进制或明确的占位哨兵，baritone 版本不得为空。
+     *
+     * 与 requireCompatible 的区别：requireCompatible 只校验"当前运行节点"那一行（按需）；
+     * validate 在 parse 期就把整张表锁死，防止错标节点在别的版本上才暴露。
+     * 失败一律抛异常——清单错配属于打包事故，不是运行期可降级的状况。
+     */
+    public void validate() {
+        if (schema == null || schema.isBlank() || "<unknown>".equals(schema)) {
+            throw new IllegalStateException("manifest 缺 schema 字段");
+        }
+        for (Entry e : entries.values()) {
+            RuntimeVersion.Node node;
+            try {
+                node = RuntimeVersion.Node.of(e.node);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalStateException("manifest 含未知节点 " + e.node, ex);
+            }
+            String expectedFile = "altoclef-adapter-" + e.node + ".jar";
+            if (!expectedFile.equals(e.file)) {
+                throw new IllegalStateException("manifest 节点 " + e.node + " 的 file=" + e.file
+                        + "，期望 " + expectedFile + "（AdapterLoader 按 adapters/ 下约定名取分片）");
+            }
+            if (!node.group().id().equalsIgnoreCase(e.group)) {
+                throw new IllegalStateException("manifest 节点 " + e.node + " 的 group=" + e.group
+                        + " 与节点真值 " + node.group().id() + " 冲突（1.21.11 必须 legacy，26.x 必须 modern）");
+            }
+            if (node.javaTarget() != e.javaTarget) {
+                throw new IllegalStateException("manifest 节点 " + e.node + " 的 javaTarget=" + e.javaTarget
+                        + " 与节点真值 " + node.javaTarget() + " 冲突");
+            }
+            if (!e.hasRealSha() && !SHA_PLACEHOLDER.equals(e.sha256)) {
+                throw new IllegalStateException("manifest 节点 " + e.node + " 的 sha256 既不是 64 位十六进制"
+                        + " 也不是占位哨兵『" + SHA_PLACEHOLDER + "』，实际=" + e.sha256);
+            }
+            if (e.baritoneVersion == null || e.baritoneVersion.isBlank()) {
+                throw new IllegalStateException("manifest 节点 " + e.node + " 缺 baritone.version");
+            }
+        }
+    }
+
+    /** 只读诊断：节点数/族分布/sha 回填情况，供 @shelldiag 与打包校验输出。 */
+    public Map<String, Object> diagnose() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("schema", schema);
+        out.put("nodes", entries.size());
+        int realSha = 0, legacy = 0, modern = 0;
+        for (Entry e : entries.values()) {
+            if (e.hasRealSha()) realSha++;
+            if (RuntimeVersion.Group.LEGACY.id().equalsIgnoreCase(e.group)) legacy++;
+            if (RuntimeVersion.Group.MODERN.id().equalsIgnoreCase(e.group)) modern++;
+        }
+        out.put("realSha", realSha);
+        out.put("placeholderSha", entries.size() - realSha);
+        out.put("legacy", legacy);
+        out.put("modern", modern);
+        return out;
     }
 
     /**

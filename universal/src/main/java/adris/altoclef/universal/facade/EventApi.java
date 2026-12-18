@@ -56,6 +56,12 @@ public interface EventApi {
         String TAGS_UPDATED = "tags_updated";
         String REGISTRY_SNAPSHOT_READY = "registry_snapshot_ready";
         String SERVER_MOD_DETECTED = "server_mod_detected";
+        /**
+         * 第五类：服务端专有物品与本地替代物到达（自定义 payload 或运行期差集推断）。
+         * 载荷为 FacadeTypes.ServerDataSnapshot（generation 不变，仅 serverItemIds/itemFallback 变化）。
+         * 早期版本只更新 Store 不派发，导致核心索引永远看不到这批数据，故补上独立通道。
+         */
+        String SERVER_ITEMS_UPDATED = "server_items_updated";
     }
 
     /** 订阅句柄，只含 ID 与事件名，便于诊断「谁没退订」。 */

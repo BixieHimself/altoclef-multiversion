@@ -30,30 +30,13 @@ if ! python3 "$SCRIPT_DIR/offline_repo.py" --repo "$REPO_DIR" --seeds "$SEEDS"; 
   exit 1
 fi
 
-# 完整性门禁：父 POM 必须全部落地，否则 Gradle 解析任一 POM 时仍会回远程撞 429。
-python3 - "$REPO_DIR" <<'PY' || exit 1
-import sys, re, pathlib
-repo = pathlib.Path(sys.argv[1])
-BLOCK = re.compile(r"<parent[^>]*>(.*?)</parent>", re.S | re.I)
-def tag(block, name):
-    m = re.search(rf"<{name}>([^<]+)</{name}>", block, re.S | re.I)
-    return m.group(1).strip() if m else None
-missing = []
-for pom in repo.rglob("*.pom"):
-    try: text = pom.read_text(encoding="utf-8")
-    except Exception: continue
-    m = BLOCK.search(text)
-    if not m: continue
-    g, a, v = tag(m.group(1), "groupId"), tag(m.group(1), "artifactId"), tag(m.group(1), "version")
-    if not all((g, a, v)) or "${" in (v or ""): continue
-    dest = repo / g.replace(".", "/") / a / v / f"{a}-{v}.pom"
-    if not (dest.is_file() and dest.stat().st_size > 0):
-        missing.append(f"{g}:{a}:{v}")
-if missing:
-    print("::error::父 POM 缺失: " + " ".join(sorted(set(missing))[:40]))
-    sys.exit(1)
-print("[SCRIPT] 父 POM 完整性门禁通过")
-PY
+# 闭包自洽性门禁：父 POM、compile/runtime 依赖、jar 有效性、sha256、metadata 全部核验。
+# 校验不过就拒绝分发 artifact，避免 10 个下游 job 各自回远程把 429 放大。
+if ! python3 "$SCRIPT_DIR/verify_offline_repo.py" --repo "$REPO_DIR" \
+      --json diag/verify-offline-repo.json --strict-metadata; then
+  echo "::error::离线仓库闭包校验失败，终止分发；请重跑 probe 而非让下游各自兜底"
+  exit 1
+fi
 
 JARS=$(find "$REPO_DIR" -name '*.jar' -size +0 | wc -l)
 POMS=$(find "$REPO_DIR" -name '*.pom' -size +0 | wc -l)

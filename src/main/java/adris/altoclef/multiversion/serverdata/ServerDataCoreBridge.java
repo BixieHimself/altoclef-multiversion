@@ -80,6 +80,13 @@ public final class ServerDataCoreBridge {
             log("订阅 server-mod 失败", t);
         }
         try {
+            ServerDataEvents.subscribe(
+                    adris.altoclef.multiversion.serverdata.ServerDataSnapshotStore.Channel.SERVER_ITEMS_UPDATED,
+                    ServerDataCoreBridge::onServerItems);
+        } catch (Throwable t) {
+            log("订阅 server-items 失败", t);
+        }
+        try {
             ServerDataEvents.onReady(() -> phase = "play");
         } catch (Throwable t) {
             log("订阅 ready 失败", t);
@@ -142,6 +149,18 @@ public final class ServerDataCoreBridge {
             EventBus.publish(new RegistrySnapshotReadyEvent(snapshot, "refresh"));
         } catch (Throwable t) {
             log("发布 RegistrySnapshotReadyEvent 失败", t);
+        }
+    }
+
+    /** 服务端专有物品 / 替代物到达：只发核心事件，不改配方 generation 水位。 */
+    private static void onServerItems(Object payload) {
+        if (!(payload instanceof ServerDataSnapshot snap)) {
+            return;
+        }
+        try {
+            EventBus.publish(new adris.altoclef.eventbus.events.ServerItemsUpdatedEvent(snap));
+        } catch (Throwable t) {
+            log("发布 ServerItemsUpdatedEvent 失败", t);
         }
     }
 

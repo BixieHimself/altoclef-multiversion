@@ -157,6 +157,9 @@ jobs:
           set -o pipefail
           bash tools/verify-serverdata.sh --root "$PWD" 2>&1 | tee diag/verify-serverdata.log
           echo "verify-serverdata rc=${PIPESTATUS[0]}"
+          bash tools/verify-universal.sh --root "$PWD" --json diag/verify-universal.json \
+            2>&1 | tee diag/verify-universal.log
+          echo "verify-universal rc=${PIPESTATUS[0]}"
           python3 tools/gen-recipe-fallback.py --help 2>&1 | tee diag/gen-recipe-fallback-help.log
           echo "gen-recipe-fallback help rc=${PIPESTATUS[0]}"
           python3 - <<'PY' 2>&1 | tee diag/serverdata-contract.log

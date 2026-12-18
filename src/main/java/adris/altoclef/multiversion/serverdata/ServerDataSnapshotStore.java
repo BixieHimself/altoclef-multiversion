@@ -56,6 +56,7 @@ public final class ServerDataSnapshotStore {
         TAGS_UPDATED("tags_updated"),
         REGISTRY_SNAPSHOT_READY("registry_snapshot_ready"),
         SERVER_MOD_DETECTED("server_mod_detected"),
+        SERVER_ITEMS_UPDATED("server_items_updated"),
         READY("ready"),
         DISCONNECT("game_disconnect");
 
@@ -289,6 +290,9 @@ public final class ServerDataSnapshotStore {
             ServerDataSnapshot next = builder.withServerItems(serverItemIds, itemFallback, currentTick());
             latest = next;
             lastSuccessTick = currentTick();
+            // 必须派发：DynamicCatalogue / DynamicCraftHints 靠该通道更新服务端专有物品视图。
+            // 早期版本只替换 latest，核心侧索引永远看不到这批数据（零派发的静默缺口）。
+            dispatch(Channel.SERVER_ITEMS_UPDATED, next);
             return next;
         } catch (Throwable t) {
             degrade("服务器物品 payload 提交异常，保留上一代");
